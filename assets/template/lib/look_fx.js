@@ -322,6 +322,8 @@
 
     const ready = (img) => img && ((img.naturalWidth || img.width || 0) > 0);
     const drawLayer = (targetCtx) => {
+      targetCtx.save();
+      targetCtx.setTransform(1, 0, 0, 1, 0, 0);
       if (opts.paper && (opts.paperAlpha == null ? 0.26 : opts.paperAlpha) > 0.004 && ready(opts.paper)) {
         const ox = Math.floor((T3.rand(fi, 23) - 0.5) * jit * 2);
         const oy = Math.floor((T3.rand(fi, 29) - 0.5) * jit * 2);
@@ -359,26 +361,48 @@
           targetCtx.restore();
         }
       }
+      targetCtx.restore();
     };
 
     if (!fg) {
       drawLayer(ctx);
       return;
     }
-    // With faceGuard: render coat into buffer, softly punch out character face, composite onto ctx
+    // With faceGuard: copy current canvas into _coatBuf first so multiply / soft-light / screen blend
+    // against the actual backdrop, punch out the face region via destination-out, then composite over ctx.
     if (!_coatBuf || _coatBuf.width !== w || _coatBuf.height !== h) _coatBuf = mkCv(w, h);
     const bx = _coatBuf.getContext('2d');
-    bx.clearRect(0, 0, w, h);
-    drawLayer(bx);
     bx.save();
-    bx.globalCompositeOperation = 'destination-out';
-    const gr = bx.createRadialGradient(fg.x, fg.y, (fg.r || 160) * 0.35, fg.x, fg.y, fg.r || 160);
-    gr.addColorStop(0, `rgba(0,0,0,${fg.strength != null ? fg.strength : 0.85})`);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    bx.fillStyle = gr;
-    bx.fillRect(0, 0, w, h);
+    bx.setTransform(1, 0, 0, 1, 0, 0);
+    bx.globalAlpha = 1;
+    bx.globalCompositeOperation = 'copy';
+    bx.drawImage(ctx.canvas, 0, 0, w, h);
     bx.restore();
+    drawLayer(bx);
+    const r = Math.max(1, fg.r || 160);
+    const str = clamp(fg.strength != null ? fg.strength : 0.85);
+    if (str > 0) {
+      bx.save();
+      bx.setTransform(1, 0, 0, 1, 0, 0);
+      bx.globalAlpha = 1;
+      bx.globalCompositeOperation = 'destination-out';
+      const gr = bx.createRadialGradient(fg.x, fg.y, r * 0.35, fg.x, fg.y, r);
+      gr.addColorStop(0, `rgba(0,0,0,${str})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      bx.fillStyle = gr;
+      const x0 = Math.max(0, Math.floor(fg.x - r - 2));
+      const y0 = Math.max(0, Math.floor(fg.y - r - 2));
+      const x1 = Math.min(w, Math.ceil(fg.x + r + 2));
+      const y1 = Math.min(h, Math.ceil(fg.y + r + 2));
+      if (x1 > x0 && y1 > y0) bx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      bx.restore();
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(_coatBuf, 0, 0, w, h);
+    ctx.restore();
   }
 
   // ---- 6. Monotone Cubic Spline (Fritsch–Carlson) & Continuous Living Frame ----

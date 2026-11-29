@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebGL Loss Watch Test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ccc; font-family: Consolas, monospace; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #0a0d14; overflow: hidden; }
+  #bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-sizing: border-box; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 2 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar">
+  <button id="t3-play">播放</button>
+  <input id="t3-seek" type="range">
+  <span id="t3-time"></span>
+</div>
+<script src="../../../template/engine.js"></script>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const loseFrame = qs.has('lose') ? +qs.get('lose') : -1;
+  const forgetFrame = qs.has('forget') ? +qs.get('forget') : -1;
+  const loseAlways = qs.get('lose_always') === '1';
+
+  // 7-segment bitmasks: [top, topL, topR, mid, botL, botR, bot]
+  const DIGITS = [
+    [1,1,1,0,1,1,1], [0,0,1,0,0,1,0], [1,0,1,1,1,0,1], [1,0,1,1,0,1,1], [0,1,1,1,0,1,0],
+    [1,1,0,1,0,1,1], [1,1,0,1,1,1,1], [1,0,1,0,0,1,0], [1,1,1,1,1,1,1], [1,1,1,1,0,1,1],
+  ];
+
+  let cv, gl, ctx2d = null, isSoftware = false, firedLose = false, firedForget = false;
+
+  function drawDigitGl(d, x0, y0, w, h) {
+    const segs = DIGITS[d] || DIGITS[0];
+    const th = Math.round(w * 0.18);
+    const boxes = [
+      [x0, y0 + h - th, w, th],                       // top (WebGL y=0 is bottom)
+      [x0, y0 + Math.round(h / 2), th, Math.round(h / 2)],
+      [x0 + w - th, y0 + Math.round(h / 2), th, Math.round(h / 2)],
+      [x0, y0 + Math.round((h - th) / 2), w, th],     // mid
+      [x0, y0, th, Math.round(h / 2)],
+      [x0 + w - th, y0, th, Math.round(h / 2)],
+      [x0, y0, w, th],                                // bottom
+    ];
+    for (let i = 0; i < 7; i++) {
+      if (!segs[i]) continue;
+      const [bx, by, bw, bh] = boxes[i];
+      gl.scissor(bx, by, bw, bh);
+      gl.clearColor(0.95, 0.88, 0.35, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+  }
+
+  T3.register({
+    id: 'gl_watch', start: 0, end: 2, z: 1,
+    init(layer) {
+      cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px' }, layer);
+      cv.width = 1920; cv.height = 1080;
+      gl = cv.getContext('webgl2', { preserveDrawingBuffer: true }) || cv.getContext('webgl', { preserveDrawingBuffer: true });
+      if (gl) {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        const rend = (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '';
+        const vend = (dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)) || '';
+        isSoftware = /SwiftShader|Software|Subzero|llvmpipe|Basic Render|WARP|Google Inc\.\s*\(Google\)|Microsoft/i.test(`${rend} ${vend}`);
+      } else {
+        isSoftware = true;
+        ctx2d = cv.getContext('2d');
+      }
+    },
+    render(t) {
+      const f = T3.frame(t);
+      if (f === loseFrame && !firedLose && (!isSoftware || loseAlways)) {
+        firedLose = true;
+        let ev;
+        try { ev = new WebGLContextEvent('webglcontextlost', { statusMessage: 'synthetic passive loss', cancelable: true }); }
+        catch { ev = new Event('webglcontextlost', { cancelable: true }); }
+        cv.dispatchEvent(ev);
+      }
+      if (f === forgetFrame && !firedForget && gl) {
+        firedForget = true;
+        const ext = gl.getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+      }
+      const s = String(f).padStart(3, '0');
+      if (gl && !gl.isContextLost() && !firedLose) {
+        gl.viewport(0, 0, 1920, 1080);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, 0, 1920, 1080);
+        gl.clearColor(0.06, 0.1 + (f % 24) * 0.015, 0.22, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        for (let i = 0; i < s.length; i++) drawDigitGl(+s[i], 660 + i * 210, 390, 160, 300);
+      } else if (ctx2d) {
+        ctx2d.fillStyle = `rgb(15, ${Math.round(26 + (f % 24) * 3.8)}, 56)`;
+        ctx2d.fillRect(0, 0, 1920, 1080);
+        ctx2d.fillStyle = '#f2e059';
+        ctx2d.font = '700 260px Consolas, monospace';
+        ctx2d.fillText(s, 720, 620);
+      }
+    },
+  });
+})();
+</script>
+</body>
+</html>

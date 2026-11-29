@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>lib/motion demo (R1 + R2)</title>
+<title>lib/motion demo (R1–R6)</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #ccc; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; overflow: hidden; }
   #wrap { position: relative; margin: 0 auto; overflow: hidden; }
@@ -14,7 +14,7 @@
   #credit { font-size: 11px; color: #666; }
   body.bare #bar { display: none; }
 </style>
-<script>window.T3_CONFIG = { fps: 24, start: 0, end: 12 };</script>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 60, bpm: 120, beatOffset: 0, cues: { rise: 300, hold: 336, drop: 372, sheen: 440, strokes: 452, bloom: 472, ink: 504, write: 584, neon: 604, bulbs: 620, flap1: 600, flap2: 660, track0: 584, brush: 732, vortex: 728, ripple: 744, eye: 752, lbox: 726, kal: 724, fcard: 872, minv: 880, scram: 874, frz: 896, ik0: 870, thrd: 868, pcam: 866, ratch: 888, dzoom: 1016, hwipe: 1036, plt: 1014, sqg: 1020, pmerge: 1030, bayer: 1032, cgate: 1034, cwave: 1018, glow0: 1160, icel: 1188, inkl: 1158, pcut: 1162, riso0: 1160, cray: 1164, foil0: 1162, envsw: 1304, dof0: 1300, cw3d: 1306, lart: 1302, pmorph: 1308, lock0: 1310, crt0: 1298 } };</script>
 </head>
 <body>
 <div id="wrap"><div id="stage"></div></div>
@@ -22,7 +22,7 @@
   <button id="t3-play">播放</button>
   <input id="t3-seek" type="range">
   <span id="t3-time"></span>
-  <span id="credit">lib/motion 演示，第 1 页 R1、第 2 页 R2（占位图形，无项目素材）· 空格播放/暂停，←→逐帧，Shift+←→ 跳 1 秒</span>
+  <span id="credit">lib/motion 演示，第 1–10 页 R1–R6（占位图形，无项目素材）· 空格播放/暂停，←→逐帧，Shift+←→ 跳 1 秒</span>
 </div>
 <!-- the template's own files, in the order a new project loads them (motion-library «Setup») -->
 <script src="../../template/engine.js"></script>
@@ -35,8 +35,35 @@
 <script src="../../template/lib/motion/blur.js"></script>
 <script src="../../template/lib/motion/timing.js"></script>
 <script src="../../template/lib/motion/her2d.js"></script>
-<!-- optional lib, for T3.her.warp2 (the her shot on page 2) -->
+<script src="../../template/lib/motion/cues.js"></script>
+<script src="../../template/lib/motion/carry.js"></script>
+<script src="../../template/lib/motion/glyphs.js"></script>
+<script src="../../template/lib/motion/reveal.js"></script>
+<script src="../../template/lib/motion/strokes.js"></script>
+<script src="../../template/lib/motion/warp.js"></script>
+<script src="../../template/lib/motion/brush.js"></script>
+<script src="../../template/lib/motion/lids.js"></script>
+<script src="../../template/lib/motion/lyricbox.js"></script>
+<script src="../../template/lib/motion/kaleido.js"></script>
+<script src="../../template/lib/motion/cards.js"></script>
+<script src="../../template/lib/motion/clocks.js"></script>
+<script src="../../template/lib/motion/rig.js"></script>
+<script src="../../template/lib/motion/thread.js"></script>
+<script src="../../template/lib/motion/papercam.js"></script>
+<script src="../../template/lib/motion/halftone.js"></script>
+<script src="../../template/lib/motion/plates.js"></script>
+<script src="../../template/lib/motion/cuts.js"></script>
+<script src="../../template/lib/motion/glow.js"></script>
+<script src="../../template/lib/motion/inklayers.js"></script>
+<script src="../../template/lib/motion/craft.js"></script>
+<script src="../../template/lib/motion/boil.js"></script>
+<script src="../../template/lib/motion/three_post.js"></script>
+<script src="../../template/lib/motion/morph.js"></script>
+<script src="../../template/lib/motion/retime.js"></script>
+<script src="../../template/lib/motion/crt.js"></script>
+<!-- optional libs, for T3.her.warp2 (page 2) and T3.fx.kaleido (page 6) -->
 <script src="../../template/lib/meshwarp.js"></script>
+<script src="../../template/lib/three/three.min.js"></script>
 <script src="demo.js"></script>
 </body>
 </html>

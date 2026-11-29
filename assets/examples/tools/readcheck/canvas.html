@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>readcheck: canvas-reported line</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 4 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// "CANVAS LYRIC LINE" = 15 non-space chars -> needed = 15 / 15 + 1.5 = 2.50 s; held 0..3.2 s -> OK (exit 0).
+T3.register({
+  id: 'canvas_line', start: 0, end: 4, z: 1,
+  init(layer) {
+    this.cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px' }, layer);
+    this.cv.width = 1920; this.cv.height = 1080;
+    this.ctx = this.cv.getContext('2d');
+  },
+  render(t) {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    if (t < 3.2) {
+      const txt = 'CANVAS LYRIC LINE';
+      ctx.font = '700 64px Consolas, monospace';
+      ctx.fillStyle = '#ffffff';
+      const w = ctx.measureText(txt).width;
+      const x = Math.round((1920 - w) / 2), y = 540;
+      ctx.fillText(txt, x, y);
+      T3.read('hero-sub', txt, [x, y - 64, x + w, y + 12]);
+    }
+  },
+});
+</script>
+</body>
+</html>

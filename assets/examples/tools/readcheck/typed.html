@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>readcheck: typed out letter by letter</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 4 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// "BRIGHT LIGHT" = 11 non-space chars -> needed = 11 / 15 + 1.5 = 2.233 s.
+// 12 character spans, revealed 1 char every 2 frames: char 0 at f0 .. char 11 ('T') at f22.
+// Held complete f22..f95 (74 frames = 3.083 s >= 2.233 s) -> 1 grouped block, OK.
+T3.register({
+  id: 'typed', start: 0, end: 4, z: 1,
+  init(layer) {
+    const text = 'BRIGHT LIGHT';
+    this.box = T3.el('div', { position: 'absolute', left: '300px', top: '460px', font: '700 72px Consolas, monospace', color: '#fff' }, layer);
+    this.chars = [...text].map((ch) => T3.el('span', { display: 'inline-block', whiteSpace: 'pre' }, this.box, ch));
+  },
+  render(t) {
+    const f = T3.frame(t);
+    this.chars.forEach((sp, i) => {
+      sp.style.opacity = f >= i * 2 ? '1' : '0';
+    });
+  },
+});
+</script>
+</body>
+</html>

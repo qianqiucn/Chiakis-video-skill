@@ -42,3 +42,43 @@ The following third-party libraries, reference catalogues, textures, and fonts a
   - `ZhengPeng7/BiRefNet_HR`, `ZhengPeng7/BiRefNet_HR-matting`, and `joelseytre/toonout` — **MIT License**
   - `24yearsold/l2d_sam_iter2` (`checkpoint-18000.pt`) and `depth-anything/Depth-Anything-V2-Small-hf` — **Apache License 2.0**
 - **Three.js (`r160`)** (`assets/template/lib/three/three.min.js`, `assets/template/lib/three/LICENSE`) — **MIT License**, Copyright (c) 2010–2023 Three.js Authors (classic-script `file://` wrapper of `three.module.min.js`).
+
+## 6. Motion Canvas (named cues, arc travel, code morph, trim paths)
+- **Source**: https://github.com/motion-canvas/motion-canvas
+- **Copyright**: Copyright (c) 2022 motion-canvas
+- **License**: MIT License
+- **Used in**: `references/style-grammar.md` §2 (named cues, after its time events) and §6b (arc travel), `references/graphic-design.md` §2 (the shared-glyph word change, after its code morph), `references/mg-styles.md` 2 Line Art (both trims moving, the tip riding the end). Ideas only; no source files are copied.
+
+## 7. Lemo-Opuscar (Motion Library R6 Adaptations)
+- **Source**: https://github.com/lemomo-ai/lemo-opuscar
+- **Copyright**: Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab
+- **License**: MIT License (code only; prose documentation in upstream `*.md` is CC BY-NC 4.0 and is not copied)
+- **Adapted in**:
+  - `assets/template/lib/motion/cards.js` (`type.flash-card`, `fx.mono-invert`, `type.scramble`)
+  - `assets/template/lib/motion/clocks.js` (`time.freeze`, `move.ratchet`)
+  - `assets/template/lib/motion/rig.js` (`her.ik`)
+  - `assets/template/lib/motion/thread.js` (`fx.thread`)
+  - `assets/template/lib/motion/papercam.js` (`cam.paper`, `cam.look-lag`)
+  - `assets/template/lib/motion/halftone.js` (`trans.dot-zoom`, `trans.halftone-wipe`)
+  - `assets/template/lib/motion/plates.js` (`fx.plates`, `trans.squeegee`)
+  - `assets/template/lib/motion/cuts.js` (`trans.panels-merge`, `trans.pip-push`, `trans.bayer`, `trans.center-gate`, `fx.color-wave`)
+  - `assets/template/lib/motion/glow.js` (`fx.glow`, `fx.impact-cel`)
+  - `assets/template/lib/motion/inklayers.js` (`fx.ink-layers`)
+  - `assets/template/lib/motion/craft.js` (`fx.papercut-edge`, `fx.riso`, `fx.crayon-resist`, `fx.foil`)
+  - `assets/template/lib/motion/boil.js` (`fx.boil`)
+  - `assets/template/lib/motion/three_post.js` (`fx.env-sweep`, `fx.dof3d`, `fx.ao3d`, `fx.color-wave3d`, `fx.lineart`)
+  - `assets/template/lib/motion/morph.js` (`fx.particle-morph`, `fx.lock-on`)
+  - `assets/template/lib/motion/retime.js` (`time.retime`)
+  - `assets/template/lib/motion/crt.js` (`fx.crt`)
+- **Full MIT License Text**:
+  ```text
+  MIT License
+
+  Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice (including the next paragraph) shall be included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  ```

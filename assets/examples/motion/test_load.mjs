@@ -17,7 +17,7 @@ const T = tally('lib/motion load order');
 {
   const html = fs.readFileSync(path.join(TPL, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const order = [...html.matchAll(/<script\s+src="lib\/motion\/([\w-]+)\.js"/g)].map((m) => m[1]);
-  T.ok('template index.html loads lib/motion ez, probe, moves, blur, timing, her2d by default', order.join(',') === 'ez,probe,moves,blur,timing,her2d', order.join(','));
+  T.ok('template index.html loads all motion modules in order, including R3, R4, R5 and R6 Batches 1–4', order.join(',') === 'ez,probe,moves,blur,timing,her2d,cues,carry,glyphs,reveal,strokes,warp,brush,lids,lyricbox,kaleido,cards,clocks,rig,thread,papercam,halftone,plates,cuts,glow,inklayers,craft,boil,three_post,morph,retime,crt', order.join(','));
   let e = null, W = null; try { W = page({ motion: order }); } catch (x) { e = x; }
   T.ok('the template order loads with no error, no clash; __T3_MOTION.modules lists every module once', !e && W.__T3_MOTION.modules.join(',') === order.join(',') && !W.__T3_MOTION.clash && !W.__T3_MOTION.error, e ? `${e.name}: ${e.message}` : W.__T3_MOTION.modules.join(','));
   // side effects of the R2 modules at load: only their own T3 names, nothing else touched
@@ -36,8 +36,70 @@ const named = (r) => !!r.e && r.e.name === 'T3MotionError';
 
 {
   const W = page();
-  T.ok('full page: __T3_MOTION = { lib: 1, gsap: true, modules: ez, probe, moves }', W.__T3_MOTION.lib === 1 && W.__T3_MOTION.gsap === true && W.__T3_MOTION.modules.join(',') === 'ez,probe,moves' && !W.__T3_MOTION.error);
-  T.ok('full page: T3.EZ, T3.motionProbe, T3.mv and the bridge all present', !!(W.T3.EZ && W.T3.motionProbe && W.T3.mv && W.T3.gsapSeek && W.gsap && W.CustomEase));
+  T.ok('harness default: R3, R4, R5 and R6 core modules register once after the core modules', W.__T3_MOTION.lib === 1 && W.__T3_MOTION.gsap === true && W.__T3_MOTION.modules.join(',') === 'ez,probe,moves,cues,carry,glyphs,reveal,strokes,warp,brush,lyricbox,kaleido,cards,clocks,thread,papercam,halftone,plates,cuts,glow,inklayers,craft,boil,three_post,morph,retime,crt' && !W.__T3_MOTION.error);
+  T.ok('harness default: cue, arc, spring, track, glyph, flap, reveal, stroke, R5 and R6 Batch 1–4 APIs are present', !!(W.T3.cue && W.T3.mv.arc && W.T3.mv.spring && W.T3.mv.springFit && W.T3.mv.track && W.T3.mv.glyphs && W.T3.mv.flap && W.T3.mv.flapAt && W.T3.mv.sheen && W.T3.mv.reveal && W.T3.mv.ink && W.T3.mv.write && W.T3.mv.tube && W.T3.mv.bulbs && W.T3.fx.swirl && W.T3.fx.lensWarp && W.T3.fx.ripple && W.T3.fx.kaleido && W.T3.mv.vortex && W.T3.mv.ripple && W.T3.mv.brush && W.T3.mv.brushAt && W.T3.type.lyricBox && W.T3.type.lyricBoxAt && W.T3.type.flashCard && W.T3.type.scramble && W.T3.fx.monoInvert && W.T3.freeze && W.T3.breathe && W.T3.mv.ratchet && W.T3.fx.thread && W.T3.cam.paper && W.T3.cam.lookLag && W.T3.fx.benDay && W.T3.trans.dotZoom && W.T3.trans.halftoneWipe && W.T3.fx.plates && W.T3.trans.squeegee && W.T3.trans.reink && W.T3.trans.panelsMerge && W.T3.trans.pipPush && W.T3.trans.bayer && W.T3.trans.centerGate && W.T3.fx.colorWave && W.T3.fx.glow && W.T3.fx.impactCel && W.T3.fx.inkLayers && W.T3.fx.papercut && W.T3.fx.riso && W.T3.fx.crayonResist && W.T3.fx.foil && W.T3.fx.boil && W.T3.fx.envSweep && W.T3.fx.dof3d && W.T3.fx.ao3d && W.T3.fx.colorWave3d && W.T3.fx.lineart && W.T3.fx.particleMorph && W.T3.fx.lockOn && W.T3.retime && W.T3.fx.crt && W.T3.gsapSeek && W.gsap && W.CustomEase));
+}
+{
+  const D = page({ motion: ['ez', 'probe', 'moves', 'blur', 'timing', 'her2d', 'cues', 'carry', 'glyphs', 'reveal', 'strokes', 'warp', 'brush', 'lids', 'lyricbox', 'kaleido', 'cards', 'clocks', 'rig', 'thread', 'papercam', 'halftone', 'plates', 'cuts', 'glow', 'inklayers', 'craft', 'boil', 'three_post', 'morph', 'retime', 'crt'] });
+  D.T3_CONFIG = { fps: 24, start: 0, end: 60, bpm: 120, beatOffset: 0, cues: { rise: 300, hold: 336, drop: 372, sheen: 440, strokes: 452, bloom: 472, ink: 504, write: 584, neon: 604, bulbs: 620, flap1: 600, flap2: 660, track0: 584, brush: 732, vortex: 728, ripple: 744, eye: 748, lbox: 726, kal: 724, fcard: 872, minv: 880, scram: 874, frz: 896, ik0: 870, thrd: 868, pcam: 866, ratch: 888, dzoom: 1016, hwipe: 1036, plt: 1014, sqg: 1020, pmerge: 1030, bayer: 1032, cgate: 1034, cwave: 1018, glow0: 1160, icel: 1188, inkl: 1158, pcut: 1162, riso0: 1160, cray: 1164, foil0: 1162, envsw: 1304, dof0: 1300, cw3d: 1306, lart: 1302, pmorph: 1308, lock0: 1310, crt0: 1298 } };
+  D.__loadFile('assets/examples/motion/demo.js');
+  const probes = ['demo3.cue', 'demo3.arc', 'demo3.spring', 'demo7.fcard', 'demo7.pcam', 'demo8.dzoom', 'demo8.cwave', 'demo9.glow', 'demo9.riso', 'demo9.foil', 'demo10.envdof', 'demo10.morph', 'demo10.lockrt', 'demo10.crt'].map((id) => D.T3.motionProbe.sample(id));
+  T.ok('demo loads through the harness and its cue / arc / spring / R6 probes sample', probes.every((rows) => rows.length > 1 && rows.every((r) => Number.isFinite(r.x) || Number.isFinite(r.y) || Number.isFinite(r.s))));
+}
+// R3 & R4 modules touch only their APIs and their own module names; duplicate tags fail at load.
+{
+  const base = ['ez', 'probe', 'moves'];
+  const E = page({ motion: [] }); E.T3_CONFIG = { cues: { only: 7 } }; E.__load('lib/motion/cues.js');
+  T.ok('cues.js needs only engine.js', E.T3.cue('only') === 7 && E.__T3_MOTION.modules.join(',') === 'cues');
+  const C = page({ motion: base }), cKeys = new Set(Object.keys(C.T3)), cGlobals = new Set(Object.keys(C));
+  C.__load('lib/motion/cues.js');
+  const cAdded = Object.keys(C.T3).filter((k) => !cKeys.has(k)).sort();
+  T.ok('cues.js adds only T3.cue, cueSpan, beat and cues', cAdded.join(',') === 'beat,cue,cueSpan,cues', cAdded.join(','));
+  T.ok('cues.js adds no global and registers only cues', Object.keys(C).every((k) => cGlobals.has(k)) && C.__T3_MOTION.modules.join(',') === 'ez,probe,moves,cues');
+  let duplicate = null; try { C.__load('lib/motion/cues.js'); } catch (e) { duplicate = e; }
+  T.ok('cues.js duplicate module name throws T3MotionError', duplicate && duplicate.name === 'T3MotionError' && /cues.*already registered/.test(duplicate.message));
+
+  const A = page({ motion: base }), beforeArc = A.T3.mv, beforeArcNames = Object.getOwnPropertyNames(beforeArc), aGlobals = new Set(Object.keys(A));
+  A.__load('lib/motion/carry.js');
+  const arcNames = Object.getOwnPropertyNames(A.T3.mv).filter((k) => !beforeArcNames.includes(k)).sort();
+  T.ok('carry.js adds only arc, spring, springFit and track to T3.mv', arcNames.join(',') === 'arc,spring,springFit,track', arcNames.join(','));
+  T.ok('carry.js preserves every earlier move and adds no global', beforeArcNames.every((k) => A.T3.mv[k] === beforeArc[k]) && Object.keys(A).every((k) => aGlobals.has(k)) && A.__T3_MOTION.modules.join(',') === 'ez,probe,moves,carry');
+  duplicate = null; try { A.__load('lib/motion/carry.js'); } catch (e) { duplicate = e; }
+  T.ok('carry.js duplicate module name throws T3MotionError', duplicate && duplicate.name === 'T3MotionError' && /carry.*already registered/.test(duplicate.message));
+
+  const G = page({ motion: base }), beforeGlyph = G.T3.mv, beforeGlyphNames = Object.getOwnPropertyNames(beforeGlyph), gGlobals = new Set(Object.keys(G));
+  G.__load('lib/motion/glyphs.js');
+  const glyphNames = Object.getOwnPropertyNames(G.T3.mv).filter((k) => !beforeGlyphNames.includes(k)).sort();
+  T.ok('glyphs.js adds only flap, flapAt and glyphs to T3.mv', glyphNames.join(',') === 'flap,flapAt,glyphs', glyphNames.join(','));
+  T.ok('glyphs.js preserves earlier moves and adds no global', beforeGlyphNames.every((k) => G.T3.mv[k] === beforeGlyph[k]) && Object.keys(G).every((k) => gGlobals.has(k)) && G.__T3_MOTION.modules.join(',') === 'ez,probe,moves,glyphs');
+  duplicate = null; try { G.__load('lib/motion/glyphs.js'); } catch (e) { duplicate = e; }
+  T.ok('glyphs.js duplicate module name throws T3MotionError', duplicate && duplicate.name === 'T3MotionError' && /glyphs.*already registered/.test(duplicate.message));
+
+  const R = page({ motion: base }), beforeRev = R.T3.mv, beforeRevNames = Object.getOwnPropertyNames(beforeRev), rGlobals = new Set(Object.keys(R));
+  R.__load('lib/motion/reveal.js');
+  const revNames = Object.getOwnPropertyNames(R.T3.mv).filter((k) => !beforeRevNames.includes(k)).sort();
+  T.ok('reveal.js adds only field, ink, reveal, sheen and sheenAt to T3.mv', revNames.join(',') === 'field,ink,reveal,sheen,sheenAt', revNames.join(','));
+  T.ok('reveal.js preserves earlier moves and adds no global', beforeRevNames.every((k) => R.T3.mv[k] === beforeRev[k]) && Object.keys(R).every((k) => rGlobals.has(k)) && R.__T3_MOTION.modules.join(',') === 'ez,probe,moves,reveal');
+  duplicate = null; try { R.__load('lib/motion/reveal.js'); } catch (e) { duplicate = e; }
+  T.ok('reveal.js duplicate module name throws T3MotionError', duplicate && duplicate.name === 'T3MotionError' && /reveal.*already registered/.test(duplicate.message));
+
+  const S = page({ motion: base }), beforeStr = S.T3.mv, beforeStrNames = Object.getOwnPropertyNames(beforeStr), sGlobals = new Set(Object.keys(S));
+  S.__load('lib/motion/strokes.js');
+  const strNames = Object.getOwnPropertyNames(S.T3.mv).filter((k) => !beforeStrNames.includes(k)).sort();
+  T.ok('strokes.js adds only bulbs, bulbsAt, layout, strokeLen, tube, tubeAt and write to T3.mv', strNames.join(',') === 'bulbs,bulbsAt,layout,strokeLen,tube,tubeAt,write', strNames.join(','));
+  T.ok('strokes.js preserves earlier moves and adds no global', beforeStrNames.every((k) => S.T3.mv[k] === beforeStr[k]) && Object.keys(S).every((k) => sGlobals.has(k)) && S.__T3_MOTION.modules.join(',') === 'ez,probe,moves,strokes');
+  duplicate = null; try { S.__load('lib/motion/strokes.js'); } catch (e) { duplicate = e; }
+  T.ok('strokes.js duplicate module name throws T3MotionError', duplicate && duplicate.name === 'T3MotionError' && /strokes.*already registered/.test(duplicate.message));
+
+  const K = page({ motion: ['ez', 'probe', 'moves', 'carry', 'kaleido'] });
+  T.ok('kaleido.js loads without window.THREE and registers kaleido', !K.THREE && !!K.T3.fx.kaleido && K.__T3_MOTION.modules.includes('kaleido'));
+  let kErr = null; try { K.T3.fx.kaleido.create({ panel: { width: 64, height: 64 } }); } catch (e) { kErr = e; }
+  T.ok('kaleido.create() without THREE throws T3MotionError naming Three.js', !!kErr && kErr.name === 'T3MotionError' && /Three\.js/.test(kErr.message), kErr && kErr.message);
+
+  const TP = page({ motion: ['ez', 'probe', 'moves', 'three_post'] });
+  T.ok('three_post.js loads without window.THREE and registers three_post', !TP.THREE && !!TP.T3.fx.dof3d && TP.__T3_MOTION.modules.includes('three_post'));
+  let tpErr = null; try { TP.T3.fx.dof3d.create({}, {}, {}); } catch (e) { tpErr = e; }
+  T.ok('dof3d.create() without THREE throws T3MotionError naming Three.js', !!tpErr && tpErr.name === 'T3MotionError' && /Three\.js/.test(tpErr.message), tpErr && tpErr.message);
 }
 {
   const W = page({ bridge: false });

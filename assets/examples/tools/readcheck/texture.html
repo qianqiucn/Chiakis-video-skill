@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>readcheck: texture exemption</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 1 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// 3-frame decorative flash marked data-read="texture": listed, never failed -> exit 0.
+T3.register({
+  id: 'tex', start: 0, end: 1, z: 1,
+  init(layer) {
+    this.flash = T3.el('div', { position: 'absolute', left: '200px', top: '420px', font: '900 96px Impact, sans-serif', color: '#ffd27a' }, layer, 'SYSTEM OVERRIDE 04');
+    this.flash.setAttribute('data-read', 'texture');
+  },
+  render(t) {
+    const f = T3.frame(t);
+    this.flash.style.opacity = (f >= 4 && f <= 6) ? '1' : '0';
+  },
+});
+</script>
+</body>
+</html>

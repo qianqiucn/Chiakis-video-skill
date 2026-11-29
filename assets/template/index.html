@@ -16,7 +16,8 @@
 </style>
 <!-- timeline range in seconds (study replica: the source video's absolute seconds) -->
 <!-- optional: audio: 'assets/music.m4a', audioOffset: <second in the file that plays at start>
-     check modes: bpm: 120, beatOffset: <timeline sec of beat 0>, accents: [8.0, ...]  -> open with ?beats=1 / ?perf=1 -->
+     check modes: bpm: 120, beatOffset: <timeline sec of beat 0>, accents: [8.0, ...]  -> open with ?beats=1 / ?perf=1
+     cues: { drop1: <film frame>, ... }  the film's named moments; segments read frames from here (style-grammar §2) -->
 <script>window.T3_CONFIG = { fps: 24, start: 0, end: 5 };</script>
 </head>
 <body>
@@ -44,6 +45,33 @@
 <script src="lib/motion/blur.js"></script>
 <script src="lib/motion/timing.js"></script>
 <script src="lib/motion/her2d.js"></script>
+<!-- R3, R4, R5 and R6 motion modules: cues.js (time.cue), carry.js (move.arc, move.spring, move.track), glyphs.js (type.glyphs, type.flap), reveal.js (fx.sheen, fx.grow, trans.ink), strokes.js (type.write, type.neon), warp.js (fx.swirl, fx.lens-warp, trans.ripple), brush.js (trans.brush), lids.js (her.eye-open), lyricbox.js (type.lyric-box), kaleido.js (fx.kaleido), cards.js (type.flash-card, fx.mono-invert, type.scramble), clocks.js (time.freeze, move.ratchet), rig.js (her.ik), thread.js (fx.thread), papercam.js (cam.paper, cam.look-lag), halftone.js (trans.dot-zoom, trans.halftone-wipe), plates.js (fx.plates, trans.squeegee), cuts.js (trans.panels-merge, trans.pip-push, trans.bayer, trans.center-gate, fx.color-wave), glow.js (fx.glow, fx.impact-cel), inklayers.js (fx.ink-layers), craft.js (fx.papercut-edge, fx.riso, fx.crayon-resist, fx.foil), boil.js (fx.boil), three_post.js (fx.env-sweep, fx.dof3d, fx.ao3d, fx.color-wave3d, fx.lineart), morph.js (fx.particle-morph, fx.lock-on), retime.js (time.retime), crt.js (fx.crt). -->
+<script src="lib/motion/cues.js"></script>
+<script src="lib/motion/carry.js"></script>
+<script src="lib/motion/glyphs.js"></script>
+<script src="lib/motion/reveal.js"></script>
+<script src="lib/motion/strokes.js"></script>
+<script src="lib/motion/warp.js"></script>
+<script src="lib/motion/brush.js"></script>
+<script src="lib/motion/lids.js"></script>
+<script src="lib/motion/lyricbox.js"></script>
+<script src="lib/motion/kaleido.js"></script>
+<script src="lib/motion/cards.js"></script>
+<script src="lib/motion/clocks.js"></script>
+<script src="lib/motion/rig.js"></script>
+<script src="lib/motion/thread.js"></script>
+<script src="lib/motion/papercam.js"></script>
+<script src="lib/motion/halftone.js"></script>
+<script src="lib/motion/plates.js"></script>
+<script src="lib/motion/cuts.js"></script>
+<script src="lib/motion/glow.js"></script>
+<script src="lib/motion/inklayers.js"></script>
+<script src="lib/motion/craft.js"></script>
+<script src="lib/motion/boil.js"></script>
+<script src="lib/motion/three_post.js"></script>
+<script src="lib/motion/morph.js"></script>
+<script src="lib/motion/retime.js"></script>
+<script src="lib/motion/crt.js"></script>
 <!-- bundled local fonts: never write remote @font-face or Google Fonts <link> tags;
      run `python -X utf8 scripts/fonts.py use <project> "Smiley Sans" "Syne"` to inject lib/fonts.js + assets/fonts/fontpack.js -->
 <!-- optional 2D / 2.5D / Three.js 3D libs (every lib extends window.T3; load AFTER engine.js and read each header first):

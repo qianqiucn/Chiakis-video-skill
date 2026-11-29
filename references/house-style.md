@@ -29,7 +29,15 @@ This file sets the studio's creative standards. It overrides defaults in other r
 
 ## 4. 2D Motion Blur, Layering & Visual Depth
 - **Motion blur belongs on fast motion only**: use `T3.blur.shutter` (180° 5-tap or 360° 10-tap opaque) on whip pans, fast camera slides, and rapid throws; keep held frames and landing subjects crisp.
+- **Every shot moves; big motion reads through shutter and reference, never through added effects** (calibration: a measured ink-wash PV chorus study, `benchmark-quality.md` §9):
+  - **The motion has a cause**: the shot's own camera gesture or the world acting in it (fog, ink, light, debris, cloth). A flash, shake or particle burst added to fill a still frame is not motion (§6).
+  - **A fast move carries a shutter**: blur along the path in proportion to the per-frame travel. A fast passage whose picture stays crisp reads as a slideshow.
+  - **Speed needs a reference at another depth**: something passing the camera at its own speed (a foreground occluder, debris, streaming ink or cloud, the ground's texture, a parallax layer). A sharp figure over a plain backdrop reads as still, however fast its move.
+  - **A flash cut stays in motion to its cut**: a 7–10-f shot keeps the camera travelling with blur for its whole length; it never whips in and holds.
+  - **Cuts are entered moving**: most cuts leave a frame still travelling; a shot brakes before its cut only when the stop is the beat. A fast run cut into a near-static shot is a declared accent (`style-grammar.md` §3d «Speed to stillness»).
+  - **An impact cut lands as a camera gesture**: it arrives oversized or rolled, settles, rolls back, then drifts. Where such a gesture carries a shot, key it from the reference with `scripts/cam_track.py`, not a curve fitted by eye.
 - **Five-layer 2D depth (`graphic-design.md` §5)**: build depth from (1) moving/parallax base, (2) translucent graphic/texture materials (`assets/textures/` grain, dust, paper, washi), (3) hero subject or kinetic typography, (4) sparse high-contrast accent marks (`lib/accents.js`), and (5) unified atmosphere/vignette/grade.
+  - **Figures and world share one grade**: a figure plate painted on a flat ground is graded into its shot's chroma band (darkened, cooled, rim-lit) before compositing, never left in its own colour; bright figures in a grey world read as stickers. A high-contrast form keeps real highlights (light layers, white glazes, glints). Targets and measurement: `benchmark-quality.md` §9.
 - **Dual-3D Flagship Standard (Client-Selectable in `docs/PROMPT_TEMPLATE.md`)**: **Three.js Stylized Graphic-3D** (`lib/three_kit.js` + `fonts.py glyph3d`: 3D extruded CJK/JP/Latin typography, character Z-sandwich lyric rings, 3D typography corridors, graphic-3D monolith/grid stages, real-time chromatic prism overlays, `z=60` 3D louver transitions) and **Blender Cinematic 3D** (`depth_relief.py`, `projection/`, built sets, `AL.anime_look`) are **both hard flagship-quality standards**, not fallbacks for each other. Honor the client's chosen engine mode (`全能双 3D 旗舰` / `Three.js 风格化 3D` / `Blender 电影级 3D` / `纯 2D`): in **`全能双 3D 旗舰`** (default when Blender is installed), purposefully deploy **both** — Three.js for 2D-native graphic/typographic/refractive 3D moments and Blender for cinematic spaces/DOF — rather than leaving Three.js unused.
 - **2D character/illustration plates**: animate separated PNG layers gently with `T3.her.wave` + `T3.her.warp2` (`lib/meshwarp.js`), `T3.her.eyes`, `T3.multiplane`, or `T3.depth3d`; never inflate camera moves to disguise a dead static frame.
 
@@ -39,12 +47,17 @@ This file sets the studio's creative standards. It overrides defaults in other r
 
 ## 6. Restraint Budget (Avoid Visual Noise)
 - **No dead freezes**: landed elements carry subtle `move.settle` (1–3 px/s drift or 0.5 % scale creep) or ambient air (`move.drift`), unless a deliberate `Posterize Time` stepped cadence is declared (`style-grammar.md` §6e).
-- **Budget impacts and shakes**: reserve full-frame flashes, impact frames (`T3.impact`), and heavy shakes (`T3.shake`) for true musical accents (typically 1–3 hero hits per 15 s act), never every cut.
+- **Budget impacts and shakes**: reserve full-frame flashes, impact frames (`T3.impact`), and heavy shakes (`T3.shake`) for true musical accents (typically 1–3 hero hits per 15 s act), never every cut. When one lands, its shake, flash and sound start on the same frame; spread over two frames they read as three small events.
+- **Things appear by being made**: an element enters by being drawn, printed, lit or built (`type.write`, a stamp, `fx.flick`, `fx.grow`), not by a plain opacity fade-in; a fade is kept for light and atmosphere.
+- **Flash rate**: rapid full-frame flashing is harsh and a photosensitivity risk. By default, no more than 3 full-frame flashes or polarity flips happen in any second.
+  - **The declared exception**: a polarity strobe that carries the film's theme (black ↔ white, negative ↔ positive), declared in its shot-table row.
+    - Keep it short and moderate. A measured ink-wash PV alternates every frame for 11 f, with the mean luma swinging only about 50 ↔ 95 of 255, then holds 6 f.
+    - The delivery note says the film contains flashing.
 - **One sheen per shot**: avoid stacking competing lens flares, heavy glows, and neon strokes on top of each other.
 
 ## 7. Studio Division of Labor (Section 10 Mirror)
 ## 10. Studio Roles & Sign-off
 - **总导演兼制片人 (Main Thread)**: owns creative direction, storyboard, schedule, integration (`index.html`), and final sign-off. Never acts as its own final reviewer or independent scorer.
-- **提案会团队 (`chiaki-writer`)**: three competing creative treatments (`媒介设计师`, `演出策划`, `摄影指导`) → `创意总监` picks → `执行制片` checks act-to-act variety.
-- **制作工种 (`chiaki-builder`)**: separate **剪辑合成师** (`segments/seg_*.js`, `*_handoff.js` at `z = 10 / 60`), **平面设计师** (`design/board.md`, fonts, `segments/*_design.js` at `z = 20`), and **声音设计师** (`work/make_audio.py`, `work/master.wav`).
-- **独立审片与评分团 (`chiaki-reviewer`, physically read-only)**: `执行导演` (first-cut dailies), 3-lens final review (`规矩`, `技术`, `剪辑感`) + 3 independent verifiers, `质检` (recheck after fixes), and `独立成片评分员` (7-dimension scorecard).
+- **提案会团队**: three competing creative treatments (`媒介设计师`, `演出策划`, `摄影指导`) → `创意总监` picks → `执行制片` checks act-to-act variety.
+- **制作工种**: separate **剪辑合成师** (`segments/seg_*.js`, `*_handoff.js` at `z = 10 / 60`), **平面设计师** (`design/board.md`, fonts, `segments/*_design.js` at `z = 20`), and **声音设计师** (`work/make_audio.py`, `work/master.wav`).
+- **独立审片与评分团 (read-only by prompt)**: `执行导演` (first-cut dailies), 3-lens final review (`规矩`, `技术`, `剪辑感`) + 3 independent verifiers, `质检` (recheck after fixes), and `独立成片评分员` (7-dimension scorecard).

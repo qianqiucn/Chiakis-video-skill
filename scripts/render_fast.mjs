@@ -14,19 +14,61 @@
 //     frames, re-renders them, and re-encodes; --encode-only re-encodes existing cached frames without launching Chrome.
 //
 // Page errors: exit 0 = clean, 2 = written but the page threw (NOT deliverable), 1 = failed / stalled.
+// Output naming: strips trailing _720p / _2k (case-insensitive) before .mp4 -> writes <stem>.mp4 (1080p) and
+//   <stem>_720p.mp4 (or <stem>_2k.mp4 with --2k); passing out/v2_720p.mp4 writes out/v2_720p.mp4, never v2_720p_720p.mp4.
 // Usage:
 //   node render_fast.mjs <index.html> <start s> <end s> <out.mp4> [--audio a.wav] [--audio-start 0]
 //        [--workers 2] [--fps 24] [--scale 1 | --2k [--max-mb 480]] [--grain] [--cpu] [--disk] [--png] [--keep]
 //        [--patch-frames "120-180"] [--encode-only] [--frame-timeout 30] [--stall-timeout 60] [--retries 2]
-//        [--progress-every 24] [--no-cpu-fallback] [--query "&x=1"] [--errors-json f]
+//        [--progress-every 24] [--no-cpu-fallback] [--query "&x=1"] [--errors-json f] [--self-test]
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { openPage, parseFrames, findFfmpeg, sleep, errorReport, reportLines, failKey, workerCount } from './_cdp.mjs';
 
+export function resolveRenderPaths(outPath, { k2 = false } = {}) {
+  const rawAbs = path.resolve(outPath);
+  const stemAbs = rawAbs.replace(/\.mp4$/i, '').replace(/(?:_(?:720p|2k))+$/i, '');
+  const outAbs = stemAbs + '.mp4';
+  const smallAbs = stemAbs + (k2 ? '_2k.mp4' : '_720p.mp4');
+  const outTmp = stemAbs + '.part.mp4';
+  const smallTmp = smallAbs.replace(/\.mp4$/i, '') + '.part.mp4';
+  return { stemAbs, outAbs, smallAbs, outTmp, smallTmp };
+}
+
+function runSelfTest() {
+  const d = path.resolve('out');
+  const cases = [
+    ['out/v2.mp4', false, path.join(d, 'v2.mp4'), path.join(d, 'v2_720p.mp4')],
+    ['out/v2_720p.mp4', false, path.join(d, 'v2.mp4'), path.join(d, 'v2_720p.mp4')],
+    ['out/V2_720P.MP4', false, path.join(d, 'V2.mp4'), path.join(d, 'V2_720p.mp4')],
+    ['out/v2.mp4', true, path.join(d, 'v2.mp4'), path.join(d, 'v2_2k.mp4')],
+    ['out/v2_2k.mp4', true, path.join(d, 'v2.mp4'), path.join(d, 'v2_2k.mp4')],
+    ['out/v2_2K.MP4', true, path.join(d, 'v2.mp4'), path.join(d, 'v2_2k.mp4')],
+    ['out/v2_720p.mp4', true, path.join(d, 'v2.mp4'), path.join(d, 'v2_2k.mp4')],
+    ['out/dir_720p/clip.mp4', false, path.join(d, 'dir_720p', 'clip.mp4'), path.join(d, 'dir_720p', 'clip_720p.mp4')],
+  ];
+  for (const [inp, k2Flag, expOut, expSmall] of cases) {
+    const r = resolveRenderPaths(inp, { k2: k2Flag });
+    assert.equal(r.outAbs, expOut, `${inp} (k2=${k2Flag}) outAbs`);
+    assert.equal(r.smallAbs, expSmall, `${inp} (k2=${k2Flag}) smallAbs`);
+    assert.notEqual(r.outTmp, r.smallTmp, `${inp} (k2=${k2Flag}) temp paths must not collide`);
+    console.log(`  [PASS] ${inp} (k2=${k2Flag}) -> 1080p=${path.basename(r.outAbs)}, sub=${path.basename(r.smallAbs)}`);
+  }
+  console.log('SELF-TEST PASSED (render_fast.mjs resolveRenderPaths)');
+}
+
+const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
 const a = process.argv.slice(2);
 const opt = (k, d) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };
 const has = (k) => a.includes(k);
+if (has('--self-test')) {
+  runSelfTest();
+  process.exit(0);
+}
 const [page, startS, endS, out] = a;
 if (!out || has('-h') || has('--help')) {
   console.log(
@@ -34,7 +76,8 @@ if (!out || has('-h') || has('--help')) {
     '       [--workers 2] [--fps 24] [--scale 1 | --2k [--max-mb 480]] [--grain] [--cpu]\n' +
     '       [--disk] [--png] [--keep] [--patch-frames "120-180,500-540"] [--encode-only]\n' +
     '       [--frame-timeout 30] [--stall-timeout 60] [--retries 2] [--progress-every 24]\n' +
-    '       [--no-cpu-fallback] [--query q] [--errors-json f]'
+    '       [--no-cpu-fallback] [--query q] [--errors-json f] [--self-test]\n' +
+    '       output naming: strips trailing _720p/_2k before .mp4 -> <stem>.mp4 (1080p) + <stem>_720p.mp4 (--2k -> <stem>_2k.mp4)'
   );
   process.exit(has('-h') || has('--help') ? 0 : 1);
 }
@@ -68,11 +111,8 @@ if (!Number.isFinite(N) || N <= 0) {
 
 const ff = findFfmpeg();
 const nvenc = !has('--cpu') && /h264_nvenc/.test(spawnSync(ff, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '');
-const outAbs = path.resolve(out);
+const { outAbs, smallAbs, outTmp, smallTmp } = resolveRenderPaths(out, { k2 });
 fs.mkdirSync(path.dirname(outAbs), { recursive: true });
-const smallAbs = outAbs.replace(/\.mp4$/i, '') + (k2 ? '_2k.mp4' : '_720p.mp4');
-const outTmp = outAbs.replace(/\.mp4$/i, '') + '.part.mp4';
-const smallTmp = smallAbs.replace(/\.mp4$/i, '') + '.part.mp4';
 const audio = opt('--audio', '');
 const dur = (N / fps).toFixed(4);
 const aIn = audio ? ['-ss', opt('--audio-start', '0'), '-t', dur, '-i', audio] : [];
@@ -154,6 +194,9 @@ async function openWorkerPage(w, useCpu) {
   pages.push(pg);
   livePages.add(pg);
   w.pg = pg;
+  w.framesOnPage = 0;
+  w.glLost = 0;
+  w.lastGlCheckAt = Date.now();
   return pg;
 }
 
@@ -172,16 +215,24 @@ async function captureWithRetry(w, frame, shotOpts) {
     try {
       if (!w.pg || w.pg.isDead()) await openWorkerPage(w, w.cpu);
       w.frame = frame; w.stage = 'shot'; w.since = Date.now();
-      return await w.pg.shot((frame + 0.5) / fps, { ...shotOpts, timeoutMs: frameTimeoutMs });
+      const buf = await w.pg.shot((frame + 0.5) / fps, { ...shotOpts, timeoutMs: frameTimeoutMs });
+      w.framesOnPage = (w.framesOnPage || 0) + 1;
+      return { buf, retried: attempt > 0 };
     } catch (err) {
       lastErr = err;
       const stuckStage = w.pg ? w.pg.getStage() : w.stage;
       console.error(`[render_fast +${elapsedS()}s] w${w.id} f${frame} failed on attempt ${attempt + 1}/${maxRetries + 1} (stage=${stuckStage}, cpu=${w.cpu}): ${err.message || err}`);
+      if (w.unverified && w.unverified.length) {
+        const drop = w.unverified.map((x) => x.frame);
+        w.unverified.length = 0;
+        w.retryQueue.unshift(...drop);
+      }
       await closeWorkerPage(w);
       attempt++;
       if (attempt <= maxRetries && !aborted) {
         if (!w.cpu && allowCpuFallback) {
           w.cpu = true;
+          w.glFellBackToCpu = true;
           console.error(`[render_fast +${elapsedS()}s] w${w.id} respawning with software fallback (--disable-gpu) for f${frame}`);
         } else {
           console.error(`[render_fast +${elapsedS()}s] w${w.id} respawning Chrome for f${frame}`);
@@ -191,6 +242,53 @@ async function captureWithRetry(w, frame, shotOpts) {
     }
   }
   throw new Error(`w${w.id} failed at f${frame} after ${maxRetries + 1} attempt(s): ${lastErr?.message || lastErr}`);
+}
+
+const GL_CHECK_EVERY = Math.min(24, progressEvery);
+function shouldCheckGl(w, retried) {
+  return retried
+    || w.framesOnPage === 1
+    || w.unverified.length >= GL_CHECK_EVERY
+    || (w.framesOnPage % 24 === 0)
+    || (Date.now() - (w.lastGlCheckAt || 0) >= 5000);
+}
+
+async function verifyAndCommitGl(w, triggerFrame, commitFrame) {
+  if (!w.unverified.length) return true;
+  w.stage = 'gl-check'; w.since = Date.now();
+  const gl = w.pg ? await w.pg.glState(frameTimeoutMs) : null;
+  w.lastGlCheckAt = Date.now();
+  const lostNow = gl ? (gl.lost || 0) : 0;
+  if (lostNow > (w.glLost || 0)) {
+    const discarded = w.unverified.map((x) => x.frame);
+    w.unverified.length = 0;
+    const sz = gl && gl.last && (gl.last.width || gl.last.height) ? `${gl.last.width}x${gl.last.height}` : `${Math.round(1920 * scale)}x${Math.round(1080 * scale)}`;
+    const span = discarded.length > 1 ? `f${discarded[0]}..f${discarded[discarded.length - 1]} (${discarded.length} frames)` : `f${discarded[0] ?? triggerFrame}`;
+    console.error(`[render_fast +${elapsedS()}s] WebGL context lost on w${w.id} at f${triggerFrame} (canvas ${sz}); discarding ${span} since last clean check`);
+    await closeWorkerPage(w);
+    if (w.glFellBackToCpu || w.cpu) {
+      throw new Error(`WebGL context loss repeated on w${w.id} at f${triggerFrame} (canvas ${sz}) after CPU fallback (--disable-gpu)`);
+    }
+    w.glGpuRetries = (w.glGpuRetries || 0) + 1;
+    if (w.glGpuRetries === 1) {
+      console.error(`[render_fast +${elapsedS()}s] w${w.id} respawning Chrome (GPU) to re-render ${span}`);
+    } else if (allowCpuFallback) {
+      w.cpu = true;
+      w.glFellBackToCpu = true;
+      console.error(`[render_fast +${elapsedS()}s] w${w.id} respawning Chrome with software fallback (--disable-gpu) to re-render ${span}`);
+    } else {
+      throw new Error(`WebGL context loss repeated on w${w.id} at f${triggerFrame} (canvas ${sz}) after GPU respawn (--no-cpu-fallback)`);
+    }
+    await sleep(300);
+    await openWorkerPage(w, w.cpu);
+    w.retryQueue.unshift(...discarded);
+    return false;
+  }
+  w.glLost = lostNow;
+  for (const item of w.unverified) commitFrame(item.frame, item.buf);
+  w.unverified.length = 0;
+  if (w.retryQueue.length === 0) w.glGpuRetries = 0;
+  return true;
 }
 
 async function cleanupAll(reason) {
@@ -262,24 +360,46 @@ try {
     }
 
     const nWorkers = Math.min(W, N);
-    for (let id = 0; id < nWorkers; id++) workerStates.push({ id, frame: null, stage: 'init', since: Date.now(), lastDone: null, lastDoneAt: t0, cpu: forceChromeCpu, pg: null });
+    for (let id = 0; id < nWorkers; id++) workerStates.push({ id, frame: null, stage: 'init', since: Date.now(), lastDone: null, lastDoneAt: t0, cpu: forceChromeCpu, pg: null, unverified: [], retryQueue: [], glGpuRetries: 0, glFellBackToCpu: forceChromeCpu });
+
+    const commitPipe = (f, b) => {
+      ready.set(f, b);
+      markProgress(null, f);
+    };
 
     async function worker(w) {
       await openWorkerPage(w, forceChromeCpu);
-      while (!aborted && next < N) {
-        const i = next++;
-        const frame = F0 + i;
-        while (!aborted && i - wrote > 240) {
+      while (!aborted) {
+        let frame;
+        const fromRetry = w.retryQueue.length > 0;
+        if (fromRetry) {
+          frame = w.retryQueue.shift();
+        } else if (next < N) {
+          frame = F0 + (next++);
+        } else if (w.unverified.length > 0) {
+          const ok = await verifyAndCommitGl(w, w.unverified[w.unverified.length - 1].frame, (f, b) => { ready.set(f, b); markProgress(w, f); });
+          if (ok) { w.stage = 'flush'; w.since = Date.now(); flush(); }
+          continue;
+        } else {
+          break;
+        }
+        if (!aborted && frame - F0 - wrote > 240 && w.unverified.length > 0) {
+          const ok = await verifyAndCommitGl(w, w.unverified[w.unverified.length - 1].frame, (f, b) => { ready.set(f, b); markProgress(w, f); });
+          if (ok) { w.stage = 'flush'; w.since = Date.now(); flush(); }
+          if (!ok) { w.retryQueue.push(frame); continue; }
+        }
+        while (!aborted && frame - F0 - wrote > 240) {
           w.frame = frame; w.stage = 'wait-reorder'; w.since = Date.now();
           await sleep(20);
         }
         if (aborted) break;
-        const buf = await captureWithRetry(w, frame, { format: 'jpeg', quality: 95, scale });
+        const { buf, retried } = await captureWithRetry(w, frame, { format: 'jpeg', quality: 95, scale });
         if (aborted) break;
-        ready.set(frame, buf);
-        markProgress(w, frame);
-        w.stage = 'flush'; w.since = Date.now();
-        flush();
+        w.unverified.push({ frame, buf });
+        if (shouldCheckGl(w, retried) || (fromRetry && w.retryQueue.length === 0)) {
+          const ok = await verifyAndCommitGl(w, frame, (f, b) => { ready.set(f, b); markProgress(w, f); });
+          if (ok) { w.stage = 'flush'; w.since = Date.now(); flush(); }
+        }
       }
       w.stage = 'closing'; w.since = Date.now();
       await closeWorkerPage(w);
@@ -320,19 +440,37 @@ try {
     if (todo.length > 0) {
       globalPhase = 'render';
       const nWorkers = Math.min(W, todo.length);
-      for (let id = 0; id < nWorkers; id++) workerStates.push({ id, frame: null, stage: 'init', since: Date.now(), lastDone: null, lastDoneAt: t0, cpu: forceChromeCpu, pg: null });
+      for (let id = 0; id < nWorkers; id++) workerStates.push({ id, frame: null, stage: 'init', since: Date.now(), lastDone: null, lastDoneAt: t0, cpu: forceChromeCpu, pg: null, unverified: [], retryQueue: [], glGpuRetries: 0, glFellBackToCpu: forceChromeCpu });
+
+      const commitDisk = (w) => (f, b) => {
+        const dst = fileOf(f);
+        const tmp = dst + '.part';
+        fs.writeFileSync(tmp, b);
+        fs.renameSync(tmp, dst);
+        markProgress(w, f);
+      };
 
       async function worker(w) {
         await openWorkerPage(w, forceChromeCpu);
-        while (!aborted && next < todo.length) {
-          const f = todo[next++];
-          const buf = await captureWithRetry(w, f, { format: fmt, scale });
+        while (!aborted) {
+          let f;
+          const fromRetry = w.retryQueue.length > 0;
+          if (fromRetry) {
+            f = w.retryQueue.shift();
+          } else if (next < todo.length) {
+            f = todo[next++];
+          } else if (w.unverified.length > 0) {
+            await verifyAndCommitGl(w, w.unverified[w.unverified.length - 1].frame, commitDisk(w));
+            continue;
+          } else {
+            break;
+          }
+          const { buf, retried } = await captureWithRetry(w, f, { format: fmt, scale });
           if (aborted) break;
-          const dst = fileOf(f);
-          const tmp = dst + '.part';
-          fs.writeFileSync(tmp, buf);
-          fs.renameSync(tmp, dst);
-          markProgress(w, f);
+          w.unverified.push({ frame: f, buf });
+          if (shouldCheckGl(w, retried) || (fromRetry && w.retryQueue.length === 0)) {
+            await verifyAndCommitGl(w, f, commitDisk(w));
+          }
         }
         w.stage = 'closing'; w.since = Date.now();
         await closeWorkerPage(w);
@@ -373,3 +511,4 @@ const rep = errorReport(pages);
 reportLines(rep).forEach((l) => console.log(l));
 if (opt('--errors-json', '')) fs.writeFileSync(opt('--errors-json'), JSON.stringify(pages.map((p) => ({ renderErrors: p.renderErrors, errors: p.errors, renderLines: [...p.renderLines], ready: p.ready }))));
 if (rep.count) { console.log(`render_fast: the page threw (${rep.count} kind(s), above): video written, NOT deliverable; exit 2`); process.exitCode = 2; }
+}

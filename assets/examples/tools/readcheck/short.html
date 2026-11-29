@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>readcheck: held too short</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 3 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// 12 CJK chars -> needed = 12 / 4.5 + 1.5 = 4.167 s; held 0..1.0 s (24 frames = 1.00 s) -> SHORT
+T3.register({
+  id: 'short', start: 0, end: 3, z: 1,
+  init(layer) {
+    this.line = T3.el('div', { position: 'absolute', left: '240px', top: '460px', font: '700 64px "Microsoft YaHei", sans-serif', color: '#fff' }, layer, '这一行字还没看完就切走了');
+  },
+  render(t) {
+    this.line.style.opacity = t < 1.0 ? '1' : '0';
+  },
+});
+</script>
+</body>
+</html>

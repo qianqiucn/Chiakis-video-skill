@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>readcheck: empty page</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 1 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// Only graphics and a skipped counter -> no readable text -> must exit 2.
+T3.register({
+  id: 'empty', start: 0, end: 1, z: 1,
+  init(layer) {
+    this.box = T3.el('div', { position: 'absolute', left: '860px', top: '440px', width: '200px', height: '200px', background: '#2b3a55' }, layer);
+    const skip = T3.el('div', { position: 'absolute', left: '40px', top: '40px', font: '16px monospace', color: '#555' }, layer, 'REC 00:00');
+    skip.setAttribute('data-read', 'skip');
+  },
+  render(t) {
+    T3.read('hud-code', 'SKIP CANVAS', [40, 80, 220, 110], { role: 'skip' });
+    this.box.style.transform = `rotate(${(t * 45).toFixed(1)}deg)`;
+  },
+});
+</script>
+</body>
+</html>

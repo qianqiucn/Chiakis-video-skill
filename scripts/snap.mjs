@@ -38,6 +38,7 @@ for (const f of frames) {
   const file = path.join(outDir, `f${String(f).padStart(6, '0')}.${png ? 'png' : 'jpg'}`);
   fs.writeFileSync(file, buf); files.push(file);
 }
+const gl = await pg.glState();
 await pg.close();
 const rep = errorReport([pg]);
 reportLines(rep).forEach((l) => console.log(l));
@@ -52,3 +53,8 @@ if (sheet) {
   if (!r.status) console.log('sheet ->', path.join(outDir, sheet + '.jpg'));
 }
 if (rep.count) { console.log(`snap: the page threw (${rep.count} kind(s), above): exit 2`); process.exitCode = 2; }
+if (gl && gl.lost > 0) {
+  const sz = gl.last && (gl.last.width || gl.last.height) ? ` (${gl.last.width}x${gl.last.height})` : '';
+  console.warn(`snap: warning: WebGL context lost (${gl.lost} passive loss(es)${sz}) — captured shot(s) may be blank or stale; exit 1`);
+  if (!process.exitCode) process.exitCode = 1;
+}

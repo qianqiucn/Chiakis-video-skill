@@ -67,10 +67,12 @@ By medium, what the picture is made of (its route in the entry):
 - **Signatures**: even-width thin line, one or two colours, lots of negative space, a line that keeps growing, a line-to-fill moment
 - **Techniques**:
   - Draw-on is the core: AE Trim Paths 0→100 %; web SVG `stroke-dasharray`/`stroke-dashoffset` from `getTotalLength()`.
+  - Both trims can move: the end leads and the start chases a few frames behind on its own curve, so a stroke runs along its path and vanishes (DrawSVG's two-value form `drawSVG: 'start% end%'`, or a dash of `end − start` offset by `−start`); a tip (pen, arrowhead, spark) rides the end, placed with `getPointAtLength` at the end's length and turned toward it from a point 1–2 px behind.
   - Stroke width constant for the whole piece (2–4 px; ~3 px in the original), round caps; slight path jitter for a hand-drawn feel.
   - Draw speed eases into each corner with `cubic-bezier(0.65,0,0.35,1)`.
   - One-line story: the tail of each figure is the start of the next, paths joined in advance.
-  - Line → fill: once an outline closes, the same path's fill spreads out from an anchor point.
+  - A whole drawing (many strokes) grows from one call, `fx.grow`: `T3.mv.field.strokes` shares the time by stroke length, `T3.mv.reveal` plays it.
+  - Line → fill: once an outline closes, the same path's fill spreads out from an anchor point (`T3.mv.field.bloom` from that point: an irregular front with a damp dark edge, never a growing circle).
   - A virtual camera follows the glowing pen tip; older segments dim to ~35 %; a final dolly-out shows the whole drawing as a poster.
 - **Route**: SVG paths + stroke-dashoffset (getTotalLength) + GSAP, with a virtual camera tracking the pen tip.
 - **Sound**: sparse felt piano and a soft string swell; a pen-on-paper whisper whose loudness follows tip speed; a light chime on the fill.
@@ -153,8 +155,7 @@ By medium, what the picture is made of (its route in the entry):
   - Never morph a complex A→B directly: A → simple bridge (circle/capsule) → B, each half 8–12 frames.
   - 10–15 % squash & stretch and a slight rotation over every morph to hide mechanical interpolation; sub-parts morph in sync.
   - Speed peaks mid-move: `cubic-bezier(0.7,0,0.3,1)` with 3-frame cushions at each end.
-  - Web: flubber/polymorph for optimal vertex matching (far better than naive SMIL); check a still at each morph's midpoint for tangles.
-  - The background colour field changes with every morph through clean colour-block wipes; morphs land on the beat.
+  - Web: flubber/polymorph for optimal vertex matching (far better than naive SMIL); check a still at each morph's midpoint for tangles.  - The background colour field changes with every morph through clean colour-block wipes; morphs land on the beat.
 - **Route**: SVG + flubber or GSAP MorphSVGPlugin (tune shapeIndex), colour-field wipes.
 - **Sound**: rhythmic plucky arpeggio; one pitched whoosh per morph, landing on the beat.
 

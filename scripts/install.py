@@ -109,7 +109,6 @@ def install_antigravity(dest_override: str | None, dry: bool):
     (dest / "hooks.json").write_text(json.dumps(hooks_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     copy_tree(ROOT / "hooks", dest / "hooks")
     copy_tree(ROOT / "rules", dest / "rules")
-    copy_tree(ROOT / "agents", dest / "agents")
     if (ROOT / "assets" / "logo.svg").exists():
         (dest / "assets").mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "assets" / "logo.svg", dest / "assets" / "logo.svg")

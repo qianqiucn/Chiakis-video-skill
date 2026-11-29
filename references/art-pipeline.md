@@ -123,3 +123,16 @@ Before handing assets to the 3D, Edit, and Design crafts:
      3. **Per-shot tactile materialization (`T3.look.coat`)**: apply stretched paper/concrete/grain selectively per shot rather than washing out dark ink with one blanket `multiply` sheet over the whole film.
    - Every downloaded item is cached locally (`CHIAKI_MEDIA_CACHE`) and logged into `<project>/work/media_used.json` for automatic Gate B2 end-credits (`scripts/media_lib.py credits <project>`).
 5. **Pack local fonts & 3D assets**: run `scripts/fonts.py use <project> ...` (`--static` for stroked/outlined glyphs) and fetch any Blender 3D models/HDRIs via `scripts/assets3d.py get ... --project <project>`.
+
+## 5. Figures the Camera Can Use (people, characters, hands)
+- **A figure to be cut out is drawn whole**: crown to feet, upright, on a flat pale ground, in portrait format, with room on every side; its framing, scale and tilt are set in the page. A figure drawn to a close-up's framing ends in a cut through the clothes that any push, drift or reframe shows. Check every frame of the move: no cut-out may end on its own image edge inside the frame.
+- **Expand a close-up that is already right instead of redrawing it**:
+  1. Scale it into the top of a portrait canvas by the character's head count.
+  2. Feather any cut edge 8–10 px first; a hard straight edge is read as a border and kept.
+  3. Expand it once and upscale the result 4×.
+  4. Paste the original back over its own place on a canvas of the same size, then run `scripts/vision/pasteback.py --align`. It resizes the edit to the original, so the sizes must already match.
+- **Plan the paintings with the shots**: before drawing, list the shots that can show one painting at different sizes, angles and tilts. A measured chorus study served 12 figure shots from 9 paintings; one of its shots is another shot inverted.
+- **Pose from a picture, not from words, when the angle is hard**:
+  - **Replica or remake**: the source frame is the pose reference from the first draw (reference 1), the character sheet is reference 2; pose, framing and proportions come from 1, design from 2. A tilted source frame is turned level first. Text-first drafts of a low-angle hand and a rooftop stride both failed where the re-cast came right first time.
+  - **Original**: for a hard angle (a hand thrust at the lens, a steep low angle, a long stride), a free-licence stock photo whose pose and camera match (source and licence logged) is reference 1, for pose and foreshortening only. Treat it as a test of three pictures before relying on it.
+- **Fix with the shortest request first**: a fault the model can see for itself is named in a word or two, with the picture alone as reference ("fix the hand"). Only the fixed area is pasted back (`pasteback.py --align`). Add wording or references only when the short request misses.

@@ -1,4 +1,4 @@
-"""Antigravity run_workflow script: Stage 2 Pitch Meeting (chiaki-writer, model=pro).
+"""Antigravity run_workflow script: Stage 2 Pitch Meeting (writer roles, Pro tier).
 
 Args:
   project (str): absolute path to the video project directory
@@ -13,6 +13,9 @@ memory_context = (args.get("memory_context") or "").strip()
 MEM = f"\n\n工作室记忆参考（跨片防撞型与审美红线，本期简报显式要求优先）：\n{memory_context}" if memory_context else ""
 P = lambda f: f"{skill}/references/{f}"
 STR = {"type": "string"}
+PRO = "inherit"   # Pro tier: the coordinator's model (neon, highest thinking level); references/production.md §6
+FLASH = "pro"     # Flash tier: the host maps "pro" to hydrogen at its highest thinking level
+AGENT = "self"    # the host's built-in agent type; custom agent types bill at a higher rate (references/production.md §6)
 
 ANGLES = [
     (
@@ -38,8 +41,8 @@ async def pitch_act(act):
     pitches = await parallel(
         ANGLES,
         lambda ang: agent(
-            type_name="chiaki-writer",
-            model="pro",
+            type_name=AGENT,
+            model=PRO,
             role=f"{key} · {ang[1]}",
             schema=STR,
             prompt="\n\n".join([
@@ -51,8 +54,8 @@ async def pitch_act(act):
         ),
     )
     pick = await agent(
-        type_name="chiaki-writer",
-        model="pro",
+        type_name=AGENT,
+        model=PRO,
         role=f"{key} · 创意总监",
         schema=STR,
         prompt="\n\n".join([
@@ -70,8 +73,8 @@ slate = None
 if len(acts) > 1:
     phase("Executive Producer · Full-Film Slate Check")
     slate = await agent(
-        type_name="chiaki-writer",
-        model="pro",
+        type_name=AGENT,
+        model=PRO,
         role="执行制片 · 全片统筹",
         schema=STR,
         prompt="\n\n".join([

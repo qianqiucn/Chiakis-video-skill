@@ -4,7 +4,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 1. Pitch Team (`chiaki-writer` · Model: `pro`)
+## 1. Pitch Team (Pro)
 - **Roles**: `媒介设计师` (`medium`), `演出策划` (`stage`), `摄影指导` (`lens`), `创意总监` (`choose`), `执行制片` (`slate`).
 - **Reread**: `house-style.md` §0–§2, `script-writing.md`, `mg-styles.md`, `shot-recipes.md`.
 - **Owns**: `<project>/work/pitch/*.md` only (never edits `.js`, `.html`, or audio files).
@@ -12,7 +12,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 2. Editing & 2D Motion (`chiaki-builder` · Model: `pro`)
+## 2. Editing & 2D Motion (Pro)
 - **Role**: `剪辑合成师` (primary motion choreographer & compositor).
 - **Reread**: `house-style.md` §4–§6, `style-grammar.md`, `motion-library.md`, `shot-recipes.md`, `build-brief.md`.
 - **Owns**:
@@ -25,12 +25,13 @@ Every role reads its craft card here together with its verbatim persona from `re
   2. At least 3 `T3.motionProbe(...)` calls registered in `init()` sharing the exact pose functions called in `render(t)`.
   3. Landed elements carry `move.settle` or live ambient `move.drift` (no dead freezes unless deliberate `Posterize Time`).
   4. Fast slides/whips use `T3.blur.shutter`; stepped passages shadow `f = T3.twos(...)` at entry so zero full-rate grain/drift leaks through.
-  5. When the brief uses Three.js Graphic-3D (`全能双 3D 旗舰` or `Three.js 风格化 3D`), drive `T3.three.field`, `T3.three.relief`, `T3.three.prismOverlay`, and `T3.three.louverTransition` (`z = 60`) through the single shared `T3.three.renderer()`, 100 % pure in `t` (`3d.md` §5e).
-  6. Static `motion_lint.mjs` passes with 0 FAIL and `--curves` SVG sheet is visually checked before handoff.
+  5. Music timing reads the named cues (`T3.cue`, `T3.cueSpan`, `T3.beat`), never a typed film frame; long carries take `T3.mv.arc`, a recipe's `spring(d, k)` takes `T3.mv.spring`, a path through several keys `T3.mv.track`; the shot's one light sweep is `T3.mv.sheen`, a drawing that grows or a picture that soaks in `T3.mv.field` + `T3.mv.reveal`, the ink dissolve `T3.mv.ink`.
+  6. When the brief uses Three.js Graphic-3D (`全能双 3D 旗舰` or `Three.js 风格化 3D`), drive `T3.three.field`, `T3.three.relief`, `T3.three.prismOverlay`, and `T3.three.louverTransition` (`z = 60`) through the single shared `T3.three.renderer()`, 100 % pure in `t` (`3d.md` §5e).
+  7. Static `motion_lint.mjs` passes with 0 FAIL and `--curves` SVG sheet is visually checked before handoff.
 
 ---
 
-## 3. Graphic Design & Typography (`chiaki-builder` · Model: `flash`)
+## 3. Graphic Design & Typography (Pro)
 - **Role**: `平面设计师` (typography, layout hierarchy, graphic framing, tagline/title systems).
 - **Reread**: `house-style.md` §2–§3, `graphic-design.md`, `motion-library.md`, `build-brief.md`.
 - **Owns**:
@@ -41,13 +42,13 @@ Every role reads its craft card here together with its verbatim persona from `re
 - **Most often missed checks**:
   1. Zero remote fonts (`https://`); all fonts local via `fonts.py use`, and `T3.fonts.missing()` checked for every CJK/JP character.
   2. Outlined/hollow display text uses `fonts.py use ... --static` to eliminate variable-font internal contour seams.
-  3. Fast-cut lyric PVs animate per glyph (`T3.mv.chars`, `SplitText`, Canvas per-char, or Three.js `T3.three.extrudeText` / `textRing` / `textCorridor` when Three.js 3D is active) instead of sliding whole text blocks.
+  3. Fast-cut lyric PVs animate per glyph (`T3.mv.chars`, `SplitText`, Canvas per-char, or Three.js `T3.three.extrudeText` / `textRing` / `textCorridor` when Three.js 3D is active) instead of sliding whole text blocks. A word that changes in place (a version number) keeps its shared glyphs with `T3.mv.glyphs`; a station-board change is `T3.mv.flap`; lettering drawn along its strokes is `T3.mv.write` / `tube` / `bulbs` from `glyph_skeleton.py`.
   4. When using `T3.three.extrudeText`, keep `flat` / `toon` (+ ink) / `glass` / `wire` cohesive with the 2D palette and verify enclosed CJK holes (`星`, `日`, `口`) on a full-res still.
   5. Text clears faces/focal subjects and reads cleanly at phone scale (720p contact sheet).
 
 ---
 
-## 4. Sound Design & Mastering (`chiaki-builder` · Model: `flash`)
+## 4. Sound Design & Mastering (Flash for a scripted `pure_song` master, Pro for `full_sfx`)
 - **Role**: `声音设计师` (procedural SFX, optional recorded SFX, beat-synced mixing, −14 LUFS mastering).
 - **Reread**: `house-style.md` §1, `production.md` «Audio (`mgaudio` & Freesound)», `assets/mgaudio/README.md`.
 - **Owns**: `work/make_audio.py`, `work/master.wav`, `work/audio_report.txt` (reads `work/cues.csv` from storyboard).
@@ -58,19 +59,19 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 5. Production Assistant (`chiaki-builder` · Model: `flash_lite`)
+## 5. Production Assistant (Flash)
 - **Role**: `制片助理` (mechanical scaffolding, beat/onset tables, texture copying, batch contact sheets).
 - **Owns**: mechanical data prep scripts and contact sheets assigned by the director; never alters creative decisions or motion curves.
 
 ---
 
-## 6. Independent Review, Verification, QC & Scoring (`chiaki-reviewer` · physically read-only)
+## 6. Independent Review, Verification, QC & Scoring (read-only: the prompt forbids editing any file)
 - **Roles**:
-  - `执行导演` (first-cut dailies, Model `pro`)
-  - 3 Final Review Lenses (`规矩审片员`, `技术审片员`, `剪辑感审片员`, Model `pro`)
-  - 3 Independent Verifiers (`规矩复核员`, `技术复核员`, `剪辑感复核员`, Model `pro`)
-  - `质检` (post-fix recheck, Model `flash`)
-  - `独立成片评分员` (7-dimension scorecard via `score_brief.md`, Model `pro`)
+  - `执行导演` (first-cut dailies, Pro)
+  - 3 Final Review Lenses (`规矩审片员`, `技术审片员`, `剪辑感审片员`, Pro)
+  - 3 Independent Verifiers (`规矩复核员`, `技术复核员`, `剪辑感复核员`, Pro)
+  - `质检` (post-fix recheck, Flash)
+  - `独立成片评分员` (7-dimension scorecard via `score_brief.md`, Pro)
 - **Reread**: `house-style.md`, `quality-bar.md`, `style-grammar.md`, `REVIEW_BRIEF.md` / `SCORE_BRIEF.md`.
 - **Hard boundary**: physically **cannot edit project code**. Every finding must cite exact frame numbers/timestamps, measured metrics or visual evidence, and an actionable fix assigned to the owning craft.
 - **Host-Split Inspection Iron Rule (`rules/AGENTS.md` §3)**:
@@ -79,7 +80,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 7. 3D & Depth — Dual-3D Specialist: Blender 3D + Three.js Graphic-3D (`chiaki-builder` · Model: `flash`)
+## 7. 3D & Depth — Dual-3D Specialist: Blender 3D + Three.js Graphic-3D (Pro)
 - **Role**: `3D 工程师` (Blender depth relief, camera projection, built sets, optical mechanisms, live look-dev via Blender MCP; and Three.js stylized graphic-3D modules / WebGL 2.5D reliefs / `fonts.py glyph3d` verification when selected).
 - **Reread**: `3d.md` (full, incl. §5e Three.js Graphic-3D), `house-style.md` §4 & §7, `production.md` §3 «3D & Blender / Three.js».
 - **Owns**:

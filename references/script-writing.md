@@ -32,8 +32,8 @@ Not every 2D PV or MG edit needs a literal narrative plot, but every shot sequen
 Write the **cut motivation** on every row of the shot table (`on beat / broadband onset`, `velocity hand-off`, `shape match-cut`, `lyric verb`, `breath release`). If a cut has no reason other than "time ran out", tighten or redesign the transition.
 
 ## 5. Storyboard Process (Step-by-Step)
-1. **Measure audio first**: run `scripts/beats.py` + `scripts/onsets.py` to lock exact beat and drop frame numbers at target `FPS`.
-2. **Pitch**: run `pitch` workflow (or manual `chiaki-writer` roles with `references/personas.md`) and confirm the chosen concept, palette, and font pairing.
+1. **Measure audio first**: run `scripts/beats.py` + `scripts/onsets.py` to lock exact beat and drop frame numbers at target `FPS`, and name them in the film's cue table, `T3_CONFIG.cues` (`style-grammar.md` §2).
+2. **Pitch**: run `pitch` workflow (or manual writer roles with `references/personas.md`) and confirm the chosen concept, palette, and font pairing.
 3. **Declare departures**: list any house defaults broken intentionally for this visual form (`house-style.md` §0).
 4. **Build the Shot Table** (`work/STORYBOARD.md`):
    - Exact rational bounds (`f0 / FPS` – `f1 / FPS`), frame count, lyric/copy text
@@ -41,4 +41,20 @@ Write the **cut motivation** on every row of the shot table (`on beat / broadban
    - Motion IDs from `references/motion-library.md` (plus any `shot-recipes.md` / `mg-styles.md` citations)
    - Incoming & outgoing transitions (`style-grammar.md` §3–§3c)
    - Sound cue summary (exported to `work/cues.csv` for the sound designer)
-5. **Pass Gate A** (`quality-bar.md`) before launching builders.
+   - **Targets from a reference film**: an original takes its numbers from one or two films the client rates, measured with `scripts/film_metrics.py`. These cover shot-length spread, per-shot motion and camera travel, the share of cuts entered moving, the chroma band, highlights and blacks. They calibrate the table and Gates A2/B1; nothing is copied (`benchmark-quality.md` §9).
+   - **One motif that also carries the cuts**: what recurs in the world also makes the transitions. In the measured chorus study, ink is in every shot and makes most hand-offs (an ink band covering the frame, an ink wave); its 6–7 transition kinds include no dissolve.
+   - **Which shots share a painting**, listed before any plate is drawn (`art-pipeline.md` §5).
+5. **Pass Gate A** (`quality-bar.md`), then build the motion animatic (§5b) before any shot's plate is generated. What does not hang on a shot's framing (character sheets, textures, footage, fonts) can start at once.
+
+## 5b. Motion Animatic (动态预演): motion locked before the shots' pictures
+A code-only cut of the new shots, at full length, on the real track. Flat shapes, silhouettes and simple three.js geometry stand in for the plates; timing, camera paths, transitions, type and lyric timing are the final ones. The same segment files grow into the film: plates replace the shapes when they land, and the timing and moves stay.
+- **Why**: timing, camera and layout faults cost least before anything is drawn or billed, and a plate drawn after the animatic already has its size, framing and motion settled. On a 26-s replica study (2026-11-28), the animatic and its builders' measured questions caught about fifteen wrong estimates in the briefs, plus six motion faults, before a single plate was paid for.
+- **Where it applies**: every shot whose motion is designed for this film: openings, lyric and PV shots, new transitions, 3D camera moves, kinetic type. It does not apply to a template the film reuses unchanged, where only data or text changes, or to a one-shot fix on a delivered film.
+- **How it is built** (builders: `build-brief.md` «Motion Animatic»):
+  - Shapes only: no image files, no paid generation, no Blender renders (a 3D shot is three.js primitives with flat or toon fills).
+  - Values: a handful of greys, each picked to match the brightness the shot will have at that place (the reference's, for a replica), so the value structure already reads. Figures are flat silhouettes traced from the storyboard or the character sheet, with a small id; every shot carries its number in a corner.
+  - Motion from the library at its final settings: curves, settles, transition frame counts, type moves, cues on the measured grid (`motion-library.md`).
+  - Builders measure against the frames they match (the reference's for a replica, the storyboard's for an original), and ask the director when the brief and the picture disagree, never guessing. Numbers a brief estimated from text yield to measured ones; method and motion ids stay the brief's.
+- **What is judged** (Gate A2, `quality-bar.md`): cuts on their frames, camera paths and curves, subjects' place and size, transitions, type and lyric timing, no dead frames. Textures, likeness, colour and how readable a silhouette is belong to the plates and are not judged. Do not polish an animatic.
+- **What it delivers**: the 720p cut with the track, shown to the client; for a replica, a side-by-side with frame numbers burned into both halves. Then one fix round, and the art manifest is finalised from it.
+- **Time box**: about one build pass of the builders' own time box and one fix round. Timed once: a 26-s passage, five builders in parallel, about 40 min to build and 30 min to fix.

@@ -120,3 +120,41 @@ When a reviewer or independent scorer (`score_brief.md`) evaluates a film, compa
 | `arrive Q1 < 0.60` or `> 0.90` (on `≥ 16 f`) | Sluggish symmetric ramps OR cliff-snap with dead tail | Re-curve with `T3.EZ.snap` / `T3.EZ.out3` / AE Soft Bezier (`style-grammar.md` §6b) so `Q1 ∈ [0.62, 0.85]` |
 | `alpha cutouts < 30%` (all rectangular plates) | Boxy collage / no foreground-background depth | Cut out hero subjects & props (`scripts/vision/cutout.py --model toonout` for anime, `--model hr` for 2K props) for Z-sandwich typography and free silhouette staging |
 | `exit endV < 0.75` or `deadStops > 0` | Elements brake awkwardly before cutting out | Drive exits with accelerating curves (`in3` / `inExpo`) peaking at the cut frame |
+
+---
+
+## 9. Measuring a Reference Film (Replica Targets, Original Calibration)
+
+A replica matches its source; an original has none, so it borrows its targets from one or two films the client rates. In both cases the numbers come from measurement, and they become Gate A2 and B1 checks (`quality-bar.md`). A scorecard alone passed a study rebuild that the client then returned with eight faults, each of them visible in one of these measures.
+
+- **Tools** (each runs `--self-test`):
+  - `scripts/film_metrics.py`: a reference and a render side by side, overall, per shot (from a cut list) and per cut. It reports local motion and whole-frame camera travel (pan, roll, zoom) from optical flow, held frames, luma mean and spread, black and highlight shares, Lab chroma, and half-frame brightness.
+  - `scripts/cam_track.py`: a shot's whole-frame camera, cumulated and written as `T3.mv.track` keys about a pivot, for keying an impact or a measured move.
+  - `scripts/mirror_axes.py`: mirror axes and rotational order per frame, for kaleidoscope and symmetry effects.
+- **Decode sequentially.** A per-frame seek (`-ss` per frame) lands on duplicate frames and reports holds the source does not have; one study rebuilt a false 20-fps step from it.
+- **Don't take an automatic cut list as the cuts.** On one 4.5-min PV, 51 of 153 scene-detect candidates were false (crash pulls, objects passing the lens) and 43 real cuts were missing (dark into dark, dissolves). Confirm each cut on the frame sheet around it.
+- **Lock a side-by-side frame for frame**: `settb=1/30,setpts=N` on both inputs, then `hstack`, `-fps_mode passthrough`, and no `-r`. Retimed inputs drift by a frame and fake an early or late cut.
+- **Read a tracked curve next to the frames.** Camera tracking loses a heavily blurred frame and can freeze on a dark one. A jump on the first frame of a crash pull, or one value repeated for many frames, is the tracker and not the camera.
+- **Use the numbers as calibration, not as a template**: no shot, framing or design is copied from a reference film.
+
+**One measured example**: an ink-wash PV chorus, 26 s, 16 shots, 30 fps, 1080p active picture.
+
+| Measure | Value |
+|---|---|
+| Shot lengths | 7–91 f, median 55; a four-shot flash run of 7–10 f between breathing shots of 60–90 f |
+| Local motion (px/f) | mean 13.7; per shot 1.3 (a held inverted frame) to 41 (a fly-through) |
+| Camera travel | mean 6.1 px/f, 0.15°/f roll, 1.0 %/f zoom |
+| Flash run | 27–36 px/f local and 12–25 px/f camera travel per shot; still paintings carried by a travelling, blurred camera and streaming ink |
+| Cuts entered moving | 9 of 15 cuts over 20 px/f in the 2 frames before the cut |
+| Held frames | none |
+| Grade | Lab chroma 4.6–6.9 in every shot (mean 6.0); highlights (luma > 235) 5.0 %; blacks (< 20) 12.7 %; luma std 64 |
+| Structure | the kaleidoscope: two mirrors at right angles, unfolding about 2.5 %/f and pulling back into the cut; 9 figure paintings served 12 figure shots |
+
+**Gaps a first rebuild showed, and their fixes:**
+
+| Gap | Fix |
+|---|---|
+| Flash shots at a third of the reference's motion | Keep the camera travelling with `T3.blur.shutter` and a passing layer through each flash shot (`house-style.md` §4) |
+| Cuts entered moving: 4 of 15 against 9 | Let the outgoing move run into the cut; brake only on a stop beat |
+| Figures at chroma 6–10 in a world at 2–4 | Grade the plates into the shot's band before compositing (`house-style.md` §4) |
+| Highlights 2 % against 5 % | Add light layers, white glazes and glints, not overall brightness |

@@ -16,9 +16,12 @@ The frame counts are the reference's visible fast part; ours lands each move on 
   lead colour, the rest stepped down). Plain system bold laid flat over a picture, one colour for every line, an
   English line on a solid bar, or a guide line left in the render reads as a slide deck (avoid slide-deck habits).
 - Never "stock font + glow" (a glow is one option, never the default; each type moment gets its own treatment: house-style §5); pick one of each, tied to her. The title owns its shot and spans at least about a third of the frame width. Imagination comes before the list below.
-- Effect, on top: chromatic split, heat haze, a light sweep through the letters, footage inside the letters (`background-clip:text` / mask), dissolve into particles, scanline jitter, ink bleed, frost, liquid fill, shatter; or invent one. Moderate: the effects budget (house-style §6) still counts.
-- Material: stone (noise fill + bevel highlight), brushed metal (stripes + specular sweep), glass (blurred background clipped to the text + rim), neon tube (double stroke + flicker), ink (noisy edge, bleed), paper cut (offset layers + shadow), LED dots, point cloud, circuit traces, holographic (hue shift + scanlines).
-- Construction: assembles from particles; carved by a sweeping light; extruded (10–30 stacked copies); decoded glyph by glyph; revealed by a mask; split and slid; ignited letter by letter; slammed with a shake.
+- Effect, on top: chromatic split, heat haze, a light sweep through the letters (`T3.mv.sheen` on the type's own canvas, `fx.sheen`; one per shot, on its hero, never spilling past its shape), footage inside the letters (`background-clip:text` / mask), dissolve into particles, scanline jitter, ink bleed, frost, liquid fill, shatter; or invent one. Moderate: the effects budget (house-style §6) still counts.
+- Material: stone (noise fill + bevel highlight), brushed metal (stripes + specular sweep), glass (blurred background clipped to the text + rim), neon tube (`type.neon`: `T3.mv.tube`, a hot core in a coloured tube and its glow, letters igniting in a stutter), marquee bulbs (`T3.mv.bulbs`), ink (noisy edge, bleed), paper cut (offset layers + shadow), LED dots, point cloud, circuit traces, holographic (hue shift + scanlines).
+- Construction: assembles from particles; carved by a sweeping light; extruded (10–30 stacked copies); decoded glyph by glyph; revealed by a mask; split and slid; ignited letter by letter; slammed with a shake; written by hand stroke by stroke (`type.write`: `T3.mv.write` uncovers the real glyphs behind a round nib in writing order, `mode: 'line'` draws the pen line alone).
+- **Lettering drawn along its strokes** (`type.write`, `type.neon`) reads the centre lines of the film's own face: run `scripts/glyph_skeleton.py` on the font `fonts.py use` brought in, once the words are final (`production.md`), and plan the length with `T3.mv.strokeLen` (time is shared by stroke length, so a dense character takes longer than a simple one).
+- **One word turning into another** (a product's version, a lyric's changed word, a code line) keeps every glyph the two share, not only a prefix, so the eye reads what changed (Motion Canvas's code morph): the kept glyphs slide to their new places, the dropped ones fade out first and the new ones in last, and the midpoint shows only what is kept. It is `type.glyphs` (`T3.mv.glyphs`): pass a `measure` that uses the drawn font with its tracking (the measuring rule below), `split: 'words'` for code and names with spaces, and draw each returned item at its x and opacity. A change that keeps only a shared prefix stays the approved `type.chars` swap.
+- **A short count, code or score that changes like a station board** is `type.flap` (`T3.mv.flap`): each tile folds at the middle, the old top half dropping over the new and the new bottom half unfolding, tiles a couple of frames apart; `flips: 'cycle'` steps through the characters between for a longer roll.
 - Idea: open source → letters from public code glyphs; reasoning → ghost drafts flicker before the final word; literature → written by a quill stroke.
 - Layout, decided first on the style frames: where the type sits in the frame and against her.
   - A grid and margins; a clear size ladder (reference orbit words: lead : satellite : label : sub-label ≈ 4 : 2.7 : 1 : 0.5); an opacity ladder in which the biggest word may be the faintest; room left empty.
@@ -29,14 +32,28 @@ The frame counts are the reference's visible fast part; ours lands each move on 
     - two tapes framing her, one behind and one in front.
   - Screen-layer type stays put while the picture pushes in; scene type moves with the scene.
 - **Lyrics** (a PV remake, SKILL.md modes): every sung line carries motion of its own, chosen for what that line says
-  (its own material, construction and effect from the lists above), never one caption style run through the song. It
-  enters with the line as sung, and a translation rides with it as the secondary line. Overlay type leaves with the
+  (its own material, construction and effect from the lists above), never one caption style run through the song
+  (the one exception, a designed lyric box, follows). It enters with the line as sung (each word's frames: `stem_sync.py --whisper`, `vocal_words.json`, checked against the
+  lyric sheet; a line the viewer must finish is measured on request with `readcheck.mjs`: `production.md`), and a
+  translation rides with it as the secondary line. Overlay type leaves with the
   line; type built into the set (engraved on a plate, lit on a pillar, carved in an object) stays to the end of its
   shot once lit, because it has become part of the place: wiping it at the line's end reads as the set changing under
   a held camera. Two proven print/PV accents (measured on `ref_bakamitai`): **three-state arrival** (blurred accent
   fill → 1-f blank gap → hollow accent outline → solid white with hard accent drop shadow and `±4 px` cyan fringe),
   and **grey pre-hit** (scattered display type flashes in cool desaturated grey for 2–3 f before snapping to saturated
   colour on the downbeat).
+  - **The exception: a designed lyric box.** One box may carry every line when the box is itself an object of the
+    film's world (a small Go board with a stone at each end, a scroll, a seal) and behaves like one:
+    - it takes the shot's key, flipping light ↔ dark on a cut or a flash frame (its ornaments may swap sides), so it
+      never fights a white shot;
+    - it gives the frame to the picture: hidden through instrumentals, flash runs and spectacle shots, gone on the
+      frame of a visual climax and a few frames before a title slam;
+    - lines change inside it by one consistent move (characters sharpening from blur left to right, a centre-out light
+      bar), and its type changes once, at the story's turn (a brush hand giving way to a serif);
+    - the lines that carry the song are written again, large, inside the picture (calligraphy in the set), with motion
+      of their own as above.
+    A plain bar or subtitle is still one caption style. Its timing, key, hiding and reveals: `type.lyric-box`
+    (`motion-library.md`); the box's own ornament is the film's drawing.
 - Brand marks: house-style §2 (official marks as they are, the idea in their material, construction and entrance).
 - **The model name's lettering follows the official wordmark.** Its letters keep the wordmark's skeleton: proportions,
   stroke contrast, letter shapes. Only material, texture and construction change (carved, woven, lit, cut by the
@@ -113,7 +130,7 @@ This section is the home of the layering recipe: four layers, each moving on its
      - an end slate: the mark over the blurred key image, flashing white into the panel;
      - a poster split: half a halftone white field holding the mark and a dark vertical card (type inverts where it crosses the card's edge, a small italic with a hand-drawn underline), the other half her profile looking at it.
    - (d) texture type, cheap and quiet: a giant ghost word cropped by the frame edge (≈ 25–30 % H, only 5–8 % off the background, or 25 % grey, or outline or stripes only), repeated micro-type on tapes, a vertical line of micro-text at the frame edge; behind everything and away from her; it counts as a material (layer 2).
-   - (e) per-glyph kinetic typography (fast-cut vocal & lyric PVs): never animate multi-character lyrics as uniform flat phrase blocks on level stripes — and **never lock sung lyric entry frames from drum trackers alone** (`beats.py` / `onsets.py` track percussion, not human voice). Run `scripts/vocal_spec.py` before Gate A, listen to each 3–5 s micro-WAV directly via multimodal `read_file` alongside its 300 Hz–4 kHz spectrogram, and lock every lyric syllable to the real sung onset (±2 f tolerance). Build glyph-level life across four layers:
+   - (e) per-glyph kinetic typography (fast-cut vocal & lyric PVs): never animate multi-character lyrics as uniform flat phrase blocks on level stripes (a designed lyric box, §2 «Lyrics», is the exception) — and **never lock sung lyric entry frames from drum trackers alone** (`beats.py` / `onsets.py` track percussion, not human voice). Run `scripts/vocal_spec.py` before Gate A, listen to each 3–5 s micro-WAV directly via multimodal `read_file` alongside its 300 Hz–4 kHz spectrogram, and lock every lyric syllable to the real sung onset (±2 f tolerance). Build glyph-level life across four layers:
      1. *3-state hollow-preview relay*: stagger each character `2–3 f` (`hollowLead ≈ 2.5 f`), flashing a `≈ 2.1×` stroke-only outline toward its slot before silky Bezier squash-and-stretch fill (`sy 1.4 → 1.0`, `sx 0.82 → 1.0`, optional bottom `mirrorEcho`) and continuous `±2–3 px` micro-breath;
      2. *kanji-giant / kana-mini sculpture*: split content Kanji (`1.2×–1.5×`) from particles/Kana (`0.68×–0.85×`) with bespoke `(x, y, rot)` around the hero or alternating baseline wave-arcs (`waveY`), wide enough in tracking (`≥ 24 px`) so tilted strokes never collide;
      3. *depth-sandwich occlusion*: place display words between the translucent background wash/petals (tinted glazing petals at ~30 % alpha when overlapping text) and opaque foreground wireframe hands or character edges so typography sits inside real Z-space;

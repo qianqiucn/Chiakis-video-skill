@@ -25,8 +25,8 @@
 
 ## 二、授权边界（不再逐项中断询问）
 
-1. **开工前先用一行报**：预计子代理数量、模型档位（`pro` / `flash`）和大致总耗时，然后**直接开工**，不等我二次确认。
-2. **已授权**：在本次选定的出图路线下生成或整理本期分镜清单内的图片（**必须过完 Gate A 再出图**）、下载开源字体（`scripts/fonts.py`）、按各幕风格自动挑拣并下载免费商用在线质感层与实拍特效素材（`scripts/media_lib.py`，零 Key 免登录即可用）、下载 CC0 / CC BY 免费 3D 素材（`scripts/assets3d.py`）与开源本地工具。
+1. **开工前先用一行报**：预计子代理数量、模型档位（Pro / Flash，见 `references/production.md` §6）和大致总耗时，然后**直接开工**，不等我二次确认。
+2. **已授权**：在本次选定的出图路线下生成或整理本期分镜清单内的图片（**必须过完 Gate A 和动态预演 Gate A2 再出镜头的图**）、下载开源字体（`scripts/fonts.py`）、按各幕风格自动挑拣并下载免费商用在线质感层与实拍特效素材（`scripts/media_lib.py`，零 Key 免登录即可用）、下载 CC0 / CC BY 免费 3D 素材（`scripts/assets3d.py`）与开源本地工具。
 3. **仍需先问我**：新增额外付费 API/服务、登录我的个人账号、外发内容给第三方、删除本项目目录以外的任何文件、或推翻重做我已经验收通过的片段。
 
 ---
@@ -35,15 +35,15 @@
 
 按上表所选额度档位（`Lite` / `Pro` / `Ultra`，留空则开片先弹窗单选确认）推进，所有子代理必须贴入 `references/personas.md` 原话身份与性格、附 20 行浓缩工艺卡（或 `references/crafts.md`）并锁定 `Model`：
 
-1. **开片额度确认 + Brief & 人音双轨分析（三档全保留）**：先确认本期额度档位并一行报预计子代理数与 `pro` 次数；有外部音乐文件时先跑 `scripts/stem_sync.py` 拆轨并自动判别有无唱词（有唱词则纯伴奏测鼓、纯干人声按宿主多模态死规矩锁起唱帧；纯器乐自动跳过干声与 Whisper）。
+1. **开片额度确认 + Brief & 人音双轨分析（三档全保留）**：先确认本期额度档位并一行报预计子代理数与 Pro / Flash 分工；有外部音乐文件时先跑 `scripts/stem_sync.py` 拆轨并自动判别有无唱词（有唱词则纯伴奏测鼓、纯干人声按宿主多模态死规矩锁起唱帧；纯器乐自动跳过干声与 Whisper）。
 2. **提案定方向**：**`Lite`/`Pro`** 由总导演（主线程）查记忆防撞型后直接给出 2–3 套紧凑跨幕方向简案让你秒选（`0` 提案子代理）；**`Ultra`** 跑 `pitch.js`/`pitch.py` 每幕 3 路盲写 → 创意总监 → 执行制片。
-3. **分镜表 + Gate A（出图前闸门）**：落清精确有理数帧范围（`f0 / FPS`）、人声起唱帧、视觉形式、动效 ID 白名单、`work/cues.csv` 与 `work/art_manifest.json`，每幕简报顶部附 20 行浓缩工艺卡，过完 Gate A 再出图。
+3. **分镜表 + Gate A（出图前闸门）**：落清精确有理数帧范围（`f0 / FPS`）、人声起唱帧、视觉形式、动效 ID 白名单、`work/cues.csv` 与 `work/art_manifest.json`，每幕简报顶部附 20 行浓缩工艺卡，过完 Gate A 先做动态预演（平面形状把时间、运镜、转场和字做对，720p 给我看，过 Gate A2），再出镜头的图。
 4. **多源出图与资产准备**：跑 `scripts/art_gen.py` → 原尺寸视觉验收 → 按需 `vision/cutout.py` / `part_cutout.py` / `pasteback.py` → `scripts/media_lib.py` 下载免 Key 质感层与实拍层 → `fonts.py use`（含 `glyph3d`）→ 深度图与免费 3D 素材。
-5. **按档搭建（`build.js` / `build.py` 传 `tier`）**：**`Lite`/`Pro`** 走「1 幕 1 全栈单画布」（真需 Blender 3D 才按幕挂 `flash` 3D 师，跳过幕内 Dailies/QC，中长片先过 10–16 s 样板）；**`Ultra`** 走完整三工种并行分拆 → 执行导演一版看样 → 分工种修 → 质检。
+5. **按档搭建（`build.js` / `build.py` 传 `tier`）**：**`Lite`/`Pro`** 走「1 幕 1 全栈单画布」（真需 Blender 3D 才按幕挂 Pro 3D 师，跳过幕内 Dailies/QC，中长片先过 10–16 s 样板）；**`Ultra`** 走完整三工种并行分拆 → 执行导演一版看样 → 分工种修 → 质检。
 6. **本地 0 额度硬检（Gate B1，三档全保留）**：静态 `motion_lint.mjs`（0 FAIL）+ `--curves` SVG 曲线图 + `qa.mjs` + `visual_metrics.py` + `parallax.py`/`cadence.py`。
-7. **声音设计与母带**：`Lite` 成曲 PV 可由主线程脚本直出 `-14 LUFS / <= -1.1 dBTP / 48 kHz`（`work/master.wav`）；`Pro`/`Ultra` 或原创配乐派独立「声音设计师」（`flash`）。
+7. **声音设计与母带**：`Lite` 成曲 PV 可由主线程脚本直出 `-14 LUFS / <= -1.1 dBTP / 48 kHz`（`work/master.wav`）；`Pro`/`Ultra` 或原创配乐派独立「声音设计师」（成曲脚本母带 Flash，原创配乐 Pro）。
 8. **独立审片、一版渲染与热修精修**：
-   - **`Lite` / `Pro`（合并 Stage 9+11）**：直接渲带声 V1（`out/film_v1.mp4`）→ **1 名物理只读 `pro` 独立评委**直看带声片出 7 维评分与帧级修改单 → **优先原制作代理热修 1 轮**（或 `flash` 修改员）→ `Pro` 跑 1 名只读 `flash` QC（`Lite` 过静态 lint + 抽帧确认后跳过独立 QC）；
+   - **`Lite` / `Pro`（合并 Stage 9+11）**：直接渲带声 V1（`out/film_v1.mp4`）→ **1 名只读 Pro 独立评委**直看带声片出 7 维评分与帧级修改单 → **优先原制作代理热修 1 轮**（或 Pro 修改员）→ `Pro` 跑 1 名只读 Flash QC（`Lite` 过静态 lint + 抽帧确认后跳过独立 QC）；
    - **`Ultra`**：先跑 `review_fix`（三视角+三复核+修+QC）→ 渲 V1 → 再跑 `polish_rerender`（独立 7 维评分 → 修改员 → QC → 复评）。
 9. **重渲染定稿 → Gate B2 交片 → 必发偏好复盘卡**：按上表「视频规格」升渲终版（如 `2K 24fps` + `--grain`）+ 48 kHz FLAC 母版，过 Gate B2 并导出字体/在线素材/3D 开源鸣谢；只要自迭代开关非 `off`/`readonly`，末尾必附 `scripts/memory.py draft-card` 偏好复盘卡。
 

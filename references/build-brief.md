@@ -28,6 +28,22 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
 - Contact sheet screenshots (queued):
   `python -X utf8 "<sk>/scripts/run_queue.py" web --lane <key> -- node "<sk>/scripts/snap.mjs" "<proj>/web/index.html" "<proj>/work/snaps_<key>" "<f0>-<f1>:6" --sheet preview --fps <FPS>`
 
+## Motion Animatic (your first pass, before any plate exists: `script-writing.md` §5b)
+- **What you hand in first**:
+  - code-only shapes, silhouettes and three.js primitives on the real track;
+  - final timing, camera paths, transitions, type and lyric timing;
+  - plates will replace your shapes later, and your timing and moves stay.
+- **Not allowed**: image files, paid generation, Blender renders.
+- **Values**: a few greys, each matched to the brightness the shot will have at that place (the reference's, for a replica).
+- **Figures**: flat silhouettes traced from the storyboard or character sheet, with a small id.
+- **Shot number** in a corner of every shot.
+- **Measure** against the frames you match (the reference's for a replica, the storyboard's for an original):
+  - subjects' place and size within 3 % of frame width; horizons and grid lines within 2°;
+  - when a number estimated from text in this brief disagrees with the frame, the measured one wins; method and motion ids stay the brief's;
+  - ask the director when unsure, never guess.
+- **Not judged now**: textures, likeness, colour, how readable a silhouette is.
+- **Report**: add a table per shot to your self-check: frame, reference box, ours, difference.
+
 ## Hard Rules
 1. `render(t)` MUST be 100 % pure in `t` (no `Math.random()`, `Date.now()`, `performance.now()`, or mutable frame state).
 2. First 15 lines MUST contain `// motion-sheet: ...` and `// motion: ...` citing valid IDs from `references/motion-library.md`.
@@ -36,6 +52,7 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
 5. Zero remote fonts (`https://`); use `T3.fonts.use('Family', 'sans-serif')` only.
 6. Every landed element needs subtle `move.settle` or live ambient `move.drift` (no frozen frames unless deliberate `Posterize Time` stepping is declared in this brief).
 7. Every headless Chrome command MUST go through `scripts/run_queue.py web`.
+8. Music timing comes from the named cues in `T3_CONFIG.cues` plus beats or frames, never a film frame typed in: `T3.cue('<name>', <beats>)`, `T3.cueSpan('<from>', '<to>')`, `T3.beat(j)` (`time.cue`); ask the director for a missing cue (`style-grammar.md` §2 «Name the moments once»). The R4 calls come from their entries too: `T3.mv.track`, `T3.mv.sheen`, `T3.mv.field` + `T3.mv.reveal`, `T3.mv.ink`, `T3.mv.flap`, `T3.mv.write` / `tube` / `bulbs` (`motion-library.md`).
 
 ## Self-Check & Handoff Report (~20 min time-box)
 Before reporting done:

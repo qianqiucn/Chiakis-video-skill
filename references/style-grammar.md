@@ -15,12 +15,15 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
 |---|---|---|
 | beat | 1440 / BPM (126 → 11.43); bar 46, 16-beat phrase 183 | tempo from `beats.py`, whose grid is only an estimate; phase and every drop frame from the measured downbeats (`onsets.py`; the fitted grid below; SKILL.md Pitfalls) |
 | montage shot | 2 beats ≈ 23 | the backbone: fast-cut montages commonly anchor around 2-beat (~20–24 f) shots |
-| burst cut | ½ / ¼ beat ≈ 6 / 3 | runs of 2–6-f cuts, e.g. accelerating into the drop |
+| burst cut | ½ / ¼ beat ≈ 6 / 3 | runs of 2–6-f cuts, e.g. accelerating into the drop; accelerate by halving the length (12 → 6 → 3) and stop at 3 f, because a shorter cut reads as a flash frame and is planned as one (§3b) |
 | title shot (ours: the title moment) · logo card | ≈ 34 · ≈ 65 | the only long shots besides the breath |
 | breath | ≈ 55 (2.3 s) | usually one passage (ink → dissolve → her reading) |
 - **The backbone counts picture changes, not type changes.** A painting held for several beats while only its type
   animates reads as a slideshow, whatever the type does: the shot itself changes on the backbone (a new picture, a new
   framing of it, its action reaching a new phase), and the long holds are only the ones the table names. Holding a static picture for 1.5–2.5 s while only text moves reads sluggish; fast-cut hype sections typically refresh visual composition every ~0.5–1.0 s.
+- **Neighbours differ**: two adjacent shots are opposed in at least one of screen direction, value (light ↔ dark) and
+  geometry (scale, shape, axis). A match cut keeps one of them on purpose and changes another; two neighbours alike in
+  all three read as one shot repeated.
 - **Fit the grid to measured hits:** `onsets.py` downbeats at every drop plus 4–6 strong bars, then a least-squares
   t = t0 + n·T. Residuals ≤ ½ f: the grid holds; a trend: fix `bpm`; a step: a tempo change or a splice, fit per
   section. Half- or double-time is decided by data: the right grid puts the kicks on whole beats.
@@ -32,6 +35,20 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
   head is the beat frame, its settle running on past the beat (§6b). On high-energy whip/zoom sequences, a hard cut
   itself may lead the beat by 2–4 f so the incoming motion blur or rack focus finishes sharp on the downbeat (fast-cut PV timing). The last hold lands on the last real transient where the RMS falls silent, not on a reverb tail.
   Clips and samples align by their own peak: start = cut frame − the clip's peak frame (`measure.py` on the clip).
+- **Name the moments once; the code reads the names** (Motion Canvas's time events work this way). The director
+  writes the film's measured moments as named film frames in `T3_CONFIG.cues` (index.html), beside the fitted grid
+  (`bpm`, `beatOffset`): each drop, section start, title hit and breath, and every sound a shot is built on, each on its
+  frame by the rules above. Segments place everything as a cue plus a count of beats or frames, never as a film frame
+  typed in, and a move that fills a passage takes its length from the gap between its two cues (a build from `rise1`
+  to `drop1`), so it stretches with them. The calls are `time.cue`'s: `T3.cue(name, beats, frames)`, `T3.cueSpan(a,
+  b)` (an `{ at, dur }` for any `T3.mv` move) and `T3.beat(j)` for a cut on the grid; a misspelt name stops the page
+  with its name.
+  - Why: a moved drop, a refitted grid or a new song in mid-build is then one edit of the table that every shot
+    follows, instead of a hunt through the segments for numbers.
+  - A builder who needs a moment asks the director for its cue. A passage with many generated times (word landings, a
+    pulse list) keeps them in its own generated table file, read the same way.
+  - A delivered film re-cut to a new song keeps the beat-remapped wrapper below, which leaves its approved code
+    untouched.
 - Music window: work back from the drop (= the drop slam). A 50 ms RMS scan (ffmpeg → s16le → Python) shows where the breaks are; the hit frames come from the downbeat (SKILL.md Pitfalls). 
 - **Re-cutting to a new song** with every asset reused (beat-remapped wrapper pattern):
   - **Measure first.** Get the new song's tempo, its downbeats and the build-up → drop arcs, then tell the client how far the song is from the old one and which parts need care.
@@ -55,7 +72,7 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
 | white flash | 6 + 2–3 | light blooms out of a bright area to flat #F2F4F4, hard cut, the next shot dark and defocused for 2–3 f |
 | overexposure bloom | 8 + 9 | a leak burns one side of the frame to white, hard cut on the peak, the next shot clears from a light-grey fog (into the drop; measured: §3c) |
 | whip push | 4 + 1 black | accelerating push with motion blur into an object (the inkwell), then one pure-black frame |
-| ink dissolve | 12 | ink-in-water footage on black, crossfade; the ink lingers as a fading red tint on the next shot |
+| ink dissolve | 12 | ink-in-water footage on black, crossfade; the ink lingers as a fading red tint on the next shot. Coded: `T3.mv.ink` grows the next shot out of ink blots with a dark waterline (`trans.ink`) |
 | foreground wipe | 9 | a huge defocused, rim-lit object (a petal) sweeps across; the cut hides behind it |
 | fade to black | 4 + 4 black + 2 up | before a section change |
 | letterbox close | ~31 | 2.35:1 bars (132 px each) close into a glowing horizontal line; hard cut |
@@ -113,7 +130,134 @@ A great hand-off into a chorus, drop, or new act is **one continuous motion carr
 3. **Overexposure bloom / atmospheric veil**: highlights bloom across the downbeat and clear over 3–6 f of shot B via `T3.tail(f, fCut, 'afterimage' | 'afterglow')` (`trans.tail`, `trans.bloom`).
 4. **Hard cut inside peak velocity**: the outgoing element accelerates (`T3.EZ.expoIn`) so the cut falls on its fastest frame, and the incoming element opens already in motion (`move.leave` → `move.arrive`).
 
-Avoid covering wipes that merely sweep across and hide the cut without connecting the motifs of shot A and shot B.
+Avoid covering wipes that merely sweep across and hide the cut without connecting the motifs of shot A and shot B. A wipe carries when its object belongs to the outgoing world and its shape or motion goes on in the next shot (§3d «Wipes that carry»).
+
+## 3d. Devices from an ink-wash lyric PV (for PV remakes and original PVs)
+Analysed shot by shot from a reference ink-wash Go PV (30 fps), whose first chorus was then rebuilt 1:1 as a study.
+**Study, never copy**: rebuild a device in the film's own idea.
+**Numbers:** a figure marked *measured* was checked on frames, decoded in sequence. The rest are estimates from the
+analysis text, and about fifteen such estimates proved wrong in the rebuilt chorus, so measure the passage before
+copying a number (`benchmark-quality.md` §9).
+
+**Camera**
+- **Crash pull-out entrance**, the film's signature on figure shots (about 10 of its last 52 shots).
+  - The shot opens on a macro detail of its subject (hair, a hem, an eye, a gear's core). It pulls out fast under
+    heavy zoom blur, then eases into a slow pull for the rest of the shot.
+  - *Measured* on an eye close-up: scale 1 → 0.72 in the first 8 f and → 0.60 by the 33rd, then a slight drift back.
+    On a second shot the next 13 f ease 0.55 → 0.43 after an untracked first frame.
+  - The macro start needs its own high-resolution detail layer or a projection (`3d.md` §3.6). A pull that opens a
+    space is real 3D (`3d.md` §1).
+  - Build: the scale on `move.track` keys or a `T3.EZ` expo-out, with `fx.radial` blur scaled by each frame's change.
+- **Roll carried across a cut**: the outgoing shot rolls (25° → 55°) while pulling back and dips to near black for
+  1 f; the incoming shot opens on one smear frame at the same angle, then unrolls 45° → 0° over ~10 f while flying
+  forward. The angle and its speed carry, so the cut reads as one motion. Long takes roll slowly inside a push too:
+  a push spiralling into a 6-f collapse to the centre, or a corridor's wide left–right swings with creatures passing
+  the lens on the drum hits.
+- **One take chasing a guide**: the camera follows one element through several places (an ink ribbon from a board
+  canyon to mountains, a gate, bamboo, rooftops; a stone riding an S-shaped ink stroke). Cuts hide behind a pillar or
+  a beam while the guide stays locked on screen, and a place may come back as its colour-inverted twin. The guide is
+  the speed reference (`house-style.md` §4). Real 3D (`3d.md` §5c).
+- **A 180° pitch flip in one take**: a top-down dive pitches up until the city hangs overhead like a ceiling and a sea
+  of stones rises below; it skims the stones and punches into white in 3 f. Real 3D only.
+- **Speed to stillness**: a run of extreme motion (≈ 2 s of horizontal-blur data stream) hard-cuts into a near-static
+  macro whose next move is cued to a sung line. The declared exception to carrying a fast move's momentum into the
+  next shot (`house-style.md` §4): the stop is the accent.
+- **A continuous pull across scales**: one 4-s pull with no pause, from an iris macro out to a giant eye in space;
+  time it on a log scale so each doubling of the view takes the same time.
+
+**Cuts and transitions** (families beyond §3b)
+- **Negative-to-positive entry**: the new shot opens as its own negative, then settles. *Measured*: 2 f inverted
+  (correlation with the settled frame −0.27, −0.13), blended into the positive over about 3 f. A transition of
+  brightness alone, at home in ink and print worlds. Build: the `fx.print-plate` negative crossfaded out, or a white
+  `difference` fill over the shot at alpha 1, 1, 0.66, 0.33, 0.
+- **Mirrored pair joined by an inversion**: the last frame of A is shown fully inverted (subject, calligraphy, lyric
+  box) for 1 f, then B is the mirrored composition in the opposite key, subject and text on the other side. A split
+  screen can come from one render too: the top half the same render turned 180° and inverted, both halves drifting.
+  Two shots and a hit from one picture idea (`art-pipeline.md` §5).
+- **Match dissolve** (1–15 f): A and B overlap where their shapes coincide, such as a sphere cluster collapsing at
+  frame centre as an iris fades in around it, ending inside the pupil. The film keeps dissolves for the passage where
+  the music halves its time, after an interlude of hard cuts within ±1.5 f of the beat.
+- **Zoom dissolve between two framings of one moment** (≈ 8 f): the close-up shrinks while the wider framing fades
+  in at matching scale, two sizes of one hand overlapping briefly. A soft cut between two paintings, with no 3D move.
+- **Wipes that carry**: the wiping object belongs to A's world, and its shape or motion goes on in B, with the mask
+  riding its trailing edge.
+  - A bamboo trunk sweeps across and becomes B's towers; black blocks rising keep rising as B's towers.
+  - An ink band covers the frame for 3 f and tears open onto a close-up that arrives blurred.
+  - A band's remains flip colour in B and break into blade lines that thin out over ≈ 12 f.
+  - A wipe that only covers and moves away still doesn't carry (§3c).
+- **Dry-brush stroke wipe**, the film's main transition family (five times in its middle two minutes): dry-brush
+  strokes sweep diagonally, the cut sits under peak coverage (≈ 70–85 %), then the strokes pull off toward the far
+  corner. Library move: `trans.brush` (its `cover` is the coverage at the cut).
+- **Stutter into a build**: for ≈ 23 f the previous shot flashes back into the current one, 1 f at a time, with some
+  50 % double exposures and two single black frames, and no glitch noise. Then black, a 50 % fade-in, a held frame,
+  3 f where only the background turns into a high-contrast ink plate while the subject stays, a 1-f light pillar, the
+  drop. Made entirely of shots already built.
+- **Medium switch inside a held shot**: on a drum fill the shot turns from colour to ink monochrome in 1 f, its
+  composition unchanged; ink then spreads from one edge while the push accelerates into the cut. Colour can come back
+  on a character beat instead, on the frame the eyes open. An accent made of the medium, not a flash.
+- **An impact that flips the light for good**: a warning frame (a black dot in the white stone), one pure-black frame,
+  the burst; the sky flips from dark to paper white and stays, with no cut, on the loudest peak.
+- **The drop for a chorus**: white, white, a black frame holding one cross-star glint, then a brush-textured
+  shockwave ring that opens the next world in 2 f, starting 3–4 f before the downbeat. Before a slam, one clean frame
+  of the empty scene.
+- **Lights on in layers from black**: three black frames, then the statue, the eaves, and the board flaring on the
+  sung entry, 17 f in all.
+- **A touch sets off a wave**: a stone touches the board on the beat and a 5-f radial light wave runs out to
+  overexposure, turning the board into a star map (`fx.grow` from the touch point, with a light edge for its ink one).
+- **Ripple into the next geometry** (6 f): concentric water-ripple refraction covers a crash pull and crosses into a
+  shot of concentric arches, so the effect rhymes with what comes next (`trans.ripple`).
+- **Spin into a vortex**: the board spins and shrinks into an ink vortex; a brush stroke curls round it into an eye
+  outline; the vortex slows and its strokes become lashes and brow; colour soaks in over 6 f (the spin: `T3.mv.vortex`
+  of `fx.swirl`; the colour: `fx.grow`).
+- **A 1-f lens-warp exit**: the last frame stretched like a fisheye toward the centre, then a hard cut on the music's
+  breath (`fx.lens-warp`).
+
+**Set and structure**
+- **Locked frame, one bar per variation**: a set built once (a moon gate) whose swappable layers (far view, the
+  opponent's silhouette, the floor's tint) change one group per bar, through a different seam each time (ink 7 f, leaf
+  10 f, crossfade 19 f, brush 12 f). Plan the swappable layers with the pictures (`art-pipeline.md` §5).
+- **Grid escalation**: one shot becomes 2×2, then 3×3 copies, cutting every two beats. One procedural module fills
+  every panel with offset seeds and phases; the 3×3 is fully loaded on its first frame. At the end the panels contract
+  to their cores and a hard cut lands on a concrete shot (a hand placing a stone). It reads as computing power scaling.
+- **One object multiplying a generation per frame**: a stone flips and hovers ≈ 11 f, then splits 1 → 3 → 5 → 3×3 →
+  … → 9×9 in 7 f, each generation smaller, grid lines appearing; it flickers ≈ 0.9 s and hard-cuts.
+- **Inflate, hold, collapse on the drop**: a giant stone tumbles in and inflates over ≈ 10 f, holds with a small bob,
+  then collapses in 2–3 f on the drop (an exponential decay, measured in the rebuilt chorus).
+- **Ink double-exposure portrait**: a profile silhouette filled with drifting ink cloud and stones, in a white-ground
+  and a black-ground version, defocused stones in front and a very slow push. One plate, footage and particles, and no
+  face detail to redraw.
+- **An object as the exit**: a disc floating among 3D spheres shows the scene behind it inverted; the camera pushes
+  evenly toward it, then crashes into it in the last 4 f, cutting on white.
+- **2D ink between 3D layers**: smoke and ink sit both in front of and behind a 3D swarm, rendered as front, middle
+  and back passes (or with a depth pass) so the footage sits inside it rather than on top.
+- **Towers on the cut's motion**: towers rise from the ground, continuing the last shot's upward motion, then charge
+  up on the accent (a lit grid, beams shooting up).
+
+**Figures and type**
+- **Few faces**: the characters are carried mostly by hands (24 shots), silhouettes and far figures, backs and eye
+  close-ups, with few frontal close-ups. Fewer redraws and less identity drift across 146 shots.
+- **A tiny figure for scale**: a minimal silhouette small in a vast scene (a person under a giant AI); across a cut it
+  holds the same screen spot while the world changes.
+- **A slow eye-opening on a vocal phrase**: a glint shows inside the closed lid, the lid lifts over ≈ 25 f with the
+  iris light leaking first, then a locked stare. A blend of two edits can't do this (§6d): `her.eye-open` lifts the
+  lid between the closed edit and the open picture, with the glint and the leak.
+- **The lyric box**: `graphic-design.md` §2 «Lyrics» (`type.lyric-box`).
+- **A calligraphy title**: brush strokes write it over a spinning smoke vortex (≈ 21 f, `type.write`); at full size a
+  1-f flip from black ink to glowing white; an ease-out shrink to its final size over ≈ 6 f; a board of lit stones
+  appears behind; a slow push.
+- **Opening credits inside the establishing shots**: vertical name columns in small badges, set in each shot's empty
+  side, one group and then the other ≈ 2 s later, the last fading as the shot collapses. No title card stops the film.
+
+**Ending and colour**
+- **The ending**: lyrics clear 5 f before the title. The glyph that opened the film returns and slams 3 f after the
+  last full-band hit, with a 12-f radial settle. About 2.5 s of slow drift and a 21-f fade follow, then black held
+  until the audio is fully silent (4.3 s).
+- **A colour plan for a monochrome film**: long ink and blue stretches broken by inversions, one full-colour passage
+  (the locked-frame seasons above), and the only warm/cool pair saved for the finale's last long take.
+
+**The chorus's kaleidoscope** (two mirrors at right angles over a polygonal tunnel): `fx.kaleido`. A device here
+with a library id is built through it; the rest are built in their segment and listed in its motion sheet as built
+by hand (`motion-library.md` «How to use»).
 
 ## 6b. Motion curves follow the genre (`scripts/motion.py`; eases are GSAP names; moves: motion-library.md «How to use»)
 In-shot motion is the mean absolute frame-to-frame luma difference at 320 px wide (`motion.py`), 0–255 scale; the
@@ -130,9 +274,29 @@ numbers below are in that unit.
 - Nothing travels at constant speed but a mechanism or a medium's cadence (steps, scans, typewriter). A batch (cards,
   letters, glyph rows) staggers on a shrinking interval (e.g. 8 → 3 f) with a physical cause (dealt, poured, stamped),
   then settles in ≈ 12 f while the other layers keep moving; an even stagger reads as a slide deck.
+- Taking a thing apart is slow and putting it together is fast: layers separate one after another, 0.15–0.2 s apart,
+  and close in one quick move, with a small mechanical reaction on the last layer (a click back, a 1–2 px recoil).
+  The slow half shows how it is built; the fast half lands on the beat.
 - **Nothing stops dead after it lands** : a landed element keeps a settle of 1–3 px/s or a
   0.5 % scale creep, the parts of one move (letters, stroke, shadow, ink, label) land 1–2 f apart, and the next shot
   comes in already moving. A move that dashes in over 3–6 f and parks reads as stiff, whatever its curve.
+- **A long carried move may bend into an arc.** `move.arrive` eases every channel on one curve, so its path is
+  straight: right for type, labels, dealt cards and short entrances. A thing thrown, swung or flung a long way across
+  the frame (a card tossed onto a table, a swinging emblem, a comet) reads as having weight when its path bends one
+  way; a long straight carry reads as a slide. It is `move.arc` (`T3.mv.arc`): the path is a curve bent to one side
+  by `bend` (a share of the carry's length; about 0.1–0.25 reads as a throw, more as a swing), the speed along it on
+  the shot's arrival curve, and `turn` points the object along its travel. Mechanisms and interface (HUD panels,
+  sliding rows, scan bars) stay straight.
+- **A recipe's spring is played as `move.spring`** (`T3.mv.spring`, with `T3.mv.springFit(d, k)` for its numbers).
+  shot-recipes writes springs as `spring(d, k)` (mass 1, seconds; a one-number `spring(d)` keeps its source's default
+  k = 100, Remotion's). A segment never simulates one (stepped state breaks `render(t)`, and `T3.EZ` takes GSAP curves
+  only): the call turns it into an arrival on `back.out` or `elastic.out` matched to the spring's overshoot, lasting
+  its settle. Read `springFit`'s `settleF` against the gap to the next hit; a spring that settles later is too soft for
+  that beat. An overshoot above about 20 % (`elastic.out`) is for heavy things and used sparingly.
+- **A path through several set points is `move.track`** (`T3.mv.track`): keys at cue frames, each channel on a
+  monotone cubic, so it passes every key, never swings past one, holds where two neighbouring keys are equal and keeps
+  its speed continuous through the inner keys. Chaining `move.arrive` calls instead stops dead at every key. For a
+  camera it serves flight and fall shots; a change of place is still told by the cut.
 - **No per-frame value tables** outside drawn states (a blink, a flicker) and mechanisms: hand-keyed values play as
   jumps; values come from a named curve, and an exception is declared in the code (motion-library «How to use»).
 - **The curve sheet decides, not the thumbnail** (motion-library «Curve sheet»): the probed moves are plotted before a
@@ -174,7 +338,7 @@ Layered 2D compositing works on still illustrations or separated PNG plates: eve
 - **Eye states ease in; they are not swapped.** A blink, a raised gaze or a glance changes by blending an aligned edit over the eyes, as the approved sample does; that ease is the house way, because frame-by-frame swaps of drawn states read as jumps, even with a drawn half-closed frame between them .
   - The edit is pasted back , so it differs from the picture only around the eyes, and drawing the whole edit at partial opacity changes only the eyes.
   - **Gaze changes blend the two end states directly** (looking up, a glance), with no drawn middle state. Call `her.eyes` (motion-library); its blend runs over one 50 % frame for a quick move or 2–3 frames for a slow one. A paused in-between frame shows two pupils; in motion it plays as a blur.
-  - **A state the shot holds is its own drawn edit**, such as sleepy half-closed eyes kept for a beat. Never fake it with a long dissolve, which shows doubled lashes and a pupil through the lid. Prepare clean aligned end-state PNG layers (open eyes, closed eyes, alternate gaze) before compositing so blending affects only the eyes.
+  - **A state the shot holds is its own drawn edit**, such as sleepy half-closed eyes kept for a beat. Never fake it with a long dissolve, which shows doubled lashes and a pupil through the lid. A slow opening over 20–30 f lifts the lid between the two edits instead (`her.eye-open`, §3d). Prepare clean aligned end-state PNG layers (open eyes, closed eyes, alternate gaze) before compositing so blending affects only the eyes.
 - Speed and accents: a dive into a prop is a 2D zoom accelerating to ×5.8 with a two-sample motion blur (doubled images at ¼ frame apart), darkening to black; a focus pull clears in ~8 f at the head of a shot; flames flicker in brightness only; a few specks drift on their own layer.
 - Our tools for each: `T3.sequence` / `T3.multiplane` for depth planes, client-supplied or pre-split PNG layers, the approved sample's rooted wave for hair and veil (`her.wave`, motion-library; `T3.meshwarp.sway` is a plain sine from one root, for tails, ribbons and cloth), aligned eye-state layers for blinks (`T3.her.eyes`), and procedural Canvas light sweeps.
   - The sample's own motion is in the template as code (motion-library group `her`, `lib/motion/her2d.js`): the wave and the two-pass warp below (`her.wave`), the eye-state opacities of the blink, gaze and glance (`her.eyes`), the group camera (`her.camera`) and the dust (`her.motes`). Build her shots on these calls; the figures here stay the reference they reproduce.
@@ -208,7 +372,7 @@ Stepped motion sells a fall when the world travels in long, distinct steps, soft
 - **Cadence alternation, exact `Posterize Time`, layered stepping, and melt** (generalized for 24 fps and 30 fps Canvas 2D timelines):
   - **Exact step size (`n = T3.FPS / targetFps`)**: `T3.twos(f, anchor, { n: T3.FPS / targetFps, end })` accepts fractional `n > 0` and reproduces AE `Posterize Time(targetFps)` exactly. On a 30 fps timeline, **12 fps is `n: 2.5`** (alternating `[3, 2, 3, 2]`, never `n: 2`, which is 15 fps `[2, 2, 2]`), **10 fps is `n: 3`** (`[3, 3, 3]`), **7 fps is `n: 30 / 7`** (`[5, 4, 4, 5, 4]`), and **6 fps is `n: 5`** (`[5, 5, 5]`). On a 24 fps timeline, 12 / 8 / 6 fps are `n: 2 / 3 / 4`.
   - **Whole-frame stepping — zero 30 fps leakage**: contrasting whole-frame rates across adjacent shots marks emotional shifts without extra effects (e.g. 12 fps darkroom, 6 fps plunge, 7 fps REC viewfinder, 10 fps shutter sequence, 12 fps CRT outro, punctuated by sudden full-rate 30 fps breakouts on an eye opening or breathing hold). Quantise the clock **at the shot entry** (`drawShot(ctx, T3.twos(f, anchor, { n: T3.FPS / fps, end }))`) so the shot body never receives raw `f`; passing raw `f` alongside `fStep` leaks 30 fps grain, bokeh drift, breathing scale, shake, or per-glyph lyrics and destroys the held-frame cadence.
-  - **Layered stepping (30 fps camera / drift + 12 fps subject)**: distinct from accidental leakage, a shot may run smooth 30 fps camera/backdrop drift beneath a strictly 12 fps (`n: 2.5`) stepped subject and collage layer (e.g. slow atmospheric pan behind a 12 fps cut-out collage). Split clocks explicitly into `camF = f` (camera/bokeh/drift only) and `stepF = T3.twos(f, anchor, { n: T3.FPS / 12, end })` (figure, props, kinetic type) so each layer's cadence is intentional.
+  - **Layered stepping (30 fps camera / drift + 12 fps subject)**: distinct from accidental leakage, a shot may run smooth 30 fps camera/backdrop drift beneath a strictly 12 fps (`n: 2.5`) stepped subject and collage layer (e.g. slow atmospheric pan behind a 12 fps cut-out collage). Split clocks explicitly into `camF = f` (camera/bokeh/drift only) and `stepF = T3.twos(f, anchor, { n: T3.FPS / 12, end })` (figure, props, kinetic type) so each layer's cadence is intentional. Put the steps on the beat grid: pick `n` so a beat is a whole number of steps, or re-anchor each run of steps on its beat, so the subject's jumps land with the music.
   - **Stepped-to-smooth melt (抽帧化开)**: hold a fall on coarse steps (e.g. 6 fps, `T3.twos` `n: 5`), then over the final ~0.5 s before a major cut blend `fMix = fStep + (f - fStep) * T3.EZ.at(f, fMelt, dur, 'expoIn')` so the chop dissolves smoothly into a full-rate dive into impact.
 - Name the stepped passage in REVIEW_BRIEF (house-style §0), since the review lenses look for stalls, stutter, shakes and missing blur.
 - Check against the reference: `python -X utf8 scripts/cadence.py ours.mp4 t dur --track BOX --subject BOX:dark --ref ref.mp4 t dur --ref-track BOX --ref-subject BOX:dark --snap DIR` (the step rhythm, each tracked element's steps, her path and residual). Track a part that keeps one drawing (face, shoes, a glyph), never a centre of colour, which a cycled dress drags; look at the `--snap` sheets before trusting a number. Before delivery on any film with multiple stepped passages, also scan frame-to-frame grayscale MAD across the rendered MP4 (`MAD < 0.45` = held frame) to confirm every whole-frame stepped zone hits its exact run-length pattern (`[3,2,3,2]`, `[3,3,3]`, `[5,4,4,5,4]`, `[5,5,5]`) with zero 30 fps leaks and every layered zone shows periodic 12 fps diff spikes.

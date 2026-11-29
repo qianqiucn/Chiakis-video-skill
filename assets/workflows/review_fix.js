@@ -41,7 +41,7 @@ const rawNotes = await Promise.all(
       role: lens.role,
       prompt: [
         lens.persona,
-        `物理只读：严禁修改项目文件。先读 ${reviewBrief}、${P("house-style.md")}、${P("quality-bar.md")}、${P("style-grammar.md")}。`,
+        `只读：严禁修改任何文件。先读 ${reviewBrief}、${P("house-style.md")}、${P("quality-bar.md")}、${P("style-grammar.md")}。`,
         `核查本项目（${project}）的 QA 报告、SVG 曲线图、成片/样张与音频报告（【宿主死规矩】Gemini 宿主必须直接用多模态 read_file 观看带声 .mp4 视频与听音频，拼图仅查单帧像素；Claude/Codex 宿主走传统频谱图 + 密集截图拼图 + SVG 曲线图），按「帧号 / 位置 / 证据 / 具体改法」列出问题清单。`,
       ].join("\n\n"),
     })
@@ -56,7 +56,7 @@ const verified = await Promise.all(
       role: lens.verifierRole,
       prompt: [
         lens.verifierPersona,
-        `物理只读：严禁修改项目文件。对照 ${reviewBrief}、${P("house-style.md")} 和画面截图，逐条核实以下审片单，标明「成立 / 驳回（附依据）」：\n\n${rawNotes[idx]}`,
+        `只读：严禁修改任何文件。对照 ${reviewBrief}、${P("house-style.md")} 和画面截图，逐条核实以下审片单，标明「成立 / 驳回（附依据）」：\n\n${rawNotes[idx]}`,
       ].join("\n\n"),
     })
   )
@@ -67,7 +67,7 @@ const confirmed = verified.join("\n\n---\n\n");
 const fixes = await Promise.all(
   filesByOwner.map((group) =>
     agent({
-      model: "flash",
+      model: "pro",
       role: `修改员 · ${group.owner}`,
       prompt: [
         `你的身份：工作室的「${group.owner}」，这些文件就是你搭的。性格：手稳、克制：改动最小，只修复核成立的问题，不碰没问题的帧，不顺手重做整段，交回去之前先跑静态 motion_lint 和局部截图自己验收。`,
@@ -84,7 +84,7 @@ const qc = await agent({
   role: "终审质检（QC）",
   prompt: [
     "你的身份：工作室交片前的最后一道质检。性格：不讲情面、只认画面：修好了才签字，看不清或没验到就绝不标 ok；手快，每条只截它涉及的帧、原尺寸一张，没修好的记为未通过交主线程。",
-    `物理只读：按 ${P("crafts.md")} §6 与 ${P("quality-bar.md")} 逐条复验已成立的问题是否彻底修好，输出 PASS / FAIL 汇总。\n\n复核单：\n${confirmed}`,
+    `只读（严禁修改任何文件）：按 ${P("crafts.md")} §6 与 ${P("quality-bar.md")} 逐条复验已成立的问题是否彻底修好，输出 PASS / FAIL 汇总。\n\n复核单：\n${confirmed}`,
   ].join("\n\n"),
 });
 

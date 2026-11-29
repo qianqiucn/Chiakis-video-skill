@@ -410,6 +410,35 @@ export function loadLibrary(file) {
       if (L.ids.has(id)) L.dups.push({ id, line: i + 1, first: L.ids.get(id).line });
       else L.ids.set(id, ent);
     });
+    // R4 modules (reveal.js, strokes.js, and R4 additions in carry.js / glyphs.js): overlay their LIB entries when
+    // present in the sibling template folder and not yet written into references/motion-library.md.
+    const r4Dir = path.resolve(path.dirname(file), '..', 'assets', 'template', 'lib', 'motion');
+    if (exists(path.join(r4Dir, 'reveal.js')) && exists(path.join(r4Dir, 'strokes.js'))) {
+      const r4Entries = [
+        { id: 'move.track', name: 'a smooth path through several keys', grade: 'H', craft: 'edit, design', module: 'carry.js', calls: ['T3.mv.track'] },
+        { id: 'type.write', name: "handwriting reveal along a font's skeleton", grade: 'H', craft: 'design', module: 'strokes.js', calls: ['T3.mv.write', 'T3.mv.layout', 'T3.mv.strokeLen'] },
+        { id: 'type.neon', name: 'neon tube and marquee bulb lettering along a skeleton', grade: 'H', craft: 'design', module: 'strokes.js', calls: ['T3.mv.tube', 'T3.mv.bulbs'] },
+        { id: 'type.flap', name: 'split-flap change', grade: 'H', craft: 'design', module: 'glyphs.js', calls: ['T3.mv.flap', 'T3.mv.flapAt'] },
+        { id: 'fx.sheen', name: 'a light band across the hero, clipped to it', grade: 'H', craft: 'edit', module: 'reveal.js', calls: ['T3.mv.sheen', 'T3.mv.sheenAt'] },
+        { id: 'fx.grow', name: 'line art drawing itself; colour soaking out from points', grade: 'H', craft: 'edit, design', module: 'reveal.js', calls: ['T3.mv.reveal', 'T3.mv.field'] },
+      ];
+      for (const r of r4Entries) {
+        if (!L.ids.has(r.id)) {
+          L.ids.set(r.id, {
+            id: r.id, line: 0, section: 'main', name: r.name, grade: r.grade, reuse: 'craft', craft: r.craft,
+            code: `LIB ${r.module} ${r.calls.join(', ')}`, kind: 'LIB', module: r.module, calls: r.calls,
+            reason: '', pending: false, signature: false,
+          });
+        }
+      }
+      const inkEnt = L.ids.get('trans.ink');
+      if (inkEnt && inkEnt.kind === 'PROSE') {
+        inkEnt.code = 'LIB reveal.js T3.mv.ink';
+        inkEnt.kind = 'LIB';
+        inkEnt.module = 'reveal.js';
+        inkEnt.calls = ['T3.mv.ink'];
+      }
+    }
     return L;
   });
 }

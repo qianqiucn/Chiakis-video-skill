@@ -155,6 +155,48 @@ function pageHook() {
   };
   Q.drain = () => Q.fails.splice(0);
   Q.scan = (f0, f1, rate) => { for (let f = f0; f <= f1; f++) Q.seek((f + 0.5) / rate); return Q.drain(); };
+
+  if (!window.__T3_GL) {
+    const G = (window.__T3_GL = { lost: 0, restored: 0, deliberate: 0, last: null });
+    const delib = new WeakSet();
+    const wrapGlProto = (Ctor) => {
+      const p = Ctor && Ctor.prototype;
+      if (!p || typeof p.getExtension !== 'function' || p.getExtension.__cvGl) return;
+      const origExt = p.getExtension;
+      const getExt = function (name) {
+        const ext = origExt.apply(this, arguments);
+        if (ext && typeof name === 'string' && name.toLowerCase() === 'webgl_lose_context' && typeof ext.loseContext === 'function' && !ext.loseContext.__cvGl) {
+          const ctx = this;
+          const origLose = ext.loseContext;
+          const lose = function () {
+            if (ctx && ctx.canvas) delib.add(ctx.canvas);
+            return origLose.apply(this, arguments);
+          };
+          lose.__cvGl = 1;
+          try { Object.defineProperty(ext, 'loseContext', { value: lose, configurable: true, writable: true }); }
+          catch { try { ext.loseContext = lose; } catch {} }
+        }
+        return ext;
+      };
+      getExt.__cvGl = 1;
+      try { p.getExtension = getExt; } catch {}
+    };
+    wrapGlProto(window.WebGLRenderingContext);
+    wrapGlProto(window.WebGL2RenderingContext);
+    window.addEventListener('webglcontextlost', (ev) => {
+      const c = ev && ev.target;
+      const eng = T3of();
+      const tNow = eng && typeof eng.time === 'number' ? eng.time : Math.round(performance.now()) / 1000;
+      G.last = { width: (c && c.width) || 0, height: (c && c.height) || 0, time: tNow };
+      if (c && delib.has(c)) G.deliberate++;
+      else G.lost++;
+    }, true);
+    window.addEventListener('webglcontextrestored', (ev) => {
+      const c = ev && ev.target;
+      if (c) delib.delete(c);
+      G.restored++;
+    }, true);
+  }
 }
 
 export const failKey = (r) => `${r.seg}|${r.phase}|${r.msg}|${r.where}`;
@@ -376,6 +418,10 @@ export async function openPage(pageFile, { query = '', settle = 1200, width = 19
     stage = 'idle';
     return Math.max(0, f1 - f0 + 1);
   }
+  async function glState(timeoutMs = callTimeout) {
+    const r = await rawEval('window.__T3_GL || null', timeoutMs);
+    return r.exceptionDetails ? null : (r.result?.value || null);
+  }
   async function close() {
     closing = true;
     for (const [, p] of pend) { clearTimeout(p.timer); }
@@ -388,5 +434,5 @@ export async function openPage(pageFile, { query = '', settle = 1200, width = 19
   }
   const hooked = !!(await evaluate('!!(window.__cv && window.__cv.hooked)'));
   if (ready && !hooked) errors.push('render-error hook not installed (T3.register not seen): render errors are reported without their segment');
-  return { send, evaluate, seekOnly, shot, scan, drain, errors, renderErrors, renderLines, ready, hooked, close, motion: motionInfo, getStage: () => stage, isDead: () => !!dead, cpu: useCpu };
+  return { send, evaluate, seekOnly, shot, scan, drain, glState, errors, renderErrors, renderLines, ready, hooked, close, motion: motionInfo, getStage: () => stage, isDead: () => !!dead, cpu: useCpu };
 }

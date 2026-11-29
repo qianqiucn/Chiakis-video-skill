@@ -46,7 +46,11 @@ python -X utf8 <sk>/scripts/run_queue.py --status
   ```bash
   python -X utf8 <sk>/scripts/run_queue.py web --lane qa -- node <sk>/scripts/qa.mjs web/index.html --from 0 --to 30 [--draft out/preview_720p.mp4] [--stage-timeout 120]
   ```
-- **Fast MP4 / 2K Render — per-worker heartbeat, auto GPU→CPU retry, stall watchdog & atomic `.part.mp4`** (`render_fast.mjs`):
+- **Reading-time check, on request only** (`readcheck.mjs`): whether each line meant to be read (a lyric, an intro's one sentence) stays on screen long enough. It steps every frame; a block (a DOM text block, per-letter spans joined, or a canvas line a segment reports with `T3.read(id, text, [x0, y0, x1, y1], { role })`) must sit wholly in frame at opacity ≥ 0.6 for at least CJK ÷ 4.5 + other characters ÷ 15 + 1.5 s (min 1.5 s). `data-read="texture"` (or `role: 'texture'`) marks type meant to flash past: listed, never failed; `skip` ignores it. Exit 0 all OK, 1 a line too short or never wholly visible, 2 no readable text found (never a pass). Test pages: `assets/examples/tools/readcheck/`.
+  ```bash
+  python -X utf8 <sk>/scripts/run_queue.py web --lane lint -- node <sk>/scripts/readcheck.mjs web/index.html [--from 0 --to 30 --json work/readcheck.json]
+  ```
+- **Fast MP4 / 2K Render — per-worker heartbeat, auto GPU→CPU retry, stall watchdog & atomic `.part.mp4`** (`render_fast.mjs`). A WebGL context lost without the page releasing it (`window.__T3_GL`, set by `_cdp.mjs` on every page it opens) stops that worker: its frames since the last clean check are thrown away and rendered again on a fresh browser, GPU first, then software; a loss again after the software fallback exits 1, and `snap.mjs` warns and exits 1 on the same:
   ```bash
   # 1080p + 720p web outputs in one piped pass (atomic commit; auto-retries stalled frames)
   python -X utf8 <sk>/scripts/run_queue.py web --lane render -- node <sk>/scripts/render_fast.mjs web/index.html 0 30 out/film.mp4 --audio work/master.wav --fps 24 [--frame-timeout 30 --stall-timeout 60]
@@ -73,6 +77,7 @@ python -X utf8 <sk>/scripts/run_queue.py --status
   # Extract compact 3D vector glyph contours for Three.js T3.three.extrudeText (supports CJK/JP/Latin!):
   python -X utf8 <sk>/scripts/fonts.py glyph3d <project> "Smiley Sans" "星尘破晓WORLD" --alias hero3d
   ```
+- **Stroke data for lettering drawn along its strokes** (`glyph_skeleton.py`, for `type.write` / `type.neon`): the centre-line strokes of each character of the film's words (CJK and Latin), in writing order, em units; run it on the face `fonts.py use` brought in, after the text is final: `python -X utf8 <sk>/scripts/glyph_skeleton.py --font <ttf> --text "…" --out work/glyphs.json [--px 256 --simplify 0.006]`.
 - **Generate open-source font end-credits**: `python -X utf8 <sk>/scripts/fonts.py credits <project>`
 
 ### Audio, Dual-Stem Separation & Rhythm Analysis (`stem_sync.py`, `beats.py`, `onsets.py`, `vocal_spec.py`)
@@ -85,7 +90,7 @@ python -X utf8 <sk>/scripts/run_queue.py --status
   # Reuse an existing audio-separator / demucs venv without reinstalling:
   python -X utf8 <sk>/scripts/stem_sync.py song.wav --out work/stems --fps 30 --stem-python "<path/to/stem-venv/python>" --model-dir "<path/to/stem-models>"
   ```
-  - Automatically classifies `track_type` (`vocal_song` vs `instrumental` via `has_vocals`): when vocals are present, produces `work/stems/vocals.wav` + `work/stems/instrumental.wav`, `kick_grid.json` (with 30 s per-section local BPM drift warnings), `vocal_phrases.json`, `vocal_charts/dry_*.wav` + `dry_*.png`, and optional `vocal_words.json` (cross-snapped to dry vocal flux attacks to flag Whisper leading-breath padding; auto-discovers `CHIAKI_WHISPER_MODELS` or sibling `whisper_models/`). When pure instrumental is detected, automatically skips empty vocal charts & Whisper.
+  - Automatically classifies `track_type` (`vocal_song` vs `instrumental` via `has_vocals`): when vocals are present, produces `work/stems/vocals.wav` + `work/stems/instrumental.wav`, `kick_grid.json` (with 30 s per-section local BPM drift warnings), `vocal_phrases.json`, `vocal_charts/dry_*.wav` + `dry_*.png`, and optional `vocal_words.json` (cross-snapped to dry vocal flux attacks to flag Whisper leading-breath padding; a top-level `words` list gives every sung word integer film frames `start` / `end`, each word ending no later than the next begins; auto-discovers `CHIAKI_WHISPER_MODELS` or sibling `whisper_models/`). When pure instrumental is detected, automatically skips empty vocal charts & Whisper.
 - **BPM, beat grid & top accents** (stdlib only — feed `work/stems/instrumental.wav` on vocal songs!): `python -X utf8 <sk>/scripts/beats.py work/stems/instrumental.wav --fps 30 --json work/beats.json`
 - **Exact broadband onset frame** (numpy — feed `work/stems/instrumental.wav` on vocal songs!): `python -X utf8 <sk>/scripts/onsets.py work/stems/instrumental.wav 210-240 420-450 --fps 30`
 - **Targeted dry-vocal micro-WAVs / spectrograms** (`vocal_spec.py` — feed `work/stems/vocals.wav`!): `python -X utf8 <sk>/scripts/vocal_spec.py work/stems/vocals.wav --out work/vocal --fps 30 [--wav-only] [--ranges f4200-f4725]`
@@ -158,38 +163,44 @@ ffmpeg -hide_banner -y -i out/film_2k.mp4 -i work/master.wav -map 0:v:0 -map 1:a
 - **Canvas text layout**: set `ctx.font` *before* calling `ctx.measureText(...)` so per-glyph kinetic typography spacing stays pixel-exact across frames.
 - **Zero state leak**: never cache animation progress in closure variables across frames; derive every pixel solely from `t` / `T3.frame(t)`.
 
-## 6. Agent Models & Cross-Platform Tier Mapping
-| Role & Scoped Agent Type | Antigravity (`Model`) | Claude Code | Codex | Rationale |
+## 6. Agent Models: two tiers, highest thinking level
+The studio uses exactly two model tiers, and every agent runs at the highest thinking level its host offers (the client's standing default, 2026-11-28).
+- **Pro**: work that needs judgment or writes non-trivial code: pitch, storyboard and copy; every builder (edit, 3D, graphic design); fixers; dailies, review lenses, verifiers and the scorer.
+- **Flash**: simple, repeatable work against a fixed checklist or script: QC recheck of a fix list, beat tables, asset copying, contact sheets, mastering a song with the house script.
+
+| Tier | Roles | Antigravity `Model` value → model | Claude Code | Codex |
 |---|---|---|---|---|
-| Pitch writers, Creative Director, Executive Producer (`chiaki-writer`) | `pro` | `opus` | High reasoning / flagship | High-leverage creative originality & full-film pacing |
-| Editor / 2D Motion Compositor (`chiaki-builder`) | `pro` | `opus` | High reasoning / flagship | Primary animation curves, Canvas 2D choreography & transitions |
-| 3D Engineer, Graphic Designer, Sound Designer, Fixer (`chiaki-builder`) | `flash` | `sonnet` | Medium / standard | Scoped craft execution against concrete specs & briefs |
-| Production Assistant (`chiaki-builder`) | `flash_lite` | `haiku` | Low / mini | Mechanical beat tables, asset copying & batch contact sheets |
-| Dailies Executive Director, 3 Final Review Lenses, 3 Verifiers, Independent Scorer (`chiaki-reviewer`, read-only) | `pro` | `opus` | High reasoning / flagship | Strict adversarial critique, frame-level evidence & 7-dim scoring |
-| QC Recheck (`chiaki-reviewer`, read-only) | `flash` | `sonnet` | Medium / standard | Fast visual verification of scoped fix checklist |
+| **Pro** | writers, Creative Director, Executive Producer; Editor / full-stack builder, 3D Engineer, Graphic Designer, Fixers; Dailies, review lenses, verifiers, scorer (read-only) | `"inherit"` → the coordinator's own model, which must be **neon** at its highest thinking level | `opus` | flagship model, highest reasoning |
+| **Flash** | QC recheck (read-only); Production Assistant and Sound Designer on a pure-song master | `"pro"` → the host maps this alias to **hydrogen** at its highest thinking level | `sonnet` | standard model, highest reasoning |
+
+- **Why the Antigravity values look crossed**: its `invoke_subagent` / `run_workflow` `Model` field only accepts tier aliases (`inherit`, `flash_lite`, `flash`, `pro`), not model names, and has no thinking-level field. `inherit` reuses the coordinator's model, so the coordinator conversation itself must be set to neon at the highest thinking level (the client picks it in the model menu). The `pro` alias currently resolves to hydrogen at its highest level. `flash` and `flash_lite` resolve to lower thinking levels and are never used; `hooks/chiaki_guard.py` blocks them.
+- **Check, don't assume**: the alias mapping belongs to the host and can change with an update. After spawning agents, read the `"model"` field in `~/.gemini/antigravity/brain/<conversationId>/.system_generated/logs/transcript.jsonl` for each agent; if a tier is not running on the model named above, tell the client before going on.
+- **Creative work** runs on Pro: there is no separate creative tier. Antigravity cannot pin a third model per agent; a pitch that must run on another model runs in a coordinator conversation the client has switched to that model.
+- **Built-in agent type only, no custom agents**: every subagent runs on the host's built-in default agent type (Antigravity `self`). The skill ships no custom agent definitions, because Antigravity bills sessions started from a custom agent type, and every subagent they spawn, at a higher usage rate; the built-in types keep the normal rate. The craft split stays the same: identity, temperament, craft card, owned files and any read-only limit go into the prompt (`references/personas.md`), and a reviewer's prompt states that it edits no file. `hooks/chiaki_guard.py` blocks a call that names a custom `chiaki-*` type.
+- The workflow scripts name the tiers as constants: `PRO`, `FLASH` and the agent type `AGENT` in `assets/workflows_agy/*.py` (Antigravity values above); `"pro"` / `"flash"` in `assets/workflows/*.js`, which Claude Code and Codex map by the table.
 
 ### 6a. Quota-Adaptive 3-Tier Routing & Token-Efficiency Rules
 Before starting any new film (unless the client already declared a tier in their prompt or `PROMPT_TEMPLATE.md`), ask which quota tier to use (highlighting the last choice stored in `scripts/memory.py status --json`, defaulting to `pro`) and persist the choice with `memory.py tier <lite|pro|ultra>`:
 
 | Tier | Target Client | 4-Act Agent Budget | Pitch | Build (`build.py` / `.js`) | Review & Polish |
 |---|---|---|---|---|---|
-| **`lite`** | Tight Pro / short clips (≤ 60 s) | ~6–8 agents (2–3 `pro`) | Coordinator gives 2 concise 3-line directions (`0` agents) | 1 Full-Stack single-canvas builder/act (`pro` hero acts, `flash` transition acts; no intra-act Dailies/QC) | V1 render → 1 read-only `pro` unified reviewer/scorer → warm-context fix (`skipQc=True`) → final re-render |
-| **`pro`** *(recommended)* | Standard Pro / Plus creators | ~10–14 agents (4–6 `pro`) | Coordinator gives 2–3 cross-act direction briefs (`0` agents) | 1 Full-Stack single-canvas builder/act (`tier="pro"`, optional `flash` Blender 3D; no intra-act Dailies/QC) | Skip Stage 9; V1 render → 1 read-only `pro` 7-dim scorer → warm-context fix → 1 read-only `flash` QC → final 2K FLAC |
-| **`ultra`** | Max / Ultra flagship long films | ~50–70 agents (~33 `pro`) | Full `pitch.py`/`.js` (3 blind writers/act + CD + EP) | Full 3-craft split (`tier="ultra"`) → Dailies → per-craft Fix → QC | Full Stage 9 (`review_fix`) → V1 → Stage 11–13 (`polish_rerender`) → re-score |
+| **`lite`** | Tight Pro / short clips (≤ 60 s) | ~6–8 agents (all Pro; a transition act may run on Flash) | Coordinator gives 2 concise 3-line directions (`0` agents) | 1 Full-Stack single-canvas builder/act (Pro; a transition act may run on Flash; no intra-act Dailies/QC) | V1 render → 1 read-only Pro unified reviewer/scorer → warm-context fix (`skipQc=True`) → final re-render |
+| **`pro`** *(recommended)* | Standard Pro / Plus creators | ~10–14 agents (QC and a scripted song master on Flash, the rest on Pro) | Coordinator gives 2–3 cross-act direction briefs (`0` agents) | 1 Full-Stack single-canvas builder/act (`tier="pro"`, optional Pro Blender 3D; no intra-act Dailies/QC) | Skip Stage 9; V1 render → 1 read-only Pro 7-dim scorer → warm-context fix → 1 read-only Flash QC → final 2K FLAC |
+| **`ultra`** | Max / Ultra flagship long films | ~50–70 agents (QC and a scripted song master on Flash, the rest on Pro) | Full `pitch.py`/`.js` (3 blind writers/act + CD + EP) | Full 3-craft split (`tier="ultra"`) → Dailies → per-craft Fix → QC | Full Stage 9 (`review_fix`) → V1 → Stage 11–13 (`polish_rerender`) → re-score |
 
 Four zero-quality-loss token savers apply across every tier:
 1. **20-line distilled craft slice**: embed each act's motion ID whitelist, hex palette, exact frame bounds, and seam contract at the top of `brief_<act>.md` so builders do not cold-read 6 large reference manuals per subagent.
 2. **Warm-context in-place fixes**: message the original act builder / Swarm worker (`send_message`) for polish fixes instead of spawning cold fixers whenever the original conversation is still alive.
-3. **Zero-token local CLI pre-filters**: run `stem_sync.py`, `motion_lint.mjs --curves`, `qa.mjs`, and `visual_metrics.py` locally before spending any `pro` reviewer tokens.
-4. **Act-weighted model routing**: allocate `pro` to hero/chorus/opening acts and `flash` to bridge/transition acts in `lite`/`pro`.
+3. **Zero-token local CLI pre-filters**: run `stem_sync.py`, `motion_lint.mjs --curves`, `qa.mjs`, and `visual_metrics.py` locally before spending any Pro reviewer tokens.
+4. **Act-weighted model routing**: builders run on Pro; only in `lite` may a bridge/transition act run on Flash (§6).
 
 ## 7. Antigravity Swarm (`/teamwork`) Hybrid Playbook
 
-Use Antigravity's native `swarm` board for **collaborative production stages (Stage 6 Build, Stage 8 Sound, Stage 12 Polish)** where multiple crafts align frame numbers, `layout.js` coordinates, and cut hand-offs live — while keeping **Stage 2 Blind Pitch** (`chiaki-writer`) and **Stage 9 / 11 Read-Only Review & Independent Scoring** (`chiaki-reviewer`) on isolated `invoke_subagent` / `run_workflow`.
+Use Antigravity's native `swarm` board for **collaborative production stages (Stage 6 Build, Stage 8 Sound, Stage 12 Polish)** where multiple crafts align frame numbers, `layout.js` coordinates, and cut hand-offs live — while keeping **Stage 2 Blind Pitch** and **Stage 9 / 11 Read-Only Review & Independent Scoring** on isolated `invoke_subagent` / `run_workflow` calls (built-in agent type, §6).
 
 ### Recommended Roster Pattern (`workspace: "inherit"`, 3–5 active workers)
 - **Before adding workers**: load `swarm_pane` and prepare `.system_generated/swarm/plan.json` grouping `threads` by film outcome/act (e.g. `act-a`, `act-b`, `audio-master`), never by agent name.
-- **Concrete model pinning**: call `swarm(action="models")` once; omit `model` to inherit coordinator's flagship model for `edit-*` leads, or pin a fast concrete model for scoped `design-*` / `3d-*` / `sound` workers. If any worker hits quota mid-act, switch it in place with `swarm(action="model", name="...", model="...")` — **never kill & re-add** (keeps full act context).
+- **Model pinning (the two tiers of §6)**: `swarm` takes concrete model names, so call `swarm(action="models")` once. Pro workers (`edit-*`, `design-*`, `3d-*`, a `full_sfx` `sound`) omit `model` and run on the coordinator's neon; Flash workers (a scripted `pure_song` `sound`, QC, assistants) pin the hydrogen model it lists, at the highest thinking level. If a worker hits quota mid-act, switch it in place with `swarm(action="model", name="...", model="...")` to the other tier's model, telling the client — **never kill & re-add** (keeps full act context).
 - **Disjoint file ownership (replaces git branches)**:
   - `3d-a`: owns `blender/act_a/`, `web/assets/rel/<ID>/`, `web/assets/b3d/<ID>/` (posts exact frame counts & SINE range to board when done)
   - `edit-a`: owns `web/segments/seg_a.js`, `web/segments/a_handoff.js`, `work/motion_a.md` (`z=10/60`)

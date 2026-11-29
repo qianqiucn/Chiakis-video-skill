@@ -25,7 +25,8 @@ Find your job in the finder, then grep the recipe's bold name (`**crash-zoom-pun
   rebuilds the reference's (style-grammar §3c). `(UI-specific)`: product-UI cards (notation below). The finder lists
   both sets.
 - **Units and notation (24 fps)**: Frames are at 24 fps (the source's 30 fps × 0.8, rounded), px on the 1920×1080 stage,
-  px/f speeds ×1.25; spring(d, k) = damping d, stiffness k, mass 1, timed in seconds; bezier() = cubic-bezier (a GSAP
+  px/f speeds ×1.25; spring(d, k) = damping d, stiffness k, mass 1, timed in seconds (played through `T3.mv.spring`,
+  `move.spring`: style-grammar §6b); bezier() = cubic-bezier (a GSAP
   CustomEase); snappy = hard ease-out, swift = asymmetric in-out, smooth = symmetric in-out; "(UI-specific)" marks
   app-screenshot cards.
 - **Calibration**: A recipe is a starting point and its numbers are calibration; the intro's own idea decides. Standing
@@ -33,8 +34,8 @@ Find your job in the finder, then grep the recipe's bold name (`**crash-zoom-pun
   move (keep micro-motion or settle so frames never read as frozen: style-grammar §6b).
 - **Order**: the approved and house moves in `motion-library.md` come first; a recipe is the next resort, cited by name
   in the segment's `// motion:` header.
-- **Links**: transitions come from the genre's set (style-grammar §3a; more families §3b); eases and springs are refitted
-  to its curve family (style-grammar §6b) and called through `T3.EZ`; the hand-off: style-grammar §3c; every move gets its sound (house-style §1), placed
+- **Links**: transitions come from the genre's set (style-grammar §3a; more families §3b); eases are refitted
+  to its curve family (style-grammar §6b) and called through `T3.EZ`, springs played through `T3.mv.spring`; the hand-off: style-grammar §3c; every move gets its sound (house-style §1), placed
   and mastered with mgaudio (production.md «Installed on D:»).
 
 **In our films:** use these recipes as starting points for 2D scenes, kinetic typography, and act hand-offs; adapt their curves to `lib/motion` (`T3.EZ`, `T3.mv`) and declare library IDs in each segment's motion sheet.
@@ -169,7 +170,7 @@ By subject:
   spring brake; ≥24f locked.
   Use: HUD power-on; a metric leap.
 - **chart-live-moves** — the chart is the plot.
-  Key: (scope) write head pinned right, ~10px/f, one 2.2× spike; (dot swarm) 320 dots on spring(150, 13) 6f apart,
+  Key: (scope) write head pinned right, ~10px/f, one 2.2× spike; (dot swarm) 320 dots on spring(13, 150) 6f apart,
   stretched by speed, ending as a number; (axis shock) the value breaks 226px past the ceiling, a half-beat, the axis
   relabels with a 10px shake; once each.
   Use: a score off the chart.

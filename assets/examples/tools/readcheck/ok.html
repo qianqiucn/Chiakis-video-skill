@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>readcheck: held long enough</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 5 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// 10 CJK chars -> needed = 10 / 4.5 + 1.5 = 3.722 s; held 0..4.5 s (108 frames = 4.50 s) -> OK
+T3.register({
+  id: 'ok', start: 0, end: 5, z: 1,
+  init(layer) {
+    this.line = T3.el('div', { position: 'absolute', left: '240px', top: '460px', font: '700 64px "Microsoft YaHei", sans-serif', color: '#fff' }, layer, '夜色里慢慢浮现的字句');
+  },
+  render(t) {
+    this.line.style.opacity = t < 4.5 ? '1' : '0';
+  },
+});
+</script>
+</body>
+</html>

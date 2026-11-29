@@ -594,13 +594,15 @@ def analyze_dry_vocals(
 
 
 def snap_whisper_to_dry_onsets(whisper_json: Path, rms_db: np.ndarray, onsets: list[int], fps: float) -> dict:
-    """Cross-check Whisper timestamps against dry-vocal RMS & flux peaks to flag leading-breath padding."""
+    """Cross-check Whisper timestamps against dry-vocal RMS & flux peaks; snap starts and prevent word overlaps."""
     data = json.loads(whisper_json.read_text(encoding="utf-8"))
     n_f = len(rms_db)
     onset_arr = np.array(onsets, dtype=np.int32) if onsets else np.array([], dtype=np.int32)
 
     breath_flags = 0
-    for seg in data.get("segments", []):
+    all_word_objs: list[dict] = []
+    prev_start: int | None = None
+    for seg_idx, seg in enumerate(data.get("segments", [])):
         sf = int(seg["start_f"])
         if 0 <= sf < n_f and float(rms_db[sf]) < -40.0:
             # Find first audible frame (>= -34 dB) after Whisper's breath-padded segment start
@@ -612,13 +614,41 @@ def snap_whisper_to_dry_onsets(whisper_json: Path, rms_db: np.ndarray, onsets: l
                 seg["leading_silence_f"] = int(k - sf)
                 breath_flags += 1
         for w in seg.get("words", []):
-            wf = int(w["start_f"])
+            raw_sf = int(w.get("raw_start_f", w["start_f"]))
+            snapped_sf = raw_sf
             if len(onset_arr) > 0:
-                idx = int(np.argmin(np.abs(onset_arr - wf)))
-                near = int(onset_arr[idx])
-                if abs(near - wf) <= 5:
-                    w["snapped_start_f"] = near
-                    w["snap_delta_f"] = near - wf
+                valid_onsets = onset_arr[onset_arr > prev_start] if prev_start is not None else onset_arr
+                if len(valid_onsets) > 0:
+                    idx = int(np.argmin(np.abs(valid_onsets - raw_sf)))
+                    near = int(valid_onsets[idx])
+                    if abs(near - raw_sf) <= 5:
+                        snapped_sf = near
+                        w["snapped_start_f"] = near
+                        w["snap_delta_f"] = near - raw_sf
+            if prev_start is not None and snapped_sf <= prev_start:
+                snapped_sf = prev_start + 1
+            ef = max(snapped_sf + 1, int(w["end_f"]))
+            w["raw_start_f"] = raw_sf
+            w["start"] = snapped_sf
+            w["end"] = ef
+            w["start_f"] = snapped_sf
+            w["end_f"] = ef
+            if snapped_sf != raw_sf:
+                w["start_s"] = round(snapped_sf / fps, 3)
+            w["seg"] = seg_idx
+            prev_start = snapped_sf
+            all_word_objs.append(w)
+
+    for i in range(len(all_word_objs) - 1):
+        prev_w = all_word_objs[i]
+        next_w = all_word_objs[i + 1]
+        clamped_end = max(int(prev_w["start"]) + 1, min(int(prev_w["end"]), int(next_w["start"])))
+        if clamped_end != int(prev_w["end"]):
+            prev_w["end"] = clamped_end
+            prev_w["end_f"] = clamped_end
+            prev_w["end_s"] = round(clamped_end / fps, 3)
+
+    data["words"] = [dict(w) for w in all_word_objs]
     data["leading_breath_segments_flagged"] = breath_flags
     whisper_json.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return data
