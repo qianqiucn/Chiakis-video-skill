@@ -128,7 +128,7 @@ When a reviewer or independent scorer (`score_brief.md`) evaluates a film, compa
 A replica matches its source; an original has none, so it borrows its targets from one or two films the client rates. In both cases the numbers come from measurement, and they become Gate A2 and B1 checks (`quality-bar.md`). A scorecard alone passed a study rebuild that the client then returned with eight faults, each of them visible in one of these measures.
 
 - **Tools** (each runs `--self-test`):
-  - `scripts/film_metrics.py`: a reference and a render side by side, overall, per shot (from a cut list) and per cut. It reports local motion and whole-frame camera travel (pan, roll, zoom) from optical flow, held frames, luma mean and spread, black and highlight shares, Lab chroma, and half-frame brightness.
+  - `scripts/film_metrics.py`: a reference and a render side by side, overall, per shot (from a cut list) and per cut. It reports local motion and whole-frame camera travel (pan, roll, zoom) from optical flow, held frames, luma mean and spread, black and highlight shares, Lab chroma, and half-frame brightness. `--look` adds edge density, vignette (corners over centre), centre-to-edge focus, shadow and light tint (Lab a*, b*), flash and black frames; `--sections` and `--quintiles` summarise spans.
   - `scripts/cam_track.py`: a shot's whole-frame camera, cumulated and written as `T3.mv.track` keys about a pivot, for keying an impact or a measured move.
   - `scripts/mirror_axes.py`: mirror axes and rotational order per frame, for kaleidoscope and symmetry effects.
 - **Decode sequentially.** A per-frame seek (`-ss` per frame) lands on duplicate frames and reports holds the source does not have; one study rebuilt a false 20-fps step from it.

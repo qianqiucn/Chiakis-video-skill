@@ -1,7 +1,7 @@
 # Graphic design — titles, type, colour, frame layering, helpers
-Sections: §1 title and logo builds · §2 title treatments · §3 colour per entry · §4 code-native looks · §5 frame layering · §6 the tagline card · §7 our helpers. Editing and motion (rhythm, cuts, hand-offs, motion curves, her 2D motion) are in `style-grammar.md`, numbered on its own.
+Sections: §1 title and logo builds · §2 title treatments · §3 colour · §4 code-native looks · §5 frame layering · §6 the tagline card · §7 our helpers · §8 per-shot materials and print plates · §9 the page system. Editing and motion (rhythm, cuts, hand-offs, motion curves, her 2D motion) are in `style-grammar.md`, numbered on its own.
 
-Read before designing any type, title, logo moment, layering set or tagline. Measured on the same reference as `style-grammar.md` (editing and motion); house-style.md wins where they differ (its §2 for content, §5 for legibility, §6 for the effects budget).
+Read before designing any type, title, logo moment, layering set or tagline. Measured on the same reference as `style-grammar.md` (editing and motion); house-style.md wins where they differ (its §2 for content and legibility, §3 for type, §6 for the effects budget).
 
 ## 1. Title and logo builds (measured)
 The frame counts are the reference's visible fast part; ours lands each move on its curve with a settle (style-grammar §6b).
@@ -15,7 +15,7 @@ The frame counts are the reference's visible fast part; ours lands each move on 
   collides, is lit, pushed, occluded or carried by the picture's motion, and it ranks by size, colour and opacity (one
   lead colour, the rest stepped down). Plain system bold laid flat over a picture, one colour for every line, an
   English line on a solid bar, or a guide line left in the render reads as a slide deck (avoid slide-deck habits).
-- Never "stock font + glow" (a glow is one option, never the default; each type moment gets its own treatment: house-style §5); pick one of each, tied to her. The title owns its shot and spans at least about a third of the frame width. Imagination comes before the list below.
+- Never "stock font + glow" (a glow is one option, never the default; each type moment gets its own treatment: house-style §3); pick one of each, tied to her. The title owns its shot and spans at least about a third of the frame width. Imagination comes before the list below.
 - Effect, on top: chromatic split, heat haze, a light sweep through the letters (`T3.mv.sheen` on the type's own canvas, `fx.sheen`; one per shot, on its hero, never spilling past its shape), footage inside the letters (`background-clip:text` / mask), dissolve into particles, scanline jitter, ink bleed, frost, liquid fill, shatter; or invent one. Moderate: the effects budget (house-style §6) still counts.
 - Material: stone (noise fill + bevel highlight), brushed metal (stripes + specular sweep), glass (blurred background clipped to the text + rim), neon tube (`type.neon`: `T3.mv.tube`, a hot core in a coloured tube and its glow, letters igniting in a stutter), marquee bulbs (`T3.mv.bulbs`), ink (noisy edge, bleed), paper cut (offset layers + shadow), LED dots, point cloud, circuit traces, holographic (hue shift + scanlines).
 - Construction: assembles from particles; carved by a sweeping light; extruded (10–30 stacked copies); decoded glyph by glyph; revealed by a mask; split and slid; ignited letter by letter; slammed with a shake; written by hand stroke by stroke (`type.write`: `T3.mv.write` uncovers the real glyphs behind a round nib in writing order, `mode: 'line'` draws the pen line alone).
@@ -24,7 +24,7 @@ The frame counts are the reference's visible fast part; ours lands each move on 
 - **A short count, code or score that changes like a station board** is `type.flap` (`T3.mv.flap`): each tile folds at the middle, the old top half dropping over the new and the new bottom half unfolding, tiles a couple of frames apart; `flips: 'cycle'` steps through the characters between for a longer roll.
 - Idea: open source → letters from public code glyphs; reasoning → ghost drafts flicker before the final word; literature → written by a quill stroke.
 - Layout, decided first on the style frames: where the type sits in the frame and against her.
-  - A grid and margins; a clear size ladder (reference orbit words: lead : satellite : label : sub-label ≈ 4 : 2.7 : 1 : 0.5); an opacity ladder in which the biggest word may be the faintest; room left empty.
+  - A grid and margins (a film's designed pages share one: §9); a clear size ladder (reference orbit words: lead : satellite : label : sub-label ≈ 4 : 2.7 : 1 : 0.5); an opacity ladder in which the biggest word may be the faintest; room left empty.
   - Its depth, one of four:
     - behind her: a masthead tucked behind her head (the shot, the type, then the same shot again through her mask sequence, `T3.sequence(…, { mask })` with the shot's frame index and transform); usually once per intro;
     - in the scene: lit, in perspective, occluded (composited into a scene's perspective via CSS 3D `multiplane.js` or Canvas 2D skew/mask);
@@ -70,14 +70,18 @@ The frame counts are the reference's visible fast part; ours lands each move on 
   - Large translucent type in a high-contrast serif takes a static cut at a small optical size: at display sizes the variable face picks its large optical size, whose hairlines vanish once translucent (V8's ghost word read as two slashes until cut at opsz 6). Judge it snapped at its film opacity.
   - Measure a text's width with exactly the font settings it is drawn with: set the font shorthand first, then the figure style and tracking, since the shorthand resets them (on V8's day «1M» ran into «tokens» in the footnote band of v1–v5, until v6).
 
-## 3. Colour per act / theme
-Choose one primary hue family per project or act — paired with a clean dark or light ground and one crisp accent — and carry it consistently across type, borders, glows, and overlays. Shift palette deliberately across major musical transitions (e.g. cool desaturated verse → warm high-contrast chorus). Never scatter five unrelated neon accents in a single shot.
+## 3. Colour: one hue family, the rest neutral
+- **One primary hue family per project or act**, over neutrals: a ground and an ink (black, paper white, a warm or cool grey). At most one accent of another hue goes on the few things that must jump (a lock-on tag, a seal). Carry the family through type, borders, glows and overlays.
+- **Shift the palette deliberately** at major musical turns (a cool desaturated verse into a warm high-contrast chorus), never shot by shot. Never scatter five unrelated neon accents in one shot.
+- **Saturated colour stays a small share of the frame**, which is what lets the eye rest. On the ranking film of §9, counting pixels with saturation > 0.3 on a hold frame: 0.2–5 % of the frame on its type and data pages, about 20 % on the data page with its character art; 96–100 % of those coloured pixels sit in one warm family.
+- **Character art is painted inside the same palette** (the manifest's `style_bible` palette, art-pipeline.md), so picture and type read as one image.
+- **A page that needs many hues** (one per series on a chart) puts them on small marks and thin lines over a dark ground: the source's scatter page is 91 % below 15 % luma. Brand marks on such a page take one shared tint (house-style §2).
 
 ## 4. Code-native looks
 - ASCII: black, monospace cells ≈ 12 × 20 px (font ≈ 20 px) with a soft glow; ASCII punctuation only (big words built from glyph blocks); glyphs re-picked every frame while shapes stay (shimmer).
   - Colours: mint #9FE0CC / #60A080 early, white #F8F8F8 with #60D0B8 accents later.
   - Colour ASCII of an image: per-cell colours precomputed with ffmpeg (scale to the grid, rawvideo rgb24) → JS array; boost saturation (glow layer `saturate(3.5)`) or it reads grey.
-- HUD text: the reference set Bahnschrift, YaHei and Consolas; the locked crystal template's faces are Barlow Condensed, Noto Sans SC and Bodoni Moda italic (scene-template «What it looks like»). An intro takes the nearest open-source library faces (a DIN-style sans, a Chinese sans, a mono) via `fonts.py search --local`. Tiny wide-tracked English sub-labels under Chinese labels.
+- HUD text: a DIN-style sans, a Chinese sans and a mono from the library (`fonts.py search --local`). Chinese labels take a small English line (§9).
 - Glitch: RGB split = 2 copies offset ±8–14 px, screen blend, 1–2 f; posterise via canvas or an SVG filter; jumping translucent bars from `T3.rand(frame, i)`.
 
 ## 5. Frame layering — what makes a frame look edited (5-layer editorial depth)
@@ -103,16 +107,16 @@ This section is the home of the layering recipe: four layers, each moving on its
    - also big thin rings and arcs half-hidden in the dark, bokeh, soft rays, dust, a full-width hairline.
    - Rings and hairlines may be code.
    - In a high-key white world, screen-blended footage and 3D renders vanish: multiply them with a tint one step darker (≈ #7E72B8 in a lavender world), or screen white particles over a faint violet shadow layer. A 3D texture layer goes in as masks (body R, edges G), multiplied, the white behind the body softened like frosted glass (`texture_layers_3shots`).
-3. Art typography, (a)–(d) (px at 1080p; legibility: house-style §5):
+3. Art typography, (a)–(d) (px at 1080p; legibility: house-style §2):
    - (a) the kinetic title stack = the one title moment, one word per beat. The stack is the reference's construction; an intro's title moment may build another way (§2). Its parts:
-     - a small letter-spaced brand word (≥ 65 px, the read-text floor, house-style §5);
+     - a small letter-spaced brand word (≥ 65 px, the read-text floor, house-style §2);
      - one huge heavy word (~300 px; material, construction and effect from §2: the reference used white, a soft glow and a dot screen);
      - sub-words from her lore (~150 / ≥ 65 px, one with an RGB-split ghost);
      - a giant outlined numeral in a thin coloured stroke behind (the rank or a number from her lore, never a model version; stroke font: §2).
-   - (b) orbit words and her label, words from her lore; the model name, a version or the vendor's agent may be among them (house-style §2), never set up as a second title. House-style §5's size floors hold for both: enlarge the whole set together, never just the label.
+   - (b) orbit words and her label, words from her lore; the model name, a version or the vendor's agent may be among them (house-style §2), never set up as a second title. House-style §2's size floors hold for both: enlarge the whole set together, never just the label.
      - Orbit: a lead word and 2–3 satellites, one per quadrant at staggered heights, hugging the outer edge of her silhouette (never her face or hands).
        - Sizes and opacities: the lead ≈ 10 % H yet the faintest (40–50 %), satellites ≈ 6–7 % H at 40–65 %; orbit words are
-         texture, not read text (house-style §5), so nothing the viewer must read rides on them.
+         texture, not read text (house-style §2), so nothing the viewer must read rides on them.
        - Look: a pale tint of the primary palette with a faint dark edge, not harsh pure white; matched to the act's typeface (§2).
        - Motion: one per beat, each a 2–3-f fade with de-blur, no scale, no bounce.
      - Label: a ◆ 10–30 px outside her silhouette, a 1–2 px hairline from it out of frame toward the empty side, a heavy name above the line and a thin sub-label below at about half its size (reference: fat Didone caps over a DIN-like light).
@@ -168,3 +172,42 @@ Texture and print craft belong **inside each shot's physical material**, not sla
 - **Per-shot tactile coat (`T3.look.coat(ctx, f, { paper, grain, dust, scanline, faceGuard })`, preferred default)**: dial texture shot-by-shot — crisp paper fiber (`paperAlpha: 0.25–0.32`) on print/editorial shots, **zero paper** on deep black vinyl/night/CRT shots (so dark ink stays true black and saturation never washes out), and subtle `faceGuard` radial attenuation over close-up character faces. Reserve a standalone full-film `z = 45` `film_texture.js` layer **only** when every single shot shares an identical paper/35mm medium.
 - **Transform raw line-art/illustrations into print materials (`T3.look.bakePrint` + `T3.look.drawPrint`, `fx.print-plate`)**: avoid pasting raw grey line art verbatim for 3 minutes. Bake plates once and alternate cohesive print treatments (`screen` 60° line screen, `dots` duotone halftone, `neg` high-contrast negative on ink, `sil` flat two-plate silhouette, `two` misregistered multiply overprint) paired with **OKLCH ground-walks (`T3.look.okMix`, `trans.ground-walk`)** starting 2–4 f ahead of cuts.
 - **Pre-stretch raw paper scans & preserve stepped cadence**: `Paper001_4K_color.jpg` spans only `[236..252]` luma and vanishes under naive `multiply`; run `scripts/prep_texture.py --mode paper` first (`assets/textures/README.md`), step tile offsets with `T3.twos` inside `Posterize Time` passages, and render textured films with `render_fast.mjs --grain`.
+
+## 9. The page system: every designed page of a film is one publication
+A designed page is any full frame of type and graphics a film adds: a title card, a chart, a leaderboard, a chapter or end card, a recurring lyric or caption plate.
+
+The numbers below were measured on a 2026 ranking film, the 39-s source of style-grammar §3e. They calibrate; the look is its author's (study, never copy).
+- **Draw the page grid once, before the first page**, and put every page on it:
+  - a left margin line at 5 % of the width (x 96 at 1080p on every page of the source), inside house-style §2's safe margin;
+  - a kicker row of small tracked capitals (series · date);
+  - the title row and a hairline rule under it (y ≈ 166 on both of its end pages);
+  - the footnote row (y ≈ 1021);
+  - corner marks at one inset (≈ 30 px).
+  A new element snaps to one of these lines before anything else is decided.
+- **Pages of one set share their whole header:** title face and colour, page numbering, date format, corner marks. The source's two end pages differ in all four, the one break in its system:
+  - a gold serif title against a white sans title;
+  - «I / II» against «02 / 02»;
+  - 2026.11.27 against 2026-11-27;
+  - bright corner marks against much dimmer ones.
+- **One lead element a page, then a steep ladder.** The lead is at least 3× the next tier, with few sizes between:
+  - the title card: 360–410 px over 7–12 px labels;
+  - the data page: the rank ≈ 170 px over an 80–104 px name.
+  Small tracked labels are texture and carry nothing the viewer must read; what must be read meets house-style §2's floors.
+- **Contrast against the ground in three steps:**
+  - grid lines, rules and empty tracks ≈ 3 : 1;
+  - secondary labels ≈ 7 : 1;
+  - key figures and names ≥ 12 : 1.
+  The source's data page measures 2.95, 7.29 and 12.4–15.7 : 1. The bright or coloured treatment goes to the leaders only: its chart gilds the top three values and leaves the rest plain.
+- **One display face and one text face per set of pages** (a Chinese face pairs with the text face), taken from the world's objects (§2 «Fonts», house-style §3):
+  - the source's case file is a condensed grotesque with a mono;
+  - its library pages are serif capitals with italic figures;
+  - its Chinese labels are a bold sans.
+  A Chinese title or label takes a small tracked English line under or beside it.
+- **Build the page from the world's materials**, never from a generic sci-fi frame. The source's parameter cards are tooled leather, its model selector three leather-bound books, its seal wax, its end pages a chalkboard. No ground is flat black or white: it is paper, stone or board, with local variation (luma σ ≈ 2–10 on the source's grounds; §8 for the coat).
+- **Each page is dark-ground or light-ground**, the subject a full step away from it, never a mid-grey field. A long dark run gets a light page in it: the source's bone-white entry page (mean luma 208–228) sits between its dark opening and the panel.
+- **The character and the type share depth** (§2 «Layout»): in the source, her silhouette stands in front of the giant title, with one tape behind her and one in front. The face stays clear of every element, and the gaze leads to the main data.
+- **Data sits in repeated modules of one size.** The source has four cards numbered I–IV, fourteen equal cells, and sixteen rows at one 48-px pitch.
+  - A bar shows its full-scale track (dim cells up to 100).
+  - A page of many series follows §3.
+  - Every data page states its source and its definitions in one footnote line: the site, the date, what each axis means.
+- **Two or three small marks recur on every page unchanged:** the brand's mark, corner brackets with a tick ruler, a vertical micro-text spine at the right edge. They are page furniture that ties the sections together, not a story motif (style-grammar §3a).

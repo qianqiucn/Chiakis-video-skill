@@ -74,8 +74,7 @@ python -X utf8 <sk>/scripts/run_queue.py --status
   python -X utf8 <sk>/scripts/fonts.py use <project> "Smiley Sans" "Syne" "JetBrains Mono"
   # Outlined/hollow display font (merges variable font strokes):
   python -X utf8 <sk>/scripts/fonts.py use <project> "Montserrat:900" --static --alias "Montserrat Outline"
-  # Extract compact 3D vector glyph contours for Three.js T3.three.extrudeText (supports CJK/JP/Latin!):
-  python -X utf8 <sk>/scripts/fonts.py glyph3d <project> "Smiley Sans" "星尘破晓WORLD" --alias hero3d
+  # 3D vector glyphs for T3.three.extrudeText (CJK/JP/Latin): fonts.py glyph3d, command and use in 3d.md (True 3D Extruded Typography)
   ```
 - **Stroke data for lettering drawn along its strokes** (`glyph_skeleton.py`, for `type.write` / `type.neon`): the centre-line strokes of each character of the film's words (CJK and Latin), in writing order, em units; run it on the face `fonts.py use` brought in, after the text is final: `python -X utf8 <sk>/scripts/glyph_skeleton.py --font <ttf> --text "…" --out work/glyphs.json [--px 256 --simplify 0.006]`.
 - **Generate open-source font end-credits**: `python -X utf8 <sk>/scripts/fonts.py credits <project>`

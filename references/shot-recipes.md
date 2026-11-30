@@ -449,7 +449,7 @@ By subject:
 - **title-demote-to-label** ★ fast-cut — the big title steps down into the section label.
   Key: hold ≥14f, then one 21f bezier(0.6,0,0.18,1) does scale 1→0.22 and the move to (216,196) together, origin
   left-centre; content starts growing 10f into the move; old labels move up and grey; ≤3 words.
-  Use: her name → dashboard title slot.
+  Use: a name → its title slot.
 - **outline-word-fill** — a hollow word slams down, is aimed at, lights in one frame.
   Key: 220px weight-500 outline 3.2→1 in 9f; a dashed circle closes 2.8→1 over 35f (slow against fast); stroke pre-heats
   ~7f; fill = a one-frame switch with a 6f glow and one shock ring; a hit on that frame.
@@ -517,7 +517,7 @@ By subject:
   Key: (bento) dark cells at 0.18 wake one per 10f (even = solemn), a comet stroke tracing each outline in 6f, content
   popping from halfway; (blueprint) line groups draw 24f each, then a 4px accent scan reveals the real panel by clip in
   24f.
-  Use: dashboard cells waking.
+  Use: data cells waking.
 - **neon-frame-forerun** / **neon-frame-orbit-drop** — the frame arrives first, content is set into it.
   Key: two white-hot heads race the outline in 16f (4 stroke layers, no blur); the page brightens inside; pieces hover
   120–170px with same-shape shadows and drop in 19f; staggered = tour, one-frame landing = entrance.

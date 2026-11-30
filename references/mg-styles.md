@@ -18,7 +18,7 @@ Find the tone or medium in the finder, then go to that style's H2 heading or gre
   cited by number and name in the segment's `// motion:` header.
 - **Links**: a form's eases are refitted to the genre's curve family (style-grammar §6b) and called through `T3.EZ`, and its cuts the transition set (style-grammar §3a); its Sound line is placed and mastered under house-style §1 (the cue sheet, the timbre test, −14 LUFS) with mgaudio (production.md «Installed on D:»).
 
-**In our films** (pointers; the rules live there): the format's energy (house-style §1); no data in an intro, so a form's charts, counters and number rolls show no scores (house-style §2); the locked dashboard (house-style §6); the layering set and footage in every form (house-style §0).
+**In our films** (pointers; the rules live there): the format's energy (house-style §1); the five-layer depth in every form (house-style §4, graphic-design §5); the restraint budget (house-style §6).
 
 ## Finder
 By tone, the character an intro might want; a style may sit under several.

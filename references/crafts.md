@@ -45,6 +45,7 @@ Every role reads its craft card here together with its verbatim persona from `re
   3. Fast-cut lyric PVs animate per glyph (`T3.mv.chars`, `SplitText`, Canvas per-char, or Three.js `T3.three.extrudeText` / `textRing` / `textCorridor` when Three.js 3D is active) instead of sliding whole text blocks. A word that changes in place (a version number) keeps its shared glyphs with `T3.mv.glyphs`; a station-board change is `T3.mv.flap`; lettering drawn along its strokes is `T3.mv.write` / `tube` / `bulbs` from `glyph_skeleton.py`.
   4. When using `T3.three.extrudeText`, keep `flat` / `toon` (+ ink) / `glass` / `wire` cohesive with the 2D palette and verify enclosed CJK holes (`星`, `日`, `口`) on a full-res still.
   5. Text clears faces/focal subjects and reads cleanly at phone scale (720p contact sheet).
+  6. Designed pages of one set (title cards, charts, end cards) sit on one grid with one header, page numbering and date format (`graphic-design.md` §9).
 
 ---
 
@@ -96,3 +97,4 @@ Every role reads its craft card here together with its verbatim persona from `re
   3. Run `scripts/vision/parallax.py` on every spatial shot (`>= 20 px` and `>= 15 %` share) and report camera constants + measured parallax.
   4. Never mix `T3.relX` onto `b3d/` sequences (already curve-keyed) and never skip `T3.relX` on `rel/` sequences (SINE-keyed).
   5. Record every Poly Haven / ambientCG / Sketchfab / BlenderKit asset with `--project` so `assets3d.py credits` is complete.
+  6. Real 3D for any object that turns, opens or changes material (`3d.md` §2); one lighting mode a 3D shot, its blacks and corners dark and ≥ 4 % edge density (`3d.md` §5f «Design first», `film_metrics.py --look`).

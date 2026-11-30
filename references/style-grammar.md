@@ -259,7 +259,7 @@ copying a number (`benchmark-quality.md` §9).
 with a library id is built through it; the rest are built in their segment and listed in its motion sheet as built
 by hand (`motion-library.md` «How to use»).
 
-## 3e. Devices from a ranking-film opening (a 2026 data-radar opening, rebuilt 1:1 as a study)
+## 3e. Devices from a ranking-film opening (a 2026 opening, rebuilt 1:1 as a study)
 Measured on the source at 30 fps, frames given at the replica's 24 fps. **Study, never copy**: an original rebuilds a device in its own idea, and never the opening's whole run.
 
 **One world, three materials**
