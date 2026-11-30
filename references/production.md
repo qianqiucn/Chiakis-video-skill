@@ -211,6 +211,15 @@ Use Antigravity's native `swarm` board for **collaborative production stages (St
   - Instruct visual workers in their brief to save milestone full-window renders/snaps under their own conversation brain folder and post `Screenshot: <absolute path> | <≤10-word visual change>` so the Swarm UI renders a live visual timeline.
   - When a craft finishes and its files are verified, leave it `waiting` (0 cost) until final delivery so Stage 12 Polish can `@mention` the exact original author with full memory; `kill` workers only after Gate B2 sign-off (or before a clean-slate major reboot).
 
+### Directed by another host (one plans, Antigravity executes)
+When another host (Claude, Codex) directs a film and Antigravity builds it, the director's side:
+- **The plan is complete for every shot**: reference frames, composition, camera, timing, tools, the look it must reach and its pass line (for a replica, the look spec: `assets/workflows/look_spec.md`, `benchmark-quality.md` §9). The executor decides nothing the plan leaves open. It asks (a `question` over the bridge), and meanwhile builds only what the answer cannot change. The plan's method is the method; a better way goes to the director as a question first.
+- **The brief opens with its execution rules**: execute only; ask; read messages at every new deliverable; the division of work; no 「完美」 in a report. After every context compaction the executor rereads the bridge convention and the brief before its next step. In one replica the executor asked 5 questions, then none for 138 minutes after a compaction, and 56 % of its own decisions were overturned; with the reread rule, 6 questions and 19 %.
+- **Every report carries three columns**: the questions asked; the decisions made that the brief did not; the numbers measured from the source.
+- **Parallel by default**: two or more shots that don't touch each other go to built-in `self` helpers at once, on the two tiers of §6.
+- **Measurements and stops are checked**: a coordinate the executor measured is spot-checked before anything is built on it (`benchmark-quality.md` §9); before accepting «stopped», look at the process list; the same pass line missed after 5 rounds stops the work for a report.
+- **Bridge traffic**: send and reply with `deliver_live=False` and read with the standby watcher. Live delivery and the watcher together brought every long report in twice.
+
 ### Gemini / AGY Coordinator Playbook (Claude Opus Exempt)
 > Applies only to **Gemini / Antigravity default sessions**; **Claude Opus is exempt**.
 

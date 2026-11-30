@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Three.js r160 glTF Loader Demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ccc; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #121620; overflow: hidden; }
+  #bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-sizing: border-box; }
+  #bar button { background: #222; color: #eee; border: 1px solid #444; padding: 6px 16px; cursor: pointer; }
+  #t3-seek { flex: 1; }
+  #t3-time { font: 13px Consolas, monospace; min-width: 300px; }
+  #credit { font-size: 11px; color: #666; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 4 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar">
+  <button id="t3-play">播放</button>
+  <input id="t3-seek" type="range">
+  <span id="t3-time"></span>
+  <span id="credit">Three.js r160 glTF demo · Korean Fire Extinguisher 01 (UM JOORIN, Poly Haven, CC0 1.0)</span>
+</div>
+<script src="../../template/engine.js"></script>
+<script src="../../template/lib/three/three.min.js"></script>
+<script src="../../template/lib/three/GLTFLoader.classic.js"></script>
+<script src="../../template/lib/three_kit.js"></script>
+<script>
+(function () {
+  const W = 1920, H = 1080;
+  let loadedGroup = null;
+
+  // Preload via T3.three.loadGLB before DOMContentLoaded: registers T3.hold so frame 0 never renders empty.
+  T3.three.loadGLB('model/korean_fire_extinguisher_01_1k.gltf', {
+    onReady(group) {
+      loadedGroup = group;
+    },
+  });
+
+  function buildStudioEnv(renderer) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x161b26);
+
+    const panels = [
+      { pos: [0, 5, 3], size: [8, 3, 0.2], color: 0xfff8ee, intensity: 1.45 },
+      { pos: [5, 2.5, 2], size: [0.2, 5, 6], color: 0xffeedd, intensity: 1.05 },
+      { pos: [-5, 2.0, -1], size: [0.2, 5, 6], color: 0x99ccff, intensity: 0.95 },
+      { pos: [0, 3, -5], size: [7, 4, 0.2], color: 0xdce8ff, intensity: 0.85 },
+    ];
+    for (const p of panels) {
+      const col = new THREE.Color(p.color).multiplyScalar(p.intensity);
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2]),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      envScene.add(mesh);
+    }
+    const rt = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return rt.texture;
+  }
+
+  T3.register({
+    id: 'gltf_demo',
+    start: 0,
+    end: 4,
+    z: 1,
+    init(layer) {
+      const surface = T3.three.mount(layer, { width: W, height: H });
+      const renderer = T3.three.renderer(W, H);
+
+      const scene = new THREE.Scene();
+      scene.environment = buildStudioEnv(renderer);
+
+      const camera = T3.three.makeCamera({
+        fov: 32, width: W, height: H, near: 0.05, far: 50,
+        x: 0.0, y: 0.36, z: 1.38,
+        lookX: 0.0, lookY: 0.32, lookZ: 0.0,
+      });
+
+      // Deterministic three-point studio rig balanced for three_kit's NoToneMapping pipeline
+      scene.add(new THREE.HemisphereLight(0xdbe8ff, 0x262b38, 0.85));
+      const key = new THREE.DirectionalLight(0xfff4e6, 1.55);
+      key.position.set(2.2, 3.6, 2.8);
+      scene.add(key);
+      const fill = new THREE.DirectionalLight(0xc2dcff, 0.72);
+      fill.position.set(-2.6, 1.8, 2.0);
+      scene.add(fill);
+      const rim = new THREE.DirectionalLight(0x88b8ff, 1.05);
+      rim.position.set(-1.6, 2.4, -2.6);
+      scene.add(rim);
+
+      // Subtle grounded studio plinth
+      const floor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.50, 0.03, 64),
+        new THREE.MeshStandardMaterial({ color: 0x1e2432, roughness: 0.72, metalness: 0.15 })
+      );
+      floor.position.set(0, -0.015, 0);
+      scene.add(floor);
+
+      const pivot = new THREE.Group();
+      scene.add(pivot);
+
+      if (!loadedGroup) {
+        throw new Error('gltf_demo: model was not ready before init()');
+      }
+      const box = new THREE.Box3().setFromObject(loadedGroup);
+      const center = box.getCenter(new THREE.Vector3());
+      loadedGroup.position.set(-center.x, -box.min.y, -center.z);
+      pivot.add(loadedGroup);
+
+      this._surface = surface;
+      this._scene = scene;
+      this._camera = camera;
+      this._pivot = pivot;
+    },
+    render(t) {
+      // Pure deterministic function of t (no Math.random, no Clock)
+      this._pivot.rotation.y = 0.42 + t * 0.45;
+      this._surface.clear();
+      T3.three.blit(this._surface.ctx, this._scene, this._camera, {
+        width: W,
+        height: H,
+        clearColor: 0x121620,
+        clearAlpha: 1,
+      });
+    },
+  });
+})();
+</script>
+</body>
+</html>

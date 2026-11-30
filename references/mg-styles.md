@@ -100,7 +100,7 @@ By medium, what the picture is made of (its route in the entry):
   - Long-tail ease: 80 % of the distance in the first 20 % of the move, a very slow settle, real motion blur.
   - 24/25 fps film rate + f/1.8-feel shallow DOF, separating it from crisp flat 2D styles.
   - The hero object is the axis; particles/fluid/cloth/clones are choreographed around it (hero drops in with a damped-spring jiggle and displaces the field).
-- **Route**: Headless Blender CLI (`scripts/run_queue.py blender -- blender -b --python shot.py`, Cycles GPU with OIDN denoise or EEVEE; live look-dev via Blender MCP) → PNG sequence (`lib/sequence.js`) + HTML/Canvas typography overlay (`z=20`); 24 fps.
+- **Route**: Headless Blender CLI (`scripts/run_queue.py blender -- blender -b --python shot.py`, EEVEE, or Cycles GPU with OIDN denoise after its render budget, `3d.md` §5f; live look-dev via Blender MCP) → PNG sequence (`lib/sequence.js`) + HTML/Canvas typography overlay (`z=20`); 24 fps.
 - **Sound**: ASMR-style soft thuds, squishes, and bubbly pops over an airy cinematic pad; hits frame-synced to impacts.
 
 ## 5. 逐帧手绘 / 线条沸腾 Cel Animation / Frame-by-Frame & Line Boil

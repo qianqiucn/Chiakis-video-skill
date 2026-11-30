@@ -135,6 +135,18 @@ A replica matches its source; an original has none, so it borrows its targets fr
 - **Don't take an automatic cut list as the cuts.** On one 4.5-min PV, 51 of 153 scene-detect candidates were false (crash pulls, objects passing the lens) and 43 real cuts were missing (dark into dark, dissolves). Confirm each cut on the frame sheet around it.
 - **Lock a side-by-side frame for frame**: `settb=1/30,setpts=N` on both inputs, then `hstack`, `-fps_mode passthrough`, and no `-r`. Retimed inputs drift by a frame and fake an early or late cut.
 - **Read a tracked curve next to the frames.** Camera tracking loses a heavily blurred frame and can freeze on a dark one. A jump on the first frame of a crash pull, or one value repeated for many frames, is the tracker and not the camera.
+- **Read the sequence before the shots.** Track features across each cut (`cam_track.py` over the frames on both sides). Where the tracks run on along the same path, the cut is one camera move with a change of material, and it is built as one camera (`3d.md` §5f, `style-grammar.md` §3e).
+- **Measure camera motion as a similarity**: scale, rotation and translation together (`cam_track.py`, `film_metrics.py`), with static HUD masked (`--mask-box`, `--exclude-box`).
+  - Phase correlation reads translation only: it read a push-in as a still camera.
+  - On a render of our own, a static HUD can hold the tracker at zero, so check the frames.
+  - `scripts/curve_fit.py` names the library ease closest to a tracked channel, and says whether it fits (matched, close, or none against the track's own noise). When none fits it gives a fitted cubic Bézier to build with `T3.EZ` and a constant-speed reference line, which flags a steady push (one replica's push: nearest library ease 0.147 off, fitted Bézier 0.011).
+- **A look spec per shot before a replica's build** (`assets/workflows/look_spec.md`, filled in by the director):
+  - the source frames, the measured numbers, the structure count (`3d.md` §5f), the motion and the pass line;
+  - the measuring command, frozen with its parameters. Targets and results come from that one script on one side-by-side (`scripts/replica_audit.py score`), and the executor never chooses a measuring parameter.
+  - A brief that named the tools and not the look once left a replica's 3D shots almost four hours without one locked. The executor's own detector and histogram settings voided every pass verdict.
+- **No metric gaming.** Never add what the source lacks to move a number; never turn off a shutter, depth of field or grain to win one. A pass line still missed after 5 rounds stops the work: report the gap and its cause.
+- **Audit every frame before each gate**: `replica_audit.py audit` plus its `sheets` every 3 f (`quality-bar.md` Gate A2, B1, B2).
+- **Spot-check what an executor measured** before building on it. A coordinate (an origin, a centre, a direction) is checked on a luma and a chroma heat map and by eye on at least 3 frames: a misread origin once ran a colour bloom backwards.
 - **Use the numbers as calibration, not as a template**: no shot, framing or design is copied from a reference film.
 
 **One measured example**: an ink-wash PV chorus, 26 s, 16 shots, 30 fps, 1080p active picture.
@@ -158,3 +170,18 @@ A replica matches its source; an original has none, so it borrows its targets fr
 | Cuts entered moving: 4 of 15 against 9 | Let the outgoing move run into the cut; brake only on a stop beat |
 | Figures at chroma 6–10 in a world at 2–4 | Grade the plates into the shot's band before compositing (`house-style.md` §4) |
 | Highlights 2 % against 5 % | Add light layers, white glazes and glints, not overall brightness |
+
+**Replica similarity baselines** (`scripts/replica_audit.py score` on the side-by-side, source left, ours right). The recipe:
+- SSIM on 192×108 grey;
+- layout: 32×18 grey Pearson, watermark cells masked;
+- colour: HS histogram, 18 × 8 bins, CORREL;
+- mean luma error.
+
+They are calibration: a new replica reports its numbers beside the latest row and names each shot below its look-spec line. The ranking-film opening row was measured with OpenCV 5.0.0; OpenCV 5.1.0 decodes the same side-by-side's colour differently (the ranking-film opening scores 0.613, not 0.645), so compare only numbers measured with the same OpenCV, and write its version beside them.
+
+| replica | span | SSIM | layout | colour | luma error |
+|---|---|---|---|---|---|
+| an ink-wash PV chorus | 16 shots, 26 s, 30 fps | 0.276 | 0.45 | 0.50 | — |
+| a ranking-film opening | 15 shots, 17 s, rebuilt at 24 fps | 0.309 | 0.633 | 0.645 | 6.2 |
+
+The second replica's gains from its first cut to its last (layout 0.49 → 0.63, luma error 15.9 → 6.2) came from timing, luma jumps, texture layers and the camera, not from new pictures.

@@ -78,6 +78,29 @@
 
 > **Flagship Scope / 旗舰定位说明**：面向 **原创 2D + Three.js 风格化 3D + Blender 电影级 3D 动效、快剪 PV/MV、动态歌词排版、品牌片头、MAD 与复刻学习** 的全流程制片技能。Three.js 与 Blender 并列旗舰品质硬性规格，用户可在需求表自由选择（`全能双 3D 旗舰` / `Three.js 风格化 3D` / `Blender 电影级 3D` / `纯 2D`）。
 >
+> **✨ What's New in `v1.12.0`（复刻量化工具 + 逐镜样子规格 + 页面里的真 3D 模型 + 一次片头复刻的复盘）**：
+> - **复刻量化（`scripts/replica_audit.py`，带 `--self-test`）**：输入左原片、右复刻的逐帧锁定对照片。
+>   - `audit`：逐帧量构图、颜色、亮度和运动量，并标出异常帧；
+>   - `sheets`：每 3 帧出一张并排图；
+>   - `score`：终版打分，逐镜给出结构相似度、构图相关、颜色相关、亮度差、运动量比、运动节奏相关，以及两边的黑位、高光、色度和边缘密度；
+>   - 水印、台标用 `--mask-cells` 扣掉；结果里记下 OpenCV 版本。不同版本解码同一条对照片，颜色相关可以差 0.03，所以一部复刻从头到尾用同一个 Python 量。
+> - **缓动拟合（`scripts/curve_fit.py`，带 `--self-test`）**：把追踪到的一条运动曲线（`cam_track.py` 的输出或两列 CSV）和动效库的缓动逐一对照，给出最接近的三条。
+>   - 同时给出判定（匹配、近似、库里没有），判定以曲线自身的抖动为底；
+>   - 库里没有合适的时，给出一条匀速参照线（认出匀速推）和一条拟合好的三次贝塞尔，可以直接在 `T3.EZ` 里搭；
+>   - 思路来自 [reanimate](https://github.com/reanimate/reanimate)（MIT），代码独立实现。
+> - **逐镜样子规格（`assets/workflows/look_spec.md`）**：复刻开工前，导演为每一镜写好参考帧、原片的样子、结构、运动、时机、实测数字和过关线。量的命令和参数冻结，执行方不改参数、不为刷指标改画面，最多 5 轮。
+> - **页面里的真 3D 模型**：
+>   - 内置 three.js r160 官方的 `GLTFLoader`（经脚本机械转换成 classic 脚本，`file://` 下可用），加上 `T3.three.loadGLB(url, {onReady})`。同一个地址只加载一次，模型和贴图在第一帧之前全部就绪。
+>   - 示例页 `assets/examples/gltf_demo`（Poly Haven 的 CC0 模型），两个进程各渲一次逐像素一致。
+>   - `references/3d.md` 新增 §5f：页面里真 3D 怎么做到确定、像实拍一样打光；借来的模型怎么导入；离线渲染先试渲两帧算总账；建模前先数清原片的结构和数量，倒角、贴图不低于 2K，并用剪影叠在原片上对照；卡片层只用于远景横移；同一条运镜换材质时机位不断。
+> - **一次排行榜片头复刻的复盘**：
+>   - `references/style-grammar.md` 新增 §3e，收了这支片头的手法：一条运镜里换着色器、素描过渡、抖动窗口、物件撑满画面、白纸遮罩、白场藏换景、用亮度跳变做冲击、单帧负片等；
+>   - Gate A2、B1、B2 各加了复刻专用的一条：逐帧审计，终版打分要和上一部复刻的终版并排比；
+>   - `benchmark-quality.md` §9 补了量复刻的注意事项，以及两部复刻的相似度基线；
+>   - `production.md` 新增「一方规划、Antigravity 执行」的分工：任务书开头写执行规矩，每条汇报都要附上问过的问题和自己做的决定，导演抽查执行方量出的数；
+>   - `art-pipeline.md` 补了一条：重画时选参考帧，要写明画面里哪些东西不能带进新图。
+> - **精简包**：不再打包 three.js 的 ESM 原版、转换工具、开发测试、`.gitignore` 和打包脚本本身，文件数保持在 200 以内。
+>
 > **✨ What's New in `v1.11.0`（动效库扩到 118 个：新增 52 个能直接调用的动效 + 量片三件套 + 先做动态预演再出图 + 子智能体只用内置类型）**：
 > - **动效库新增 52 个可调用动效，共 4 批（`lib/motion/` 新增 26 个模块，每个都带单元测试和演示页，有像素测试的在真 Chrome 里跑，GPU 和 CPU 都过；`references/motion-library.md` 现在 118 个编号，其中 74 个有代码）**：
 >   - **按拍点和路径走**：`time.cue` 按名字取拍点；`move.arc` 走弯路径的长距离甩动；`move.spring` 按弹簧参数精确落地；`move.track` 平滑穿过多个关键点；`type.glyphs` 换字时保留两边共有的字；`type.flap` 翻板换字。
@@ -541,4 +564,4 @@ Chiakis-video-skill/
 ## 📜 License & Credits / 开源协议与致谢
 
 Original skill docs, templates, workflows, and scripts are released under the **[MIT License](LICENSE)**.  
-Bundled third-party components (`GSAP 3.15.1`, `mg-styles-15` MIT, `video-shotcraft` Apache-2.0, 59 `OFL-1.1` / `Apache-2.0` fonts, and CC0 textures) retain their original licenses — see **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**. A few motion rules (named cues, arc travel, the shared-glyph word change, trim paths) adapt ideas from [Motion Canvas](https://github.com/motion-canvas/motion-canvas) (MIT); no code is copied.
+Bundled third-party components (`GSAP 3.15.1`, `mg-styles-15` MIT, `video-shotcraft` Apache-2.0, 59 `OFL-1.1` / `Apache-2.0` fonts, and CC0 textures) retain their original licenses — see **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**. A few motion rules (named cues, arc travel, the shared-glyph word change, trim paths) adapt ideas from [Motion Canvas](https://github.com/motion-canvas/motion-canvas) (MIT); no code is copied. The glTF loader is three.js r160's own (MIT), the `gltf_demo` model is from Poly Haven (CC0), and `scripts/curve_fit.py` takes its easing-fit idea from [reanimate](https://github.com/reanimate/reanimate) (MIT); no reanimate code is copied.

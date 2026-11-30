@@ -1,0 +1,9 @@
+Asset: Korean Fire Extinguisher 01 (korean_fire_extinguisher_01, 1K glTF)
+Author: UM JOORIN
+Source: Poly Haven (https://polyhaven.com/a/korean_fire_extinguisher_01)
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the author(s) have waived all copyright and
+related or neighboring rights to this work. You can copy, modify, distribute
+and perform the work, even for commercial purposes, all without asking permission.

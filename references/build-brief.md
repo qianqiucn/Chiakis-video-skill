@@ -39,10 +39,17 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
 - **Shot number** in a corner of every shot.
 - **Measure** against the frames you match (the reference's for a replica, the storyboard's for an original):
   - subjects' place and size within 3 % of frame width; horizons and grid lines within 2°;
-  - when a number estimated from text in this brief disagrees with the frame, the measured one wins; method and motion ids stay the brief's;
+  - when a number estimated from text in this brief disagrees with the frame, the measured one wins; method and motion ids stay the brief's; the measuring command and its parameters are the look spec's, never your own; a coordinate the film hangs on (an origin, a centre, a direction) that you measured goes to the director for a spot-check before you build on it;
   - ask the director when unsure, never guess.
 - **Not judged now**: textures, likeness, colour, how readable a silhouette is.
 - **Report**: add a table per shot to your self-check: frame, reference box, ours, difference.
+
+## Replica: the per-shot look spec (`benchmark-quality.md` §9)
+- Before each shot, read its section of the look spec (filled in from `assets/workflows/look_spec.md`): reference frames, measured numbers, structure count, motion, pass line, the measuring command. Hand the shot in only once its pass line checks out.
+- Never change the look to move a number: add nothing the source lacks; never turn off a shutter, depth of field or grain.
+- A pass line still missed after 5 rounds: stop and report the gap and the cause you see.
+- Removing or swapping out structure a model already has (a fine mesh, inset panels, parts) is a design decision: ask first.
+- Every progress report and delivery carries three columns: questions asked; decisions made that the brief did not; numbers measured from the source.
 
 ## Hard Rules
 1. `render(t)` MUST be 100 % pure in `t` (no `Math.random()`, `Date.now()`, `performance.now()`, or mutable frame state).

@@ -1,5 +1,7 @@
-three.js r160 (0.160.0), copied unchanged from D:\Tools\js\three\0.160.0 (build/three.module.min.js and the
-examples/jsm addons the dashboard's 3D switch uses). Used by lib/three_boot.mjs and lib/gl_three.js.
+three.js r160 (0.160.0), official upstream MIT files: three.min.js (classic bundle),
+examples/jsm/loaders/GLTFLoader.js, examples/jsm/utils/BufferGeometryUtils.js, and
+GLTFLoader.classic.js (generated from those ESM files by scripts/tools/esm_to_classic.py).
+Used by lib/three_kit.js.
 
 The MIT License
 

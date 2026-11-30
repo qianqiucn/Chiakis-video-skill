@@ -3,7 +3,9 @@
 Usage:
   python -X utf8 scripts/pack_skill.py [out.skill]          # full package (default: ../Chiaki's-video-skill.skill)
   python -X utf8 scripts/pack_skill.py --lite [out.skill]   # <=200 files for platforms with strict zip file caps
-                                                       # (omits raw .ttf/.otf binaries, dev tests, and textures;
+                                                       # (omits raw .ttf/.otf binaries, textures, examples, docs,
+                                                       #  assets/template/lib/three/examples/, scripts/tools/,
+                                                       #  scripts/test_*.py dev tests, root .gitignore, and scripts/pack_skill.py;
                                                        #  keeps scripts/fonts.py + fonts_starter.json + mgaudio + lib/motion)
 """
 import os, sys, zipfile
@@ -40,6 +42,16 @@ def should_include(rel: str, lite: bool) -> bool:
         if rel.startswith("assets/mgaudio/tools/"):
             return False
         if rel.startswith("docs/"):
+            return False
+        if rel.startswith("assets/template/lib/three/examples/"):
+            return False
+        if rel.startswith("scripts/tools/"):
+            return False
+        if len(parts) == 2 and parts[0] == "scripts" and parts[1].startswith("test_") and parts[1].endswith(".py"):
+            return False
+        if rel == ".gitignore":
+            return False
+        if rel == "scripts/pack_skill.py":
             return False
     return True
 

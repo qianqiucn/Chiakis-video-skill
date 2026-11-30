@@ -11,7 +11,7 @@ A flagship deterministic **2D + Three.js Stylized Graphic-3D + Blender Cinematic
 
 - **Original 2D PV / MV / Fast-Cut Promo (default)**: the client's topic, music, script, and visual assets. Borrow strong 2D motion grammar (beat-locked cuts, front-loaded or AE-Bezier curves, per-glyph kinetic typography, 5-layer framing, purposeful transitions); invent original concepts, visual forms, and signature transitions. From external references take craft ideas only, never another project's code or assets.
 - **Lyric PV / MV Remake (重置 PV)**: the song's lyrics and emotional arc anchor every scene; craft concentrates on per-line & per-glyph kinetic typography (`graphic-design.md` §2 «Lyrics»), 2D camera flow, colour arcs, and musical cutting. When recreating an existing song's PV, follow the client's choice on which passages reinterpret freely and which match original pacing; never reuse source frames in an original/remake release.
-- **Study / 1:1 Replica (复刻学习)**: analyse a reference video frame by frame (beat map, onsets, optical flow, cadence/stepped FPS, per-shot colour & typography crops) to extract reusable idioms for originals. Rebuild 1:1 only when explicitly requested as a study exercise. Measure before rebuilding, with sequential decoding: `film_metrics.py`, `cam_track.py`, `mirror_axes.py` (`benchmark-quality.md` §9). The numbers win over any brief; figures are re-cast from the source frame (`art-pipeline.md` §5).
+- **Study / 1:1 Replica (复刻学习)**: analyse a reference video frame by frame (beat map, onsets, optical flow, cadence/stepped FPS, per-shot colour & typography crops) to extract reusable idioms for originals. Rebuild 1:1 only when explicitly requested as a study exercise. Measure before rebuilding, with sequential decoding: `film_metrics.py`, `cam_track.py`, `mirror_axes.py`; a per-shot look spec with its measuring command frozen (`assets/workflows/look_spec.md`), a frame audit before each gate and a closing score (`replica_audit.py`), no metric gaming (`benchmark-quality.md` §9). The numbers win over any brief; figures are re-cast from the source frame (`art-pipeline.md` §5).
 
 ### Which rules apply by mode
 
@@ -52,7 +52,7 @@ A flagship deterministic **2D + Three.js Stylized Graphic-3D + Blender Cinematic
 | `references/quality-bar.md` | Gate A (pre-build), Gate A2 (the motion animatic, before plates), Gate B1 (pre-final-review), Gate B2 (pre-delivery), 7-dimension independent scorecard, 2D symptom → fix table |
 | `references/benchmark-quality.md` | **objective flagship quality yardstick** (content-free telemetry bands): `Q1` curve range, 5-act cut/energy bell curve, `≥ 92%` living-motion ratio, contrast/edge-density sweet spots, cutout ratios, and `−14.0 LUFS` mastering baseline |
 | `references/build-brief.md` | briefing builder subagents (copy & fill into project before build) |
-| `assets/workflows/` & `assets/workflows_agy/` | `pitch`, `build`, `review_fix`, `polish_rerender`, `review_brief.md`, `score_brief.md` (JS workflows + Antigravity Python `run_workflow` equivalents) |
+| `assets/workflows/` & `assets/workflows_agy/` | `pitch`, `build`, `review_fix`, `polish_rerender`, `review_brief.md`, `score_brief.md` (JS workflows + Antigravity Python `run_workflow` equivalents); `look_spec.md` (a replica's per-shot look spec, filled in by the director) |
 
 Commands: `<py>` = `python -X utf8` (or your venv Python with `requirements.txt` installed); `<sk>` = this skill's folder. Most scripts print usage with `-h`.
 

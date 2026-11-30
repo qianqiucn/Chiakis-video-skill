@@ -18,6 +18,7 @@
  *   - T3.three.field(opts)                 Stylized 3D graphic horizon grid + InstancedMesh monoliths / wireframes / rings
  *   - T3.three.relief(opts)                Real-time 2.5D depth-map mesh orbit/crane/push (zero-Blender relief & micro-cuts)
  *   - T3.three.stage(opts)                 Lightweight stylized 3D stage with grounded 2D cutout cards & soft contact shadows
+ *   - T3.three.loadGLB(url, {onReady})     Deterministic cached glTF/GLB loader (requires lib/three/GLTFLoader.classic.js)
  */
 (function () {
   if (!window.T3) throw new Error('three_kit.js: load engine.js before lib/three_kit.js');
@@ -794,6 +795,108 @@
     };
   }
 
+  // ============================================================================================================
+  // 9. T3.three.loadGLB — Deterministic cached glTF / GLB loader held via T3.hold()
+  // ============================================================================================================
+  const _GLB_TEX_KEYS = [
+    'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap',
+    'alphaMap', 'bumpMap', 'displacementMap', 'clearcoatMap', 'clearcoatNormalMap',
+    'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'specularMap',
+    'specularColorMap', 'specularIntensityMap', 'transmissionMap', 'thicknessMap',
+    'iridescenceMap', 'iridescenceThicknessMap', 'anisotropyMap', 'envMap', 'lightMap',
+  ];
+  let _gltfLoader = null;
+  const _glbCache = new Map();
+
+  function _waitImage(img) {
+    if (!img || typeof img !== 'object') return Promise.resolve();
+    const isHtmlImg = (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement) ||
+      ('complete' in img && typeof img.addEventListener === 'function');
+    if (!isHtmlImg) return Promise.resolve();
+    const ready = img.complete
+      ? Promise.resolve()
+      : new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+    return ready.then(() => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : undefined));
+  }
+
+  function _waitTextures(root) {
+    if (!root || typeof root.traverse !== 'function') return Promise.resolve();
+    const seen = new Set();
+    const tasks = [];
+    root.traverse((obj) => {
+      const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+      for (const mat of mats) {
+        if (!mat || typeof mat !== 'object') continue;
+        for (const k of _GLB_TEX_KEYS) {
+          const tex = mat[k];
+          if (!tex || seen.has(tex)) continue;
+          seen.add(tex);
+          const img = tex.image || (tex.source && tex.source.data);
+          tasks.push(_waitImage(img).then(() => { tex.needsUpdate = true; }));
+        }
+      }
+    });
+    return Promise.all(tasks);
+  }
+
+  function _resolveGLBKey(url) {
+    try {
+      return new URL(String(url), document.baseURI).href;
+    } catch {
+      return String(url);
+    }
+  }
+
+  function loadGLB(url, opts = {}) {
+    const THREE = reqTHREE();
+    if (typeof THREE.GLTFLoader !== 'function') {
+      throw new Error('T3.three.loadGLB: load lib/three/GLTFLoader.classic.js before calling T3.three.loadGLB');
+    }
+    if (!url) throw new Error('T3.three.loadGLB: url is required');
+    if (!_gltfLoader) _gltfLoader = new THREE.GLTFLoader();
+
+    const key = _resolveGLBKey(url);
+    let basePromise = _glbCache.get(key);
+    if (!basePromise) {
+      basePromise = new Promise((resolve, reject) => {
+        _gltfLoader.load(
+          url,
+          (gltf) => {
+            _waitTextures(gltf.scene).then(() => resolve({ gltf, claimed: false }), reject);
+          },
+          undefined,
+          reject
+        );
+      }).catch((err) => {
+        _glbCache.delete(key);
+        throw err;
+      });
+      _glbCache.set(key, basePromise);
+    }
+
+    const p = basePromise.then(async (entry) => {
+      let group;
+      if (!entry.claimed || (opts && opts.share === true)) {
+        entry.claimed = true;
+        group = entry.gltf.scene;
+      } else {
+        group = entry.gltf.scene.clone(true);
+      }
+      if (opts && typeof opts.onReady === 'function') {
+        await opts.onReady(group, entry.gltf);
+      }
+      return group;
+    });
+
+    if (typeof T3.hold === 'function') {
+      T3.hold(p);
+    }
+    return p;
+  }
+
   T3.three = {
     renderer: getRenderer,
     blit,
@@ -807,5 +910,6 @@
     field,
     relief,
     stage,
+    loadGLB,
   };
 })();

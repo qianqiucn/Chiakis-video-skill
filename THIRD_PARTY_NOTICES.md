@@ -42,6 +42,7 @@ The following third-party libraries, reference catalogues, textures, and fonts a
   - `ZhengPeng7/BiRefNet_HR`, `ZhengPeng7/BiRefNet_HR-matting`, and `joelseytre/toonout` — **MIT License**
   - `24yearsold/l2d_sam_iter2` (`checkpoint-18000.pt`) and `depth-anything/Depth-Anything-V2-Small-hf` — **Apache License 2.0**
 - **Three.js (`r160`)** (`assets/template/lib/three/three.min.js`, `assets/template/lib/three/LICENSE`) — **MIT License**, Copyright (c) 2010–2023 Three.js Authors (classic-script `file://` wrapper of `three.module.min.js`).
+  - The r160 add-ons `examples/jsm/loaders/GLTFLoader.js` and `examples/jsm/utils/BufferGeometryUtils.js` are bundled unchanged under `assets/template/lib/three/examples/jsm/`, same MIT License. `assets/template/lib/three/GLTFLoader.classic.js` is a mechanical classic-script conversion of them, produced by `scripts/tools/esm_to_classic.py` and not edited by hand.
 
 ## 6. Motion Canvas (named cues, arc travel, code morph, trim paths)
 - **Source**: https://github.com/motion-canvas/motion-canvas
@@ -82,3 +83,13 @@ The following third-party libraries, reference catalogues, textures, and fonts a
 
   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   ```
+
+## 8. reanimate (easing fit idea)
+- **Source**: https://github.com/reanimate/reanimate
+- **License**: MIT License
+- **Used in**: `scripts/curve_fit.py` takes the idea of matching a measured curve against named easings from reanimate's `easing.ts`; the code is written independently in Python against this skill's own `lib/motion/ez.js` eases. Ideas only; no source files are copied.
+
+## 9. Poly Haven demo model (`assets/examples/gltf_demo/model/`)
+- **Asset**: Korean Fire Extinguisher 01 (`korean_fire_extinguisher_01`, 1K glTF), by UM JOORIN
+- **Source**: https://polyhaven.com/a/korean_fire_extinguisher_01
+- **License**: CC0 1.0 Universal (public domain dedication); the notice is kept in `assets/examples/gltf_demo/model/LICENSE.txt`.

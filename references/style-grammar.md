@@ -259,6 +259,48 @@ copying a number (`benchmark-quality.md` §9).
 with a library id is built through it; the rest are built in their segment and listed in its motion sheet as built
 by hand (`motion-library.md` «How to use»).
 
+## 3e. Devices from a ranking-film opening (a 2026 data-radar opening, rebuilt 1:1 as a study)
+Measured on the source at 30 fps, frames given at the replica's 24 fps. **Study, never copy**: an original rebuilds a device in its own idea, and never the opening's whole run.
+
+**One world, three materials**
+- **One take, one camera, the shader swapped** (S6 → S8, 3.4 s). The camera pushes, rolls and finally dives into a 90° top-down shot. Meanwhile the hall's material changes:
+  - glowing copper wireframe, edge density 13.7 %;
+  - a 3-f dissolve in dark cells about 12 px wide;
+  - a sand-coloured sketch pass, 10–12 f;
+  - a 4-f feathered swipe from the top right at about −40°;
+  - a low-chroma lit set, chroma 9.
+  - It reads as one world changing its skin, not three shots. It fits a «concept → thing» or evolution idea. The camera: `3d.md` §5f.
+- **The sketch pass** is what keeps the middle stage from reading as an untextured model. It takes graphite outlines at about 50 % opacity, ambient occlusion, fine floor-tile lines and a warm haze that clears within a frame. Lines at 12 % under a thick haze read as a white model.
+- **Two shaders in one frame through a dither window** (S5): the same model and camera render twice, a dark glowing hologram and a paper-white solid CAD look. A 16-px 4×4 Bayer mask pushes the second in from the right over 5–6 f, and the labels flip to the inverse colour with it. It fits a teardown, a before/after or a double persona.
+- **Stacked glow lines turn white.** Copper lines drawn over each other tone-map to pink-white. Lower their opacity, raise their saturation and let the faces glow; never brighten the lines.
+
+**Cuts carried by a prop**
+- **A prop fills the frame and becomes the next shot's ground** (S14 → S15). A tilted paper strip in a dark formula page accelerates over its last 3 f to about ×3.4 with shutter drag, and its lines drift off to the lower left. The paper is the next shot's parchment. Luma 71 → 101 → 148 → 220. Start the move 3 f early so the full frame lands on the beat.
+- **A white sheet as a matte** (S5): a sheet pushed in from the right reveals the X-ray version where it passes.
+- **Short wipes for joins:** a 2-f horizontal scan wipe (y 38 % → 82 %), or two vertical light curtains opening in 2 f, in place of a fade.
+- **A white-out hides a change of place** (S12 → S13). The last 4–5 f push the highlights to luma > 200, and the next shot's plate swaps on the brightest frame. A cold white haze then clears over 3 f (88 → 65 → 15 → 0 %), and a 3-f radial rush blur leaves.
+
+**Colour, flash and grain**
+- **Colour from the far side, the protagonist last** (S15 into the next panel). The line art colours in place. Colour spreads first from the upper left of the centre, through 16-px Bayer cells modulated by the 12-petal star, and takes a big step 3 f before the hand-off. The protagonist is coloured in the last frames, and the panel follows at once. Colouring the protagonist first spends the reveal early (the replica's first cut did, from a misread origin).
+- **Impact is a luma jump, not a white frame.**
+  - The source's drop raised the mean luma from 53 to 83. Our first cut's 163 read as a white flash.
+  - Its S12 ending is one hard flash, 64 → 137, into an overexposure.
+  - Take a flash's strength from the source's jump: about +30 is a lift, about +80 a hard flash. Full white is a choice, not the default.
+- **A one-frame negative on the first transient** (S1) shows the HUD, then 3 f of a geometric chart cut in.
+- **A toner layer that boils** (S1): photocopy paper with steel-blue snow along about 10 % of each edge, toner holes in the type and the logo, and grain that changes every frame. It keeps a still title card breathing. A smoke plate that keeps turning does the same in a screen (S2: luma 44 → 65). Our first S2 without it moved at 14 % of the source.
+- **Neutral grey has a temperature.** The source's screen greys are warm (R = G > B) and ours were cyan (G = B > R). The eye barely sees it, but colour correlation was 0.16 until a warm multiply raised it to 0.85.
+
+**Scale and release**
+- **Layered cards for a vast distance** (S10):
+  - four 2K cards split by depth (sky, far dishes, mid tower, near dish) truck slowly sideways in three.js;
+  - black steel trusses wipe across the lens with a 180° shutter for 4 f at each end;
+  - on the half-beat mid-phrase a white-hot core ignites and an anamorphic flare 1734 px wide floods the cold sky red.
+  - Frame the cards as far as the source does: ours came out nearer and larger, and the array lost its scale. Cards only for distant lateral moves (`3d.md` §5f).
+- **A held dossier wall, then the letterbox drops** (S9 → S11).
+  - A dense, nearly still poster wall holds for 1.5–2 s before the drop: +2.5 % push, 12 px drift. Its big type carries a shadow cast from the spotlight's direction, so it sits on the wall instead of floating like a sticker.
+  - Then the 2.20:1 bars that framed the first 8 s vanish on the first frame of the protagonist's close-up, and the full 16:9 opens as the release.
+- **Timing:** the accent lands on the frame after the cut; a moving transition starts 3–5 f early so its peak meets the beat; after the drop, two beats a shot within ±1 f. Our 15 cuts all landed within 1 f. Timing inside a shot is what read as rushed or late: colour 2 f early, an overexposure 1 f late, a reveal 6 f slow.
+
 ## 6b. Motion curves follow the genre (`scripts/motion.py`; eases are GSAP names; moves: motion-library.md «How to use»)
 In-shot motion is the mean absolute frame-to-frame luma difference at 320 px wide (`motion.py`), 0–255 scale; the
 numbers below are in that unit.
