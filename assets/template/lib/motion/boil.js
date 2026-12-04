@@ -44,6 +44,8 @@
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   function resolveFps(fpsOpt) {
     const v = fpsOpt != null ? +fpsOpt : (typeof T3.FPS === 'number' && T3.FPS > 0 ? T3.FPS : 24);
@@ -164,13 +166,19 @@
 
   function boil(ctx, pts, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('boil: ctx must be a 2D canvas context');
+    const R = rs();
     const closed = opts.closed !== false;
-    const mat = opts.matrix || (typeof ctx.getTransform === 'function' ? ctx.getTransform() : null);
+    let mat = opts.matrix || (typeof ctx.getTransform === 'function' ? ctx.getTransform() : null);
+    if (!opts.matrix && mat && R !== 1) {
+      mat = Array.isArray(mat)
+        ? [mat[0] / R, mat[1] / R, mat[2] / R, mat[3] / R, mat[4] / R, mat[5] / R]
+        : [mat.a / R, mat.b / R, mat.c / R, mat.d / R, mat.e / R, mat.f / R];
+    }
     const screenPts = boilPoints(pts, f, Object.assign({}, opts, { closed, matrix: mat }));
     if (screenPts.length < 2) return screenPts;
 
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    setBase(ctx);
     if (opts.alpha != null) ctx.globalAlpha *= clamp(+opts.alpha, 0, 1);
 
     if (opts.fill && closed) {

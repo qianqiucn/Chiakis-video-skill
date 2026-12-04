@@ -1,6 +1,6 @@
 # Antigravity Python Workflows (`run_workflow`)
 
-These three scripts mirror `assets/workflows/*.js` for Antigravity's native `run_workflow` tool, running every subagent on the host's built-in `self` agent type (custom agent types bill at a higher rate; `references/production.md` §6) with read-only limits written into the reviewer prompts, pinned two-tier models (Pro → `Model: "inherit"`, Flash → `Model: "pro"`, per `references/production.md` §6), and verbatim persona injection from `references/personas.md`.
+These three scripts mirror `assets/workflows/*.js` for Antigravity's native `run_workflow` tool, enforcing strict tool-scoped subagent types (`chiaki-writer`, `chiaki-builder`, `chiaki-reviewer`), pinned two-tier models (Pro → `Model: "inherit"`, Flash → `Model: "pro"`, per `references/production.md` §6), and verbatim persona injection from `references/personas.md`.
 
 | Script | Stage | Roles |
 |---|---|---|

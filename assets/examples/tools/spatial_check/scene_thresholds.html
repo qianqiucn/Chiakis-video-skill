@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spatial_check fixture — 3 mm &amp; 20 px thresholds + glued</title>
+<style>html,body{margin:0;padding:0;background:#111;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../template/lib/three/build/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"><div data-seg="S_thresholds"></div></div>
+<script>
+window.T3_CONFIG = { fps: 24, start: 0, end: 10 / 24 };
+(function () {
+  const segs = [];
+  window.T3 = {
+    FPS: 24, T0: 0, T1: 10 / 24,
+    register(s) { segs.push(s); },
+    seek(t) { for (const s of segs) if (s.render) s.render(t); },
+  };
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(1920, 1080, false);
+document.querySelector('[data-seg]').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.name = 'S_thresholds';
+
+const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.01, 50);
+camera.name = 'macro_cam';
+
+const mat = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+
+// Macro support slab: top at y = 0
+const floorMacro = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.2), mat(0x2e3440));
+floorMacro.name = 'macro_slab';
+floorMacro.position.set(0, -0.01, 0);
+scene.add(floorMacro);
+
+// Far support slab: top at y = 0, z = -2.0 (where 5 mm projects < 20 px)
+const floorFar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.0), mat(0x28303a));
+floorFar.name = 'far_slab';
+floorFar.position.set(0, -0.01, -2.0);
+scene.add(floorFar);
+
+// (1) Grounded prop: 0 mm gap -> clean
+const grounded = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0x3ba86b));
+grounded.name = 'ok_grounded';
+grounded.position.set(-0.09, 0.01, 0);
+scene.add(grounded);
+
+// (2) Floating 4.0 mm above macro_slab (>= 3 mm and >= 20 px at z=0.22) -> MUST report
+const float4 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0x4488ee));
+float4.name = 'float_4mm';
+float4.position.set(-0.045, 0.014, 0);
+scene.add(float4);
+
+// (3) Floating 2.0 mm above macro_slab (< 3 mm default threshold) -> MUST NOT report
+const float2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0x66bbff));
+float2.name = 'float_2mm';
+float2.position.set(0.0, 0.012, 0);
+scene.add(float2);
+
+// (4) Overlapping 4.0 mm (>= 3 mm and >= 20 px) -> MUST report
+const ov4a = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0xcc4444));
+ov4a.name = 'ov4_a';
+ov4a.position.set(0.045, 0.01, 0);
+scene.add(ov4a);
+
+const ov4b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0xdd8833));
+ov4b.name = 'ov4_b';
+ov4b.position.set(0.061, 0.01, 0); // x overlap = 0.055 - 0.051 = 4.0 mm
+scene.add(ov4b);
+
+// (5) Overlapping 2.0 mm (< 3 mm default threshold) -> MUST NOT report
+const ov2a = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0x887744));
+ov2a.name = 'ov2_a';
+ov2a.position.set(0.10, 0.01, 0);
+scene.add(ov2a);
+
+const ov2b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0x998855));
+ov2b.name = 'ov2_b';
+ov2b.position.set(0.118, 0.01, 0); // x overlap = 0.110 - 0.108 = 2.0 mm
+scene.add(ov2b);
+
+// (6) Floating 5.0 mm far away (z = -2.0 -> ~3 px < 20 px) -> hidden at default 20 px, caught with --min-screen-px 0
+const floatFar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), mat(0x9966ee));
+floatFar.name = 'float_far_5mm';
+floatFar.position.set(0, 0.095, -2.0);
+scene.add(floatFar);
+
+// (7) Camera-glued prop (local pose fixed while camera translates) -> MUST report
+const glued = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 0.008), mat(0xee44cc));
+glued.name = 'glued_bar';
+scene.add(glued);
+
+function renderFrame(t) {
+  const f = Math.floor(t * 24 + 1e-6);
+  camera.position.set(-0.01 + f * 0.003, 0.035, 0.21);
+  camera.lookAt(0.01, 0.01, 0);
+  camera.updateMatrixWorld(true);
+
+  glued.position.copy(camera.position);
+  glued.quaternion.copy(camera.quaternion);
+  glued.translateX(-0.04);
+  glued.translateY(0.025);
+  glued.translateZ(-0.14);
+
+  renderer.render(scene, camera);
+}
+
+window.T3.register({ id: 'S_thresholds', start: 0, end: 10 / 24, render: renderFrame });
+renderFrame(0);
+window.T3_READY = true;
+</script>
+</body>
+</html>

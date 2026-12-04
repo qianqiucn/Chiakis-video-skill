@@ -83,6 +83,8 @@
     return t * t * (3 - 2 * t);
   };
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   // Exact 4x4 & 8x8 Bayer threshold matrices from styles/pixel-rpg/demo/px.js
   const B4 = new Float32Array([
@@ -158,18 +160,22 @@
     return c;
   }
 
-  function materializeSource(srcOrFn, slot, w, h, refCtx) {
+  function materializeSource(srcOrFn, slot, pw, ph, refCtx, sw, sh, R) {
     if (!srcOrFn) return null;
     if (typeof srcOrFn !== 'function') return srcOrFn;
-    const c = getScratch(slot, w, h, refCtx);
+    const c = getScratch(slot, pw, ph, refCtx);
     if (!c) return null;
     const x = c.getContext('2d');
+    const rScale = R == null ? 1 : R;
+    const drawW = sw == null ? pw : sw;
+    const drawH = sh == null ? ph : sh;
     x.save();
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.globalAlpha = 1;
     x.globalCompositeOperation = 'source-over';
-    x.clearRect(0, 0, w, h);
-    srcOrFn(x, w, h);
+    x.clearRect(0, 0, pw, ph);
+    if (rScale !== 1) setBase(x);
+    srcOrFn(x, drawW, drawH);
     x.restore();
     return c;
   }
@@ -317,18 +323,21 @@
     if (!opts.to) throw err('panelsMerge: `to` full-screen target is required');
     const panels = Array.isArray(opts.panels) ? opts.panels : [];
     if (!panels.length) throw err('panelsMerge: `panels` must be a non-empty array');
+    const R = rs();
     const st = panelsMergeAt(f, opts);
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     if (st.done) {
       drawSrcRect(ctx, opts.to, x, y, w, h);
       return st;
     }
 
-    const toCv = materializeSource(opts.to, 0, w, h, ctx);
+    const pw = R === 1 ? w : Math.max(1, Math.round(w * R));
+    const ph = R === 1 ? h : Math.max(1, Math.round(h * R));
+    const toCv = materializeSource(opts.to, 0, pw, ph, ctx, w, h, R);
 
     // Compute bounding envelope of input panels for clean gapless auto-target mapping
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
@@ -371,8 +380,12 @@
       else if (srcOrFn) ctx.drawImage(srcOrFn, rx, ry, rw, rh);
 
       if (toCv && st.toAlpha > 0) {
+        const tw = toCv.naturalWidth || toCv.width || 0;
+        const th = toCv.naturalHeight || toCv.height || 0;
+        const swSrc = R === 1 ? w : (tw > 0 ? Math.min(pw, tw) : pw);
+        const shSrc = R === 1 ? h : (th > 0 ? Math.min(ph, th) : ph);
         ctx.globalAlpha *= st.toAlpha;
-        ctx.drawImage(toCv, 0, 0, w, h, x, y, w, h);
+        ctx.drawImage(toCv, 0, 0, swSrc, shSrc, x, y, w, h);
       }
       ctx.restore();
 
@@ -452,10 +465,11 @@
 
   function pipPush(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('pipPush: ctx must be a 2D canvas context');
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
     const st = pipPushAt(f, Object.assign({ vw: w, vh: h }, opts));
     const pip = st.pip;
 
@@ -652,24 +666,32 @@
   function bayer(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('bayer: ctx must be a 2D canvas context');
     if (!opts.from || !opts.to) throw err('bayer: both `from` and `to` sources are required');
+    const R = rs();
     const st = bayerAt(f, opts);
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? Math.round(ctx.canvas.width / R) - sx0 : Math.round(+opts.w);
+    const sh = opts.h == null ? Math.round(ctx.canvas.height / R) - sy0 : Math.round(+opts.h);
 
     if (!st.active) {
-      drawSrcRect(ctx, st.done ? opts.to : opts.from, x, y, w, h);
+      drawSrcRect(ctx, st.done ? opts.to : opts.from, sx0, sy0, sw, sh);
       return st;
     }
 
+    const x = Math.round(sx0 * R);
+    const y = Math.round(sy0 * R);
+    const w = opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R));
+    const h = opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R));
+
     const matSize = (opts.matrix == null ? 8 : +opts.matrix) === 4 ? 4 : 8;
     const pixelSize = Math.max(1, Math.round(opts.pixelSize == null ? 6 : +opts.pixelSize));
+    const pixelSizePx = pixelSize * R;
+    const blockPxScaled = st.blockPx > 1 ? st.blockPx * R : 1;
     const colRgb = parseHexRgb(opts.color || '#ffffff', 'bayer');
     const isDirect = (opts.mode || 'to-white') === 'direct';
 
-    const cvA = materializeSource(opts.from, 0, w, h, ctx);
-    const cvB = materializeSource(opts.to, 1, w, h, ctx);
+    const cvA = materializeSource(opts.from, 0, w, h, ctx, sw, sh, R);
+    const cvB = materializeSource(opts.to, 1, w, h, ctx, sw, sh, R);
     const glState = getSharedGl2d(!!opts.force2D);
 
     if (glState && cvA && cvB) {
@@ -696,11 +718,11 @@
         gl.uniform1f(glState.uLoc(prog, 'uMode'), isDirect ? 1 : 0);
         gl.uniform1f(glState.uLoc(prog, 'uWhich'), st.which === 'to' ? 1 : 0);
         gl.uniform1f(glState.uLoc(prog, 'uThreshold'), st.whiteLevel);
-        gl.uniform1f(glState.uLoc(prog, 'uPixelSize'), pixelSize);
+        gl.uniform1f(glState.uLoc(prog, 'uPixelSize'), pixelSizePx);
         gl.uniform1f(glState.uLoc(prog, 'uMatSize'), matSize);
         gl.uniform1f(glState.uLoc(prog, 'uSwirl'), st.swirlRad);
         gl.uniform1f(glState.uLoc(prog, 'uPull'), st.pullAmt);
-        gl.uniform1f(glState.uLoc(prog, 'uBlock'), st.blockPx);
+        gl.uniform1f(glState.uLoc(prog, 'uBlock'), blockPxScaled);
         gl.uniform3f(glState.uLoc(prog, 'uColor'), colRgb[0] / 255, colRgb[1] / 255, colRgb[2] / 255);
 
         gl.bindBuffer(gl.ARRAY_BUFFER, glState.vbo);
@@ -732,15 +754,15 @@
     const od = outImg.data;
     const cx = w * 0.5, cy = h * 0.5;
     const halfD = Math.hypot(cx, cy) * 0.65 || 1;
-    const blk = st.blockPx;
+    const blk = blockPxScaled;
     const ox = cx % blk, oy = cy % blk;
     const tbl = matSize === 4 ? B4 : B8;
     const mask = matSize - 1;
 
     for (let py = 0; py < h; py++) {
-      const cellY = ((py / pixelSize) | 0) & mask;
+      const cellY = Math.floor(py / pixelSizePx) & mask;
       for (let px = 0; px < w; px++) {
-        const cellX = ((px / pixelSize) | 0) & mask;
+        const cellX = Math.floor(px / pixelSizePx) & mask;
         const thr = tbl[cellY * matSize + cellX];
         const oi = (py * w + px) * 4;
         if (!isDirect && thr < st.whiteLevel) {
@@ -793,11 +815,12 @@
   function centerGate(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('centerGate: ctx must be a 2D canvas context');
     if (!opts.from || !opts.to) throw err('centerGate: both `from` and `to` sources are required');
+    const R = rs();
     const st = centerGateAt(f, opts);
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     if (!st.active) {
       drawSrcRect(ctx, st.done ? opts.to : opts.from, x, y, w, h);
@@ -805,10 +828,17 @@
     }
 
     const underSrc = st.close ? opts.from : opts.to;
-    const leafSrc = materializeSource(st.close ? opts.to : opts.from, 0, w, h, ctx);
+    const pw = R === 1 ? w : Math.max(1, Math.round(w * R));
+    const ph = R === 1 ? h : Math.max(1, Math.round(h * R));
+    const leafSrc = materializeSource(st.close ? opts.to : opts.from, 0, pw, ph, ctx, w, h, R);
     drawSrcRect(ctx, underSrc, x, y, w, h);
 
     const hw = w * 0.5;
+    const tw = (leafSrc && (leafSrc.naturalWidth || leafSrc.width)) || 0;
+    const th = (leafSrc && (leafSrc.naturalHeight || leafSrc.height)) || 0;
+    const srcW = R === 1 ? w : (tw > 0 ? Math.min(pw, tw) : pw);
+    const srcH = R === 1 ? h : (th > 0 ? Math.min(ph, th) : ph);
+    const shw = srcW * 0.5;
     const leafW = hw * (1 - st.openFrac);
     const shadeMax = clamp(opts.shade == null ? 0.55 : +opts.shade, 0, 1);
     const trimCol = opts.trimColor || '#f3cf7a';
@@ -823,7 +853,7 @@
       ctx.beginPath(); ctx.rect(x, y, leafW, h); ctx.clip();
       ctx.translate(x, y);
       ctx.scale(1 - st.openFrac, 1);
-      ctx.drawImage(leafSrc, 0, 0, hw, h, 0, 0, hw, h);
+      ctx.drawImage(leafSrc, 0, 0, shw, srcH, 0, 0, hw, h);
       ctx.restore();
 
       // Right leaf hinged at outer right edge `x + w`
@@ -831,7 +861,7 @@
       ctx.beginPath(); ctx.rect(x + w - leafW, y, leafW, h); ctx.clip();
       ctx.translate(x + w, y);
       ctx.scale(1 - st.openFrac, 1);
-      ctx.drawImage(leafSrc, hw, 0, hw, h, -hw, 0, hw, h);
+      ctx.drawImage(leafSrc, shw, 0, shw, srcH, -hw, 0, hw, h);
       ctx.restore();
 
       // Progressive foreshortening shade + metallic Art-Deco trim on inner door edges
@@ -990,19 +1020,27 @@
   function colorWave(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('colorWave: ctx must be a 2D canvas context');
     if (!opts.from || !opts.to) throw err('colorWave: both `from` and `to` sources are required');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
-    const st = colorWaveAt(f, Object.assign({ w, h }, opts));
+    const RS = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? Math.round(ctx.canvas.width / RS) - sx0 : Math.round(+opts.w);
+    const sh = opts.h == null ? Math.round(ctx.canvas.height / RS) - sy0 : Math.round(+opts.h);
+    const st = colorWaveAt(f, Object.assign({ w: sw, h: sh }, opts));
 
     if (!st.active) {
-      drawSrcRect(ctx, st.done ? opts.to : opts.from, x, y, w, h);
+      drawSrcRect(ctx, st.done ? opts.to : opts.from, sx0, sy0, sw, sh);
       return st;
     }
 
-    const cvA = materializeSource(opts.from, 0, w, h, ctx);
-    const cvB = materializeSource(opts.to, 1, w, h, ctx);
+    const x = Math.round(sx0 * RS);
+    const y = Math.round(sy0 * RS);
+    const w = opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * RS));
+    const h = opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * RS));
+    const ox = st.origin[0] * RS, oy = st.origin[1] * RS;
+    const radPx = st.radius * RS, fthPx = st.feather * RS, rwPx = st.rimWidth * RS;
+
+    const cvA = materializeSource(opts.from, 0, w, h, ctx, sw, sh, RS);
+    const cvB = materializeSource(opts.to, 1, w, h, ctx, sw, sh, RS);
     const glState = getSharedGl2d(!!opts.force2D);
 
     if (glState && cvA && cvB) {
@@ -1026,10 +1064,10 @@
         gl.uniform1i(glState.uLoc(prog, 'uTex'), 0);
         gl.uniform1i(glState.uLoc(prog, 'uTexB'), 1);
         gl.uniform2f(glState.uLoc(prog, 'uRes'), w, h);
-        gl.uniform2f(glState.uLoc(prog, 'uOrigin'), st.origin[0], st.origin[1]);
-        gl.uniform1f(glState.uLoc(prog, 'uRadius'), st.radius);
-        gl.uniform1f(glState.uLoc(prog, 'uFeather'), st.feather);
-        gl.uniform1f(glState.uLoc(prog, 'uRimWidth'), st.rimWidth);
+        gl.uniform2f(glState.uLoc(prog, 'uOrigin'), ox, oy);
+        gl.uniform1f(glState.uLoc(prog, 'uRadius'), radPx);
+        gl.uniform1f(glState.uLoc(prog, 'uFeather'), fthPx);
+        gl.uniform1f(glState.uLoc(prog, 'uRimWidth'), rwPx);
         gl.uniform3f(glState.uLoc(prog, 'uRimColor'), st.rimRgb[0] / 255, st.rimRgb[1] / 255, st.rimRgb[2] / 255);
         gl.uniform1f(glState.uLoc(prog, 'uRimMix'), st.rimMix);
 
@@ -1060,8 +1098,7 @@
     const dB = cvB ? getBytes(cvB, 1) : null;
     const outImg = ctx.createImageData(w, h);
     const od = outImg.data;
-    const ox = st.origin[0], oy = st.origin[1];
-    const R = st.radius, fth = st.feather, rw = st.rimWidth, rm = st.rimMix;
+    const R = radPx, fth = fthPx, rw = rwPx, rm = st.rimMix;
     const rc = st.rimRgb;
 
     for (let py = 0; py < h; py++) {

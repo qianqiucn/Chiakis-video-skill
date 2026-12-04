@@ -63,8 +63,11 @@
  *         zoom: 5.75 → 41.5). + panY = 0 (px up). + cx = 960, cy = 540.
  *       Screen point of a layer point: (cx + x + s · (X − cx), cy + y + s · (Y − cy)).
  *       + T3.her.cam.pt(c, X, Y) → [sx, sy]: that point (c null = no camera).
- *       + T3.her.cam.matrix(c, kx = 1, ky = kx) → [a, b, c, d, e, f] for ctx.setTransform(...m): the camera with a
+ *       + T3.her.cam.matrix(c, kx = 1, ky = kx) → [a, b, c, d, e, f] in stage (layer) px: the camera with a
  *         picture whose own pixels are kx, ky layer px (a 1672 px plate on the 1920 layer: kx = 1920 / 1672).
+ *         NOTE (RS > 1): on a T3.stageCanvas (whose backing buffer is physical size round(W * RS) × round(H * RS)),
+ *         bare ctx.setTransform(...m) clears T3.baseTransform(ctx) and drops T3.RS! Apply the camera on top of the
+ *         base transform instead: T3.baseTransform(ctx); ctx.transform(...m); (or scale all six entries by T3.RS).
  *   T3.her.motes(ctx, f, { n = 8, seed }) → the number of motes drawn
  *       her.motes: dust specks drifting with the wind, each fading in and out over 4 f, wobbling 2.2 px across its path
  *       every 26 f and drawn as 5 samples over ± 1/4 f (its own shutter), so the fast ones streak a little.
@@ -85,10 +88,10 @@
  *     dist 48-59, hairSway 61-74, veilSway 76-89, motes 91-127, mover (two-pass warp) 129-159, blink 178-182;
  *     the rig it reads is s9_rig.js (window.S9_RIG).
  *   gaze and glance: house eye-state sample:532 (smoothstep over 3 f) and :558 (one 50 % frame), the
- *     4-frame blink again at :560; the same shapes in rank5 intro_cla.js:426, 428 and intro_gpt.js:855, 869-870.
+ *     4-frame blink again at :560; the same shapes in house character-intro samples.
  * Approval: A. The sample her_2d_motion_v1 is approved in crafts.md's registry (her small moves: hair and veil wave, the
- *   eased blink and every eye change; style-grammar §6d). The eye states: the client's rank4 v14 and v15 notes (blink
- *   and gaze eased like the sample, gaze cross-dissolved with no middle drawing), quoted in intro_gpt.js:529-530, 551-557.
+ *   eased blink and every eye change; style-grammar §6d). The eye states: house review notes (blink
+ *   and gaze eased like the sample, gaze cross-dissolved with no middle drawing).
  * Tests: assets/examples/motion/test_her2d.mjs (equal to the source formulas, copied verbatim, max abs diff <= 1e-9 on a
  *   frame grid; the warp's mesh and the motes through a recording canvas). Pixel test, kept outside the skill because it
  *   verify visually on separated 2D illustration layers (plate + hair + veil + eyes) on this file
@@ -105,6 +108,7 @@
   }
   const TAU = Math.PI * 2;
   const def = (v, d) => (v == null ? d : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
   const sm = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };   // s9_shot.js:23
   const pair = (v, name) => {
     if (typeof v === 'number') return [v, v];
@@ -204,8 +208,8 @@
   const ZERO = Object.freeze([0, 0]);
   const off = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const copies = new WeakMap();                            // img → Map(key → its two opaque copies and warpers)
-  function layer(img, box, cols, rows, seam, W, H, fresh) {
-    const key = box.join(',') + '|' + cols + 'x' + rows + '|' + seam + '|' + W + 'x' + H;
+  function layer(img, box, cols, rows, seam, W, H, fresh, stageW, stageH) {
+    const key = box.join(',') + '|' + cols + 'x' + rows + '|' + seam + '|' + W + 'x' + H + (stageW != null && (stageW !== W || stageH !== H) ? '@' + stageW + 'x' + stageH : '');
     let m = copies.get(img);
     if (!m) copies.set(img, (m = new Map()));
     let L = fresh ? null : m.get(key);
@@ -219,6 +223,7 @@
     ic.fillStyle = '#000'; ic.fillRect(0, 0, cw, ch); ic.drawImage(tmp, 0, 0);
     const outC = off(W, H), outI = off(W, H), mo = { cols, rows };
     if (seam != null) mo.seam = seam;
+    if (stageW != null && (stageW !== W || stageH !== H)) { mo.width = stageW; mo.height = stageH; }
     L = { outC, outI, mwC: T3.meshwarp(null, Object.assign({ img: col, canvas: outC }, mo)), mwI: T3.meshwarp(null, Object.assign({ img: inv, canvas: outI }, mo)) };
     if (!fresh) m.set(key, L);
     return L;
@@ -233,14 +238,17 @@
     mesh = mesh || {};
     const box = mesh.box || [0, 0, iw, ih];
     if (!Array.isArray(box) || box.length !== 4 || !(box[2] > box[0] && box[3] > box[1])) throw err('T3.her.warp2: mesh.box must be [x0, y0, x1, y1] with x1 > x0, y1 > y0');
+    const R = rs();
     const W = ctx.canvas.width, H = ctx.canvas.height;
-    const sc = mesh.scale == null ? [W / iw, H / ih] : pair(mesh.scale, 'mesh.scale'), KX = sc[0], KY = sc[1];
-    const L = layer(img, box, def(mesh.cols, 12), def(mesh.rows, 12), mesh.seam, W, H, !!mesh.fresh);
+    const stageW = R === 1 ? W : Math.max(1, Math.round(W / R));
+    const stageH = R === 1 ? H : Math.max(1, Math.round(H / R));
+    const sc = mesh.scale == null ? [stageW / iw, stageH / ih] : pair(mesh.scale, 'mesh.scale'), KX = sc[0], KY = sc[1];
+    const L = layer(img, box, def(mesh.cols, 12), def(mesh.rows, 12), mesh.seam, W, H, !!mesh.fresh, stageW, stageH);
     const x0 = box[0], y0 = box[1], cw = box[2] - x0, ch = box[3] - y0, c = mesh.cam || null;
     const fn = (u, v) => {
       const lx = (x0 + u * cw) * KX, ly = (y0 + v * ch) * KY, d = field ? field(lx, ly) : ZERO;
       const p = pt(c, lx + d[0], ly + d[1]);
-      return [p[0] - u * W, p[1] - v * H];
+      return [p[0] - u * stageW, p[1] - v * stageH];
     };
     L.mwC.render(fn); L.mwI.render(fn);
     ctx.save();
@@ -251,7 +259,7 @@
     return true;
   }
 
-  // ---- her.eyes (s9_shot.js:178; rank4 intro_gpt.js:532, 558, 560) -------------------------------------------------
+  // ---- her.eyes (s9_shot.js:178; house eye-state sample :532, 558, 560) --------------------------------------------
   const BLINK = [0.5, 1, 1, 0.5];
   function event(e) {
     if (!e || typeof e !== 'object') throw err('T3.her.eyes: an event is { blink: at }, { gaze: at, dur, to }, { glance: at, to } or { kind, at, … }');
@@ -279,8 +287,8 @@
     for (const e of steps) {
       if (f < e.at) break;
       let w;
-      if (e.kind === 'gaze') { const t = Math.min(1, Math.max(0, (f - e.at) / e.dur)); w = t * t * (3 - 2 * t); }   // rank4 :532
-      else w = f >= e.at + 1 ? 1 : 0.5;                                                                     // rank4 :558
+      if (e.kind === 'gaze') { const t = Math.min(1, Math.max(0, (f - e.at) / e.dur)); w = t * t * (3 - 2 * t); }   // house :532
+      else w = f >= e.at + 1 ? 1 : 0.5;                                                                     // house :558
       v = v + (e.to - v) * w;
     }
     return v > blink ? v : blink;

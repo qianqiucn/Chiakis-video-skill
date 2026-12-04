@@ -14,7 +14,6 @@ P = lambda f: f"{skill}/references/{f}"
 STR = {"type": "string"}
 PRO = "inherit"   # Pro tier: the coordinator's model (neon, highest thinking level); references/production.md §6
 FLASH = "pro"     # Flash tier: the host maps "pro" to hydrogen at its highest thinking level
-AGENT = "self"    # the host's built-in agent type; custom agent types bill at a higher rate (references/production.md §6)
 
 LENSES = [
     (
@@ -44,13 +43,13 @@ phase("Stage 9a · 3 Independent Read-Only Lenses")
 raw_notes = await parallel(
     LENSES,
     lambda lens: agent(
-        type_name=AGENT,
+        type_name="chiaki-reviewer",
         model=PRO,
         role=lens[1],
         schema=STR,
         prompt="\n\n".join([
             lens[3],
-            f"只读：严禁修改任何文件。先读 {review_brief}、{P('crafts.md')} §6、{P('house-style.md')}、{P('quality-bar.md')}、{P('style-grammar.md')}，核查项目 {project} 并输出帧级问题单。",
+            f"物理只读：严禁修改任何文件。先读 {review_brief}、{P('crafts.md')} §6、{P('house-style.md')}、{P('quality-bar.md')}、{P('style-grammar.md')}，核查项目 {project} 并输出帧级问题单。",
             "【Gemini 多模态看片死规矩】你运行在原生音视频多模态宿主上：必须用 read_file 直接观看 REVIEW_BRIEF.md 列出的带声渲染 .mp4 视频（长片可分段看 720p 片段）并直听关键音频，以真实动态与听觉判定节奏、曲线、转场和音画同步；静态截图仅用于核对单帧像素/文字细节，严禁只看静态拼图审视频！",
         ]),
     ),
@@ -60,13 +59,13 @@ phase("Stage 9b · 3 Independent Read-Only Verifiers")
 verified = await parallel(
     list(enumerate(LENSES)),
     lambda pair: agent(
-        type_name=AGENT,
+        type_name="chiaki-reviewer",
         model=PRO,
         role=pair[1][2],
         schema=STR,
         prompt="\n\n".join([
             pair[1][4],
-            f"只读（严禁修改任何文件）：先读 {review_brief}、{P('crafts.md')} §6 与 {P('house-style.md')}；【Gemini 多模态死规矩】必须通过 read_file 亲自观看对应带声 .mp4 视频片段与原尺寸单帧图逐条核实以下审片单，并判定成立或驳回：\n\n{raw_notes[pair[0]]}",
+            f"物理只读：先读 {review_brief}、{P('crafts.md')} §6 与 {P('house-style.md')}；【Gemini 多模态死规矩】必须通过 read_file 亲自观看对应带声 .mp4 视频片段与原尺寸单帧图逐条核实以下审片单，并判定成立或驳回：\n\n{raw_notes[pair[0]]}",
         ]),
     ),
 )
@@ -80,7 +79,7 @@ if files_by_owner:
     fixes = await parallel(
         files_by_owner,
         lambda grp: agent(
-            type_name=AGENT,
+            type_name="chiaki-builder",
             model=PRO,
             role=f"修改员 · {grp['owner']}",
             schema=STR,
@@ -93,13 +92,13 @@ if files_by_owner:
 
     phase("Stage 9d · Read-Only QC Verification")
     qc = await agent(
-        type_name=AGENT,
+        type_name="chiaki-reviewer",
         model=FLASH,
         role="终审质检（QC）",
         schema=STR,
         prompt="\n\n".join([
             "你的身份：工作室交片前的最后一道质检。性格：不讲情面、只认画面：修好了才签字，看不清或没验到就绝不标 ok；手快，每条只截它涉及的帧、原尺寸一张，没修好的记为未通过交主线程。",
-            f"只读（严禁修改任何文件）：按 {P('crafts.md')} §6 与 {P('quality-bar.md')} 逐条复验已成立的问题是否修好，输出 PASS / FAIL 汇总。\n\n复核单：\n{confirmed}",
+            f"物理只读：按 {P('crafts.md')} §6 与 {P('quality-bar.md')} 逐条复验已成立的问题是否修好，输出 PASS / FAIL 汇总。\n\n复核单：\n{confirmed}",
         ]),
     )
 

@@ -1,0 +1,3 @@
+# Allowed strings for clean_page.html
+主标题：示例短片
+DOM合规标题

@@ -52,6 +52,7 @@
   const DEG = Math.PI / 180;
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const rs = () => (window.T3 && T3.RS) || 1;
   const quinticIO = (u) => {
     const t = clamp(u, 0, 1);
     return t * t * t * (t * (t * 6 - 15) + 10);
@@ -431,10 +432,11 @@
   function morphDraw(ctx, pool, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('particleMorph.draw: ctx must be a 2D canvas context');
     const st = morphAt(pool, f, opts);
+    const R = rs();
     const x0 = opts.x == null ? 0 : Math.round(+opts.x);
     const y0 = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x0 : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y0 : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x0 : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y0 : Math.round(+opts.h);
     const baseR = opts.radius == null ? 3.2 : +opts.radius;
     const haloScale = opts.halo == null ? 3.4 : +opts.halo;
     const shutter = opts.shutter == null ? 0.65 : +opts.shutter;

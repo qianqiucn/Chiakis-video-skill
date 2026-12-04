@@ -13,7 +13,7 @@ Every illustrated or photographic shot in the shot table declares its `provider`
 | **`gemini`** | Client wants Gemini multimodal image generation | `scripts/art_gen.py run` using `GEMINI_API_KEY` (or the host agent's native `image-generator` / `gemini-api` skill) |
 | **`codex`** | Client wants OpenAI / Codex image generation (`gpt-image-1`) | `scripts/art_gen.py run` using `OPENAI_API_KEY` (or Codex's built-in image tool) |
 | **`custom_api`** | Client brings their own HTTP image API (Seedream, Volcengine Ark, Flux, SiliconFlow, OpenRouter, local ComfyUI OpenAI-compat gateway) | `scripts/art_gen.py run` using `CHIAKI_IMAGE_API_URL`, `CHIAKI_IMAGE_API_KEY`, `CHIAKI_IMAGE_MODEL` |
-| **`code_only`** | Pure Canvas 2D / SVG / kinetic typography / Blender procedural set | No bitmap generation needed |
+| **`code_only`** | Pure Canvas 2D / SVG / kinetic typography / three.js procedural set | No bitmap generation needed |
 
 > **Cost & approval boundary**: before running any paid external API (`custom_api`, `gemini`, `codex`), confirm the exact shot count and client authorization from the brief. Never hardcode API keys inside project files or scripts — read them strictly from environment variables.
 
@@ -42,7 +42,7 @@ Initialize a starter manifest with `python -X utf8 <sk>/scripts/art_gen.py init 
       "source": "",
       "needs_depth": true,
       "layers": ["plate", "subject"],
-      "notes": "For 2.5D Blender depth relief (--orbit -8)"
+      "notes": "For the 2.5D page relief (--orbit -8)"
     }
   ]
 }
@@ -122,7 +122,7 @@ Before handing assets to the 3D, Edit, and Design crafts:
      2. **Camera-coupled foreground depth cue**: let high-contrast real sparks/dust/bokeh sweep in foreground parallax matching the shot's camera vector;
      3. **Per-shot tactile materialization (`T3.look.coat`)**: apply stretched paper/concrete/grain selectively per shot rather than washing out dark ink with one blanket `multiply` sheet over the whole film.
    - Every downloaded item is cached locally (`CHIAKI_MEDIA_CACHE`) and logged into `<project>/work/media_used.json` for automatic Gate B2 end-credits (`scripts/media_lib.py credits <project>`).
-5. **Pack local fonts & 3D assets**: run `scripts/fonts.py use <project> ...` (`--static` for stroked/outlined glyphs) and fetch any Blender 3D models/HDRIs via `scripts/assets3d.py get ... --project <project>`.
+5. **Pack local fonts & 3D assets**: run `scripts/fonts.py use <project> ...` (`--static` for stroked/outlined glyphs) and fetch any 3D models (glb) and HDRIs via `scripts/assets3d.py get ... --project <project>`.
 
 ## 5. Figures the Camera Can Use (people, characters, hands)
 - **A figure to be cut out is drawn whole**: crown to feet, upright, on a flat pale ground, in portrait format, with room on every side; its framing, scale and tilt are set in the page. A figure drawn to a close-up's framing ends in a cut through the clothes that any push, drift or reframe shows. Check every frame of the move: no cut-out may end on its own image edge inside the frame.

@@ -42,6 +42,7 @@ def texts():
         ROOT + "/assets/workflows/*",
         ROOT + "/assets/workflows_agy/*",
         ROOT + "/rules/*.md",
+        ROOT + "/agents/*.md",
         ROOT + "/commands/**/*.md",
     ]
     for pat in patterns:

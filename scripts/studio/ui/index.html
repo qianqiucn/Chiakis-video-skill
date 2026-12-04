@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>剪辑台</title>
+<link rel="stylesheet" href="/ui/studio.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">剪辑台</div>
+  <select id="proj" title="换一部片"></select>
+  <div id="pv-info" class="dim"></div>
+  <div class="spacer"></div>
+  <div id="stale" class="badge" hidden></div>
+</header>
+
+<main id="work">
+  <section id="monitor">
+    <div id="stagebox">
+      <div id="pic">
+        <iframe id="live" title="网页当场算的画面"></iframe>
+        <canvas id="cv" width="1280" height="720"></canvas>
+        <svg id="marks" viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
+        <input id="note-in" type="text" hidden maxlength="120" placeholder="写一句（可以不写），回车保存，Esc 取消">
+        <div id="src-tag"></div>
+      </div>
+      <div id="novideo" hidden>这部片还没有页面</div>
+      <audio id="au" preload="auto"></audio>
+    </div>
+    <div id="readout">
+      <span id="r-frame" class="big">帧 0</span>
+      <span id="r-time">0:00.00</span>
+      <span id="r-shot" class="chip"></span>
+      <span id="r-beat" class="dim"></span>
+      <span id="r-io" class="dim" title="入点和出点：循环和渲染都只管这一段"></span>
+      <span class="spacer"></span>
+      <span id="r-drop" class="dim" title="播放时画面实际每秒出了几帧：渲过的地方走缓存，没渲的地方由网页当场算（3D 画面这时用预览画质，停下来才按成片画质重画）"></span>
+    </div>
+    <div id="transport">
+      <button id="b-prevcue" title="上一个镜头（↑）">⏮</button>
+      <button id="b-back" title="后退 1 帧（←）">◀</button>
+      <button id="b-play" class="primary" title="播放 / 暂停（空格）">播放</button>
+      <button id="b-fwd" title="前进 1 帧（→）">▶</button>
+      <button id="b-nextcue" title="下一个镜头（↓）">⏭</button>
+      <span class="sep"></span>
+      <button id="b-loop" title="循环：打了入点出点就循环那一段，否则循环当前镜头（Ctrl+L，或 Shift+L）">循环</button>
+      <select id="speed" title="播放速度">
+        <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+      </select>
+      <span class="sep"></span>
+      <button id="b-render" title="把还没渲的帧渲出来，渲过的地方播放不卡（回车）。循环着一个镜头时只渲那个镜头">渲染</button>
+      <button id="b-live" title="暂停时一律让网页按成片画质现算这一帧（G）。不开的话，渲过而且没过期的帧直接用缓存">现算这一帧</button>
+      <span class="sep"></span>
+      <label class="vol">音量 <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+    </div>
+  </section>
+
+  <aside id="side">
+    <h3>当前镜头</h3>
+    <dl id="shot-info"><dt>—</dt></dl>
+    <h3>批注 <span id="note-count" class="dim"></span></h3>
+    <div id="agent-state"></div>
+    <div class="hint">暂停后点画面落一个点，按住拖是画一个圈。</div>
+    <ol id="notes"></ol>
+    <div class="row"><button id="b-send" class="send" disabled title="批注都写完以后，一次发给做片的 Agent（会先让你确认）">发送给 Agent</button><span id="sent"></span></div>
+    <div class="row"><button id="b-copy">复制修改单</button><button id="b-clear" class="ghost">清空</button><span id="copied" class="dim"></span></div>
+    <h3>渲染</h3>
+    <div class="legend"><span><i class="fresh"></i>渲过，是最新的</span><span><i class="stale"></i>渲过，之后文件改过</span><span><i class="none"></i>没渲，播放时当场算</span></div>
+    <dl id="pv-detail"></dl>
+    <div id="render-note"></div>
+    <div id="changed"></div>
+    <h3>快捷键</h3>
+    <dl class="keys">
+      <dt>空格</dt><dd>播放 / 暂停</dd>
+      <dt>J K L</dt><dd>倒放 / 停 / 正放；同一个键再按一次加速（2×、4×）；按住 K 点 J 或 L 走一帧。倒放没有声音</dd>
+      <dt>← →</dt><dd>前后 1 帧（按住 Shift 是 5 帧）</dd>
+      <dt>↑ ↓</dt><dd>上一个 / 下一个镜头</dd>
+      <dt>Home End</dt><dd>片头 / 片尾</dd>
+      <dt>I O</dt><dd>打入点 / 出点；Shift+I、Shift+O 跳到那里</dd>
+      <dt>X</dt><dd>把当前镜头设成入点出点；Alt+X 清掉入点出点</dd>
+      <dt>回车</dt><dd>渲染 / 停止渲染（打了入点出点就只渲那一段）</dd>
+      <dt>Ctrl+L</dt><dd>循环（浏览器占了这个键就按 Shift+L）</dd>
+      <dt>= − \</dt><dd>时间轴放大 / 缩小 / 显示全片（再按回到刚才）</dd>
+      <dt>G</dt><dd>暂停时一律现算（成片画质）</dd>
+      <dt>滚轮</dt><dd>缩放时间轴（按住 Shift 是左右移动）</dd>
+    </dl>
+  </aside>
+</main>
+
+<section id="timeline">
+  <canvas id="tl"></canvas>
+  <div id="tip" hidden></div>
+</section>
+<div id="modal" hidden>
+  <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h2 id="dlg-title">把批注发送给 Agent</h2>
+    <div id="dlg-body">
+      <div class="dlg-label">发给谁</div>
+      <div id="dlg-to" hidden><span id="dlg-to-name"></span><button id="dlg-change" type="button" hidden>换一个</button></div>
+      <select id="dlg-select" hidden aria-label="发给哪个 Agent"></select>
+      <div id="dlg-state" class="dlg-note"></div>
+      <div class="dlg-label">要发的内容 <span id="dlg-count" class="dim"></span></div>
+      <pre id="dlg-list"></pre>
+      <div id="dlg-file" class="dlg-note"></div>
+      <div id="dlg-warn" class="dlg-note warn" hidden></div>
+    </div>
+    <div id="dlg-result" hidden></div>
+    <div class="dlg-row">
+      <button id="dlg-cancel">取消</button>
+      <button id="dlg-ok" class="primary" disabled>确认发送</button>
+    </div>
+  </div>
+</div>
+<script src="/ui/studio.js"></script>
+</body>
+</html>

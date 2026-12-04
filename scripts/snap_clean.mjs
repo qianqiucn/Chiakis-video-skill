@@ -3,10 +3,12 @@
 //   Single clean frame:  node scripts/snap_clean.mjs <index.html> <out.png|jpg> <frame> [--fps 24] [--query "&x=1"]
 //   Clean frame list:    node scripts/snap_clean.mjs <index.html> <outDir> "0,48,120-124" [--fps 24] [--png] [--query "&x=1"]
 //   Labelled sheet:      node scripts/snap.mjs <index.html> <outDir> "0-120:4" --sheet s1 --cols 6 --fps 24
+// Render scale (&rs=): 审片的缩小图（720p、半尺寸）和成片必须来自同一次 1080p 绘制，因此 scale <= 1 时不改 RS
+//   （页面保持 RS = 1，仅缩小截图）；scale > 1（如 --scale 1.3333333）自动附 &rs=<7位小数>（用户 --query 已有 rs= 则不重复加）。
 // Run through scripts/run_queue.py web (references/production.md §2).
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage, parseFrames, errorReport, reportLines } from './_cdp.mjs';
+import { openPage, parseFrames, withRsQuery, errorReport, reportLines } from './_cdp.mjs';
 
 const USAGE = [
   'Usage (choose the mode that matches your task):',
@@ -60,7 +62,7 @@ if (isSingleFile && frames.length > 1) {
 
 const png = isSingleFile ? outArg.toLowerCase().endsWith('.png') : has('--png');
 const ext = png ? 'png' : 'jpg';
-const pg = await openPage(page, { query });
+const pg = await openPage(page, { query: withRsQuery(query, scale) });
 
 try {
   if (isSingleFile) {

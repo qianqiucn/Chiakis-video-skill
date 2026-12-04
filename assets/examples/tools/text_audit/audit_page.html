@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>text_audit fixture — 4 sources + split Q.E.D. + negative controls</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #0d121a; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 0.5 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+  T3.hold(new Promise((res, rej) => {
+    window.T3_FILM3D_OK = res;
+    setTimeout(() => rej(new Error('three.js did not load')), 9000);
+  }));
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../template/lib/three/build/three.module.min.js",
+    "three/addons/": "../../../template/lib/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="../../../template/lib/film3d_boot.mjs"></script>
+<script>
+T3.register({
+  id: 'canvas2d', start: 0, end: 0.5, z: 2,
+  init(layer) {
+    this.cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px' }, layer);
+    this.cv.width = 1920;
+    this.cv.height = 1080;
+    this.ctx = this.cv.getContext('2d');
+
+    // Negative control: detached offscreen canvas never rendered to DOM or Three.js
+    this.unused = document.createElement('canvas');
+    this.unused.width = 512;
+    this.unused.height = 128;
+    const u = this.unused.getContext('2d');
+    u.font = '700 32px sans-serif';
+    u.fillStyle = '#fff';
+    u.fillText('DETACHED_SHOULD_NOT_APPEAR', 20, 60);
+  },
+  render() {
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, 1920, 1080);
+
+    // 1. Compliant fillText (42 px)
+    ctx.font = '700 42px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#e8f1ff';
+    ctx.fillText('主标题：示例短片', 100, 140);
+
+    // 2. Small fillText (10 px via scale 0.5 * 20 px)
+    ctx.save();
+    ctx.translate(100, 220);
+    ctx.scale(0.5, 0.5);
+    ctx.font = '400 20px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#a0b4cc';
+    ctx.fillText('画布小字10px', 0, 0);
+    ctx.restore();
+
+    // 3. Out-of-sheet strokeText (36 px)
+    ctx.font = '700 36px "Microsoft YaHei", sans-serif';
+    ctx.strokeStyle = '#ffd27a';
+    ctx.lineWidth = 2;
+    ctx.strokeText('表外描边字', 100, 320);
+
+    // 4. Split banned word: "Q.E.D." drawn in 6 separate fillText calls on a shared baseline
+    ctx.font = '700 36px Consolas, monospace';
+    ctx.fillStyle = '#ff9988';
+    const chars = ['Q', '.', 'E', '.', 'D', '.'];
+    let x = 100;
+    for (let i = 0; i < chars.length; i++) {
+      // Slight ±2 px baseline jitter (well within 0.5 * 36 = 18 px)
+      ctx.fillText(chars[i], x, 460 + (i % 2 === 0 ? 0 : 2));
+      x += ctx.measureText(chars[i]).width + 2;
+    }
+  },
+});
+
+T3.register({
+  id: 'three3d', start: 0, end: 0.5, z: 1,
+  init(layer) {
+    const { THREE } = window.THREE_FILM3D;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setSize(1920, 1080, false);
+    this.renderer.domElement.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;';
+    layer.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
+    this.camera.position.set(0, 0, 5);
+    this.camera.lookAt(0, 0, 0);
+
+    const texCv = document.createElement('canvas');
+    texCv.width = 1024;
+    texCv.height = 512;
+    const tctx = texCv.getContext('2d');
+    tctx.fillStyle = '#182436';
+    tctx.fillRect(0, 0, 1024, 512);
+    tctx.fillStyle = '#ffffff';
+    tctx.textAlign = 'center';
+    tctx.font = '700 48px "Microsoft YaHei", sans-serif';
+    tctx.fillText('三维贴图合规字', 512, 180);
+    tctx.fillStyle = '#ff8a8a';
+    tctx.font = '700 32px "Microsoft YaHei", sans-serif';
+    tctx.fillText('结论：已证明成立', 512, 340);
+
+    const tex = new THREE.CanvasTexture(texCv);
+    this.plaque = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: tex }));
+    this.plaque.name = 'plaqueMesh';
+    this.plaque.position.set(1.2, 0.2, 0);
+    this.scene.add(this.plaque);
+
+    // Negative control: hidden mesh
+    const hidCv = document.createElement('canvas');
+    hidCv.width = 512; hidCv.height = 256;
+    const hctx = hidCv.getContext('2d');
+    hctx.fillStyle = '#fff';
+    hctx.font = '700 36px sans-serif';
+    hctx.fillText('HIDDEN_MESH_TEXT', 40, 120);
+    const hidMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hidCv) })
+    );
+    hidMesh.visible = false;
+    this.scene.add(hidMesh);
+  },
+  render() {
+    this.renderer.render(this.scene, this.camera);
+  },
+});
+
+T3.register({
+  id: 'dom_text', start: 0, end: 0.5, z: 3,
+  init(layer) {
+    T3.el('div', { position: 'absolute', left: '100px', top: '620px', fontSize: '30px', color: '#fff' }, layer, 'DOM合规标题');
+    T3.el('div', { position: 'absolute', left: '100px', top: '700px', fontSize: '30px', display: 'none', color: '#fff' }, layer, 'HIDDEN_DOM_TEXT');
+  },
+  render() {},
+});
+</script>
+</body>
+</html>

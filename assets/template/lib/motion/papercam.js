@@ -50,6 +50,7 @@
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEG2RAD = Math.PI / 180;
   const RAD2DEG = 180 / Math.PI;
 
@@ -87,7 +88,8 @@
   function apply(ctx, cam) {
     if (!ctx || typeof ctx.setTransform !== 'function') throw err('paper.apply: ctx must be a 2D canvas context');
     const m = matrix(cam);
-    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    const R = rs();
+    ctx.setTransform(m[0] * R, m[1] * R, m[2] * R, m[3] * R, m[4] * R, m[5] * R);
     return m;
   }
 

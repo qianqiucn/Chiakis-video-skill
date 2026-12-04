@@ -4,7 +4,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 1. Pitch Team (Pro)
+## 1. Pitch Team (`chiaki-writer` · Pro)
 - **Roles**: `媒介设计师` (`medium`), `演出策划` (`stage`), `摄影指导` (`lens`), `创意总监` (`choose`), `执行制片` (`slate`).
 - **Reread**: `house-style.md` §0–§2, `script-writing.md`, `mg-styles.md`, `shot-recipes.md`.
 - **Owns**: `<project>/work/pitch/*.md` only (never edits `.js`, `.html`, or audio files).
@@ -12,7 +12,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 2. Editing & 2D Motion (Pro)
+## 2. Editing & 2D Motion (`chiaki-builder` · Pro)
 - **Role**: `剪辑合成师` (primary motion choreographer & compositor).
 - **Reread**: `house-style.md` §4–§6, `style-grammar.md`, `motion-library.md`, `shot-recipes.md`, `build-brief.md`.
 - **Owns**:
@@ -26,12 +26,12 @@ Every role reads its craft card here together with its verbatim persona from `re
   3. Landed elements carry `move.settle` or live ambient `move.drift` (no dead freezes unless deliberate `Posterize Time`).
   4. Fast slides/whips use `T3.blur.shutter`; stepped passages shadow `f = T3.twos(...)` at entry so zero full-rate grain/drift leaks through.
   5. Music timing reads the named cues (`T3.cue`, `T3.cueSpan`, `T3.beat`), never a typed film frame; long carries take `T3.mv.arc`, a recipe's `spring(d, k)` takes `T3.mv.spring`, a path through several keys `T3.mv.track`; the shot's one light sweep is `T3.mv.sheen`, a drawing that grows or a picture that soaks in `T3.mv.field` + `T3.mv.reveal`, the ink dissolve `T3.mv.ink`.
-  6. When the brief uses Three.js Graphic-3D (`全能双 3D 旗舰` or `Three.js 风格化 3D`), drive `T3.three.field`, `T3.three.relief`, `T3.three.prismOverlay`, and `T3.three.louverTransition` (`z = 60`) through the single shared `T3.three.renderer()`, 100 % pure in `t` (`3d.md` §5e).
+  6. When the brief uses Three.js Graphic-3D (`全能 3D 旗舰` or `Three.js 风格化 3D`), drive `T3.three.field`, `T3.three.relief`, `T3.three.prismOverlay`, and `T3.three.louverTransition` (`z = 60`) through the single shared `T3.three.renderer()`, 100 % pure in `t` (`3d.md` §5e).
   7. Static `motion_lint.mjs` passes with 0 FAIL and `--curves` SVG sheet is visually checked before handoff.
 
 ---
 
-## 3. Graphic Design & Typography (Pro)
+## 3. Graphic Design & Typography (`chiaki-builder` · Pro)
 - **Role**: `平面设计师` (typography, layout hierarchy, graphic framing, tagline/title systems).
 - **Reread**: `house-style.md` §2–§3, `graphic-design.md`, `motion-library.md`, `build-brief.md`.
 - **Owns**:
@@ -49,7 +49,7 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 4. Sound Design & Mastering (Flash for a scripted `pure_song` master, Pro for `full_sfx`)
+## 4. Sound Design & Mastering (`chiaki-builder` · Flash for a scripted `pure_song` master, Pro for `full_sfx`)
 - **Role**: `声音设计师` (procedural SFX, optional recorded SFX, beat-synced mixing, −14 LUFS mastering).
 - **Reread**: `house-style.md` §1, `production.md` «Audio (`mgaudio` & Freesound)», `assets/mgaudio/README.md`.
 - **Owns**: `work/make_audio.py`, `work/master.wav`, `work/audio_report.txt` (reads `work/cues.csv` from storyboard).
@@ -60,13 +60,13 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 5. Production Assistant (Flash)
+## 5. Production Assistant (`chiaki-builder` · Flash)
 - **Role**: `制片助理` (mechanical scaffolding, beat/onset tables, texture copying, batch contact sheets).
 - **Owns**: mechanical data prep scripts and contact sheets assigned by the director; never alters creative decisions or motion curves.
 
 ---
 
-## 6. Independent Review, Verification, QC & Scoring (read-only: the prompt forbids editing any file)
+## 6. Independent Review, Verification, QC & Scoring (`chiaki-reviewer` · physically read-only)
 - **Roles**:
   - `执行导演` (first-cut dailies, Pro)
   - 3 Final Review Lenses (`规矩审片员`, `技术审片员`, `剪辑感审片员`, Pro)
@@ -74,6 +74,7 @@ Every role reads its craft card here together with its verbatim persona from `re
   - `质检` (post-fix recheck, Flash)
   - `独立成片评分员` (7-dimension scorecard via `score_brief.md`, Pro)
 - **Reread**: `house-style.md`, `quality-bar.md`, `style-grammar.md`, `REVIEW_BRIEF.md` / `SCORE_BRIEF.md`.
+- **Missed most often** by a review that reads only the three lenses: the physical pass of 3D shots (clipping, floating, stuck to the camera, size: Gate B1), words on screen against the type sheet, and, on a film that tells an event, the outsider question (Scorecard).
 - **Hard boundary**: physically **cannot edit project code**. Every finding must cite exact frame numbers/timestamps, measured metrics or visual evidence, and an actionable fix assigned to the owning craft.
 - **Host-Split Inspection Iron Rule (`rules/AGENTS.md` §3)**:
   - **On Gemini (native video/audio multimodal)**: MUST directly watch rendered audiovisual `.mp4` clips (full 720p/1080p film or 10–25 s per-act 720p clips) and listen to `.wav` audio via `read_file` to judge motion feel, pacing, transitions, and vocal/beat sync. Static `snap.mjs` sheets are ONLY secondary pixel-level checks — NEVER sign off or score motion/rhythm/audio from stills alone.
@@ -81,20 +82,23 @@ Every role reads its craft card here together with its verbatim persona from `re
 
 ---
 
-## 7. 3D & Depth — Dual-3D Specialist: Blender 3D + Three.js Graphic-3D (Pro)
-- **Role**: `3D 工程师` (Blender depth relief, camera projection, built sets, optical mechanisms, live look-dev via Blender MCP; and Three.js stylized graphic-3D modules / WebGL 2.5D reliefs / `fonts.py glyph3d` verification when selected).
-- **Reread**: `3d.md` (full, incl. §5e Three.js Graphic-3D), `house-style.md` §4 & §7, `production.md` §3 «3D & Blender / Three.js».
+## 7. 3D & Depth — modelling and depth beside the three.js canvas (`chiaki-builder` · Pro)
+- **Role**: `3D 工程师`, as the rule at the top of `3d.md` gives it (three.js in the page is the act builder's, cutout cards by `lib/card3d.js` included): models built in Blender and exported as glb (Blender only models), wide or depth-of-field reliefs rendered by `scripts/relief_page.mjs`, camera projection's design step and its dolly in the page (`scripts/projection_page/`), modelling in the open Blender via Blender MCP; checks the act's three.js reliefs and `fonts.py glyph3d` output when asked.
+- **Reread**: `3d.md` (full, incl. §5e Three.js Graphic-3D), `house-style.md` §4 & §7, `production.md` §3 «3D toolchain».
 - **Owns**:
-  - `<project>/blender/` (Blender shot scripts, `design.json`, `.blend` files)
-  - `<project>/web/assets/rel/<ID>/` (SINE-keyed `depth_relief.py` sequences, played via `T3.relX`)
+  - `<project>/blender/` (modelling scripts, `design.json`, `.blend` files)
+  - `<project>/web/assets/rel/<ID>/` (SINE-keyed `relief_page.mjs` sequences, played via `T3.relX`)
   - `<project>/web/assets/b3d/<ID>/` (per-frame curved camera projection & built-set sequences, played frame-for-frame)
   - `<project>/work/assets3d_used.json` (borrowed 3D asset credits via `scripts/assets3d.py get ... --project`)
   - Optional standalone Three.js helper/stage modules (`web/segments/<key>_three.js` when assigned by director; otherwise never edits `seg_*.js`, `*_design.js`, or `web/index.html`).
-- **Tools**: `scripts/vision/depth.py`, `scripts/vision/parallax.py`, `scripts/blender/depth_relief.py`, `scripts/blender/projection/*`, `scripts/assets3d.py`, `scripts/blender/asset_lib.py`, `scripts/run_queue.py blender`, optional live **Blender MCP** (look-dev only).
+- **Tools**: `scripts/vision/depth.py`, `scripts/vision/parallax.py`, `scripts/relief_page.mjs`, `scripts/blender/projection/*`, `scripts/projection_page/*`, `scripts/assets3d.py`, `scripts/blender/asset_lib.py`, `scripts/run_queue.py blender`, optional live **Blender MCP** (modelling only).
 - **Most often missed checks**:
   1. Render 2–3 sample frames (first + last) and inspect full-size before batch rendering a sequence.
-  2. Always queue headless `blender -b` commands through `scripts/run_queue.py blender`; use live Blender MCP for interactive look-dev only (never batch renders), and never `taskkill /IM blender.exe`.
+  2. Always queue headless `blender -b` commands through `scripts/run_queue.py blender`; use live Blender MCP for modelling only (Blender renders no shot), and never `taskkill /IM blender.exe`.
   3. Run `scripts/vision/parallax.py` on every spatial shot (`>= 20 px` and `>= 15 %` share) and report camera constants + measured parallax.
   4. Never mix `T3.relX` onto `b3d/` sequences (already curve-keyed) and never skip `T3.relX` on `rel/` sequences (SINE-keyed).
   5. Record every Poly Haven / ambientCG / Sketchfab / BlenderKit asset with `--project` so `assets3d.py credits` is complete.
   6. Real 3D for any object that turns, opens or changes material (`3d.md` §2); one lighting mode a 3D shot, its blacks and corners dark and ≥ 4 % edge density (`3d.md` §5f «Design first», `film_metrics.py --look`).
+  7. Not plastic and a grey-light still per world (`3d.md` §5f «Not plastic»); a column of texture-layer content per world (`house-style.md` §4).
+  8. The spatial check, with its pass line 0 clipping, 0 floating, 0 stuck to the camera, real-world size (`3d.md` §5h).
+  9. Bloom and brightness: threshold headroom while a sky brightens, preview scaled from 2K (`3d.md` §5g).

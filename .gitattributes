@@ -1,0 +1,4 @@
+# Text is LF in the repository and in every checkout, so a package built on Windows equals one built elsewhere.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

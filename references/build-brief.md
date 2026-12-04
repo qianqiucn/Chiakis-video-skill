@@ -10,6 +10,8 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
 - **Time span**: <start_s>s – <end_s>s (frames <f0>–<f1> at <FPS> fps; write segment bounds as exact rationals `f0 / FPS`)
 - **Visual concept & medium**: <chosen pitch summary, palette hex tokens, curve family from style-grammar.md §6b>
 - **Bundled fonts already packed**: <list font families available via T3.fonts.use(...)>
+- **Type sheet**: <every word that appears on screen, text on props and pages included, letter for letter; you add none (`production.md` §7)>
+- **Per 3D world**: <its pass line, «0 clipping, 0 floating, 0 stuck to the camera, models at real-world size» (`3d.md` §5h), and a spec table with one column per texture layer: background, light, air, star-dust particles, finishing layer (`house-style.md` §4); a layer with no column gets left out>
 
 ## Files You Own (edit ONLY these)
 - Motion sheet (write BEFORE code): `<proj>/work/motion_<key>.md` (or `motion_<key>_design.md`)
@@ -33,7 +35,8 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
   - code-only shapes, silhouettes and three.js primitives on the real track;
   - final timing, camera paths, transitions, type and lyric timing;
   - plates will replace your shapes later, and your timing and moves stay.
-- **Not allowed**: image files, paid generation, Blender renders.
+- **Not allowed**: image files, paid generation, 3D renders.
+- **Render passes all on**: bloom, shadows, sub-frame motion blur and depth of field at their final settings, and each world's texture and finishing layers made in code over the shapes (`house-style.md` §4); lamps and the sun glow, metal catches light. The client decides mood and texture from this cut, and with the passes off it sees lamps that do not glow and a film with no surface.
 - **Values**: a few greys, each matched to the brightness the shot will have at that place (the reference's, for a replica).
 - **Figures**: flat silhouettes traced from the storyboard or character sheet, with a small id.
 - **Shot number** in a corner of every shot.
@@ -41,7 +44,7 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
   - subjects' place and size within 3 % of frame width; horizons and grid lines within 2°;
   - when a number estimated from text in this brief disagrees with the frame, the measured one wins; method and motion ids stay the brief's; the measuring command and its parameters are the look spec's, never your own; a coordinate the film hangs on (an origin, a centre, a direction) that you measured goes to the director for a spot-check before you build on it;
   - ask the director when unsure, never guess.
-- **Not judged now**: textures, likeness, colour, how readable a silhouette is.
+- **Not judged now**: likeness, how well anything is drawn, how readable a silhouette is; the passes above must be on.
 - **Report**: add a table per shot to your self-check: frame, reference box, ours, difference.
 
 ## Replica: the per-shot look spec (`benchmark-quality.md` §9)
@@ -60,8 +63,11 @@ Copy this template into `<project>/work/brief_<key>.md` and fill in the brackete
 6. Every landed element needs subtle `move.settle` or live ambient `move.drift` (no frozen frames unless deliberate `Posterize Time` stepping is declared in this brief).
 7. Every headless Chrome command MUST go through `scripts/run_queue.py web`.
 8. Music timing comes from the named cues in `T3_CONFIG.cues` plus beats or frames, never a film frame typed in: `T3.cue('<name>', <beats>)`, `T3.cueSpan('<from>', '<to>')`, `T3.beat(j)` (`time.cue`); ask the director for a missing cue (`style-grammar.md` §2 «Name the moments once»). The R4 calls come from their entries too: `T3.mv.track`, `T3.mv.sheen`, `T3.mv.field` + `T3.mv.reveal`, `T3.mv.ink`, `T3.mv.flap`, `T3.mv.write` / `tube` / `bulbs` (`motion-library.md`).
+9. Every word on screen, props and pages included, is in the type sheet; you add none. A prop with no entry carries an unreadable texture, not invented text. Wording is no stronger than its source. Hand in a runtime capture of every string the page drew, read against the sheet (`production.md` §7).
+10. Before a 3D world is handed in, it passes its own pass line (0 clipping, 0 floating, 0 stuck to the camera, real-world size: `3d.md` §5h), and every texture layer has something in it.
 
-## Self-Check & Handoff Report (~20 min time-box)
+## Self-Check & Handoff Report
+No clock: hand in when your pass line passes. The same pass line missed 5 rounds running stops you: report where it differs and what you think the cause is.
 Before reporting done:
 1. Run static `motion_lint.mjs` → **0 FAIL**.
 2. Generate SVG curve sheet (`--curves`) and inspect `curves.svg` + `lint.txt`.

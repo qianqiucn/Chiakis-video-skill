@@ -60,6 +60,8 @@
   }
 
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
 
   function resolveFps(fpsOpt) {
@@ -166,6 +168,18 @@
     x.restore();
   }
 
+  function drawIntoOff(x, srcOrFn, f, pw, ph, sw, sh, R) {
+    if (!srcOrFn) return;
+    x.save();
+    if (typeof srcOrFn === 'function') {
+      if (R !== 1) setBase(x);
+      srcOrFn(x, f, sw, sh);
+    } else {
+      x.drawImage(srcOrFn, 0, 0, pw, ph);
+    }
+    x.restore();
+  }
+
   // ---- Dedicated lazy multi-FBO pyramid state on the shared _gl2d or standalone WebGL1 context ----
   let glowGlState = null;
 
@@ -240,14 +254,14 @@
     '}',
   ].join('\n');
 
-  function ensureGlowGl(w, h, force2D) {
+  function ensureGlowGl(w, h, pyrW, pyrH, force2D) {
     if (force2D) return null;
     if (registry && registry.force2D) return null;
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     if (glowGlState && glowGlState.failed) return null;
     if (glowGlState && glowGlState.gl && !glowGlState.gl.isContextLost()) {
-      if (glowGlState.w !== w || glowGlState.h !== h) {
-        glowGlState.resize(w, h);
+      if (glowGlState.w !== w || glowGlState.h !== h || glowGlState.pyrW !== pyrW || glowGlState.pyrH !== pyrH) {
+        glowGlState.resize(w, h, pyrW, pyrH);
       }
       return glowGlState;
     }
@@ -335,13 +349,15 @@
         });
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       };
-      allocLevels(w, h);
+      allocLevels(pyrW, pyrH);
 
       glowGlState = {
         canvas: cv,
         gl,
         w,
         h,
+        pyrW,
+        pyrH,
         vbo,
         pDown,
         pBlur,
@@ -350,12 +366,16 @@
         tEmissive,
         tMask,
         get levels() { return levels; },
-        resize(nw, nh) {
+        resize(nw, nh, npw, nph) {
           cv.width = nw;
           cv.height = nh;
           glowGlState.w = nw;
           glowGlState.h = nh;
-          allocLevels(nw, nh);
+          if (glowGlState.pyrW !== npw || glowGlState.pyrH !== nph) {
+            glowGlState.pyrW = npw;
+            glowGlState.pyrH = nph;
+            allocLevels(npw, nph);
+          }
         },
         uDown: {
           uSrc: gl.getUniformLocation(pDown, 'uSrc'),
@@ -476,11 +496,16 @@
   function glow(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('glow: ctx must be a 2D canvas context');
     if (!Number.isFinite(f)) throw err('glow: f must be a finite frame number');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
-    if (!(w > 0 && h > 0)) throw err('glow: width and height must be > 0');
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? Math.round(ctx.canvas.width / R) - sx0 : Math.round(+opts.w);
+    const sh = opts.h == null ? Math.round(ctx.canvas.height / R) - sy0 : Math.round(+opts.h);
+    if (!(sw > 0 && sh > 0)) throw err('glow: width and height must be > 0');
+    const x = Math.round(sx0 * R);
+    const y = Math.round(sy0 * R);
+    const w = opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R));
+    const h = opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R));
 
     const bloomAmt = opts.bloom == null ? 0.90 : +opts.bloom;
     const halation = opts.halation == null ? 0.34 : +opts.halation;
@@ -500,7 +525,7 @@
     if (!sceneCv || !emCv) throw err('glow: unable to create scratch canvases');
     const sx = sceneCv.getContext('2d');
     resetCtx(sx, w, h, null);
-    if (opts.scene) drawInto(sx, opts.scene, f, w, h);
+    if (opts.scene) drawIntoOff(sx, opts.scene, f, w, h, sw, sh, R);
     else sx.drawImage(ctx.canvas, x, y, w, h, 0, 0, w, h);
 
     // 2. Materialize isolated emissive layer + ghost-drawn afterglow (`oscilloscope-math`: sub-frame ghost persistence)
@@ -517,7 +542,7 @@
           if (a <= 0) continue;
           ex.save();
           ex.globalAlpha = a;
-          drawInto(ex, gh.draw, gh.f == null ? f : +gh.f, w, h);
+          drawIntoOff(ex, gh.draw, gh.f == null ? f : +gh.f, w, h, sw, sh, R);
           ex.restore();
         }
       } else if (typeof opts.ghosts === 'object' && typeof opts.ghosts.draw === 'function') {
@@ -526,8 +551,9 @@
         const decay = clamp(opts.ghosts.decay == null ? 0.48 : +opts.ghosts.decay, 0.05, 0.95);
         for (let s = steps; s >= 1; s--) {
           ex.save();
+          if (R !== 1) setBase(ex);
           ex.globalAlpha = Math.pow(decay, s);
-          opts.ghosts.draw(ex, f - s * dt, w, h);
+          opts.ghosts.draw(ex, f - s * dt, sw, sh);
           ex.restore();
         }
       }
@@ -537,7 +563,7 @@
     if (opts.emissive) {
       ex.save();
       ex.globalCompositeOperation = 'lighter';
-      drawInto(ex, opts.emissive, f, w, h);
+      drawIntoOff(ex, opts.emissive, f, w, h, sw, sh, R);
       ex.restore();
     }
 
@@ -556,7 +582,7 @@
       for (const sil of silList) {
         if (!sil) continue;
         resetCtx(ox, w, h, null);
-        drawInto(ox, sil, f, w, h);
+        drawIntoOff(ox, sil, f, w, h, sw, sh, R);
         ox.globalCompositeOperation = 'source-in';
         ox.fillStyle = '#000000';
         ox.fillRect(0, 0, w, h);
@@ -573,7 +599,8 @@
     }
 
     // 4. WebGL 4-octave downsample + separable Gaussian blur + halation + soft-shoulder composite
-    const st = ensureGlowGl(w, h, !!opts.force2D);
+    //    Pyramid stays locked to stage dimensions (sw, sh) so bloom width is resolution-invariant across RS.
+    const st = ensureGlowGl(w, h, sw, sh, !!opts.force2D);
     if (st) {
       const gl = st.gl;
       const upload2D = (tex, cvSrc) => {
@@ -597,8 +624,8 @@
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, i === 0 ? st.tEmissive : L[i - 1].a.t);
         gl.uniform1i(st.uDown.uSrc, 0);
-        const pw = i === 0 ? w : L[i - 1].w;
-        const ph = i === 0 ? h : L[i - 1].h;
+        const pw = i === 0 ? sw : L[i - 1].w;
+        const ph = i === 0 ? sh : L[i - 1].h;
         gl.uniform2f(st.uDown.uPx, 1 / pw, 1 / ph);
         gl.bindFramebuffer(gl.FRAMEBUFFER, lv.a.fb);
         gl.viewport(0, 0, lv.w, lv.h);
@@ -652,6 +679,7 @@
       gl.activeTexture(gl.TEXTURE0);
 
       ctx.save();
+      if (R !== 1) ctx.scale(1 / R, 1 / R);
       ctx.clearRect(x, y, w, h);
       ctx.drawImage(st.canvas, 0, 0, w, h, x, y, w, h);
       ctx.restore();
@@ -674,8 +702,8 @@
     const pyr = [];
     for (let i = 0; i < 4; i++) {
       const ds = 2 << i;
-      const lw = Math.max(2, Math.ceil(w / ds));
-      const lh = Math.max(2, Math.ceil(h / ds));
+      const lw = Math.max(2, Math.ceil(sw / ds));
+      const lh = Math.max(2, Math.ceil(sh / ds));
       const prev = i === 0 ? emFloat : pyr[i - 1].buf;
       const pw = i === 0 ? w : pyr[i - 1].w;
       const ph = i === 0 ? h : pyr[i - 1].h;
@@ -732,22 +760,28 @@
   function celLightBands(ctx, celDraw, bandsDraw, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('celLightBands: ctx must be a 2D canvas context');
     if (typeof celDraw !== 'function' && !celDraw) throw err('celLightBands: celDraw is required');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? (R === 1 ? ctx.canvas.width - sx0 : Math.round(ctx.canvas.width / R) - sx0) : Math.round(+opts.w);
+    const sh = opts.h == null ? (R === 1 ? ctx.canvas.height - sy0 : Math.round(ctx.canvas.height / R) - sy0) : Math.round(+opts.h);
+    const x = R === 1 ? sx0 : Math.round(sx0 * R);
+    const y = R === 1 ? sy0 : Math.round(sy0 * R);
+    const w = R === 1 ? sw : (opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R)));
+    const h = R === 1 ? sh : (opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R)));
 
     const celCv = getBuf('celBands', w, h, ctx);
     const cx = celCv.getContext('2d');
     resetCtx(cx, w, h, null);
-    drawInto(cx, celDraw, opts.f || 0, w, h);
+    drawIntoOff(cx, celDraw, opts.f || 0, w, h, sw, sh, R);
     if (bandsDraw) {
       cx.save();
       cx.globalCompositeOperation = 'source-atop';
-      drawInto(cx, bandsDraw, opts.f || 0, w, h);
+      drawIntoOff(cx, bandsDraw, opts.f || 0, w, h, sw, sh, R);
       cx.restore();
     }
     ctx.save();
+    if (R !== 1) ctx.scale(1 / R, 1 / R);
     ctx.drawImage(celCv, x, y, w, h);
     ctx.restore();
     return celCv;
@@ -810,9 +844,10 @@
   }
 
   function drawRadialSpeedLines(ctx, cx, cy, opts) {
+    const RS = rs();
     const n = Math.max(8, Math.round(opts.lines == null ? 84 : +opts.lines));
     const r0 = opts.r0 == null ? 130 : +opts.r0;
-    const r1 = opts.r1 == null ? Math.hypot(ctx.canvas.width, ctx.canvas.height) * 0.72 : +opts.r1;
+    const r1 = opts.r1 == null ? Math.hypot(ctx.canvas.width / RS, ctx.canvas.height / RS) * 0.72 : +opts.r1;
     const lwRange = Array.isArray(opts.lineWidth) ? opts.lineWidth : [1.8, 5.2];
     const R = mulberry(Math.round((opts.seed == null ? 61 : +opts.seed) * 197 + (opts.localFrame || 0) * 53));
 
@@ -836,11 +871,12 @@
 
   function impactCel(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('impactCel: ctx must be a 2D canvas context');
+    const R = rs();
     const st = impactCelAt(f, opts);
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     // Optional delegation to `T3.impact` (`fx.impact` in `lib/accents.js`) when a DOM stage element is provided
     if (opts.stageEl && typeof T3.impact === 'function') {
@@ -869,13 +905,15 @@
     const cx = opts.cx == null ? x + w * 0.5 : +opts.cx;
     const cy = opts.cy == null ? y + h * 0.48 : +opts.cy;
 
-    const silCv = getBuf('impactSil', w, h, ctx);
+    const pw = R === 1 ? w : Math.max(1, Math.round(w * R));
+    const ph = R === 1 ? h : Math.max(1, Math.round(h * R));
+    const silCv = getBuf('impactSil', pw, ph, ctx);
     const sx = silCv.getContext('2d');
-    resetCtx(sx, w, h, null);
-    drawInto(sx, opts.subject, f, w, h);
+    resetCtx(sx, pw, ph, null);
+    drawIntoOff(sx, opts.subject, f, pw, ph, w, h, R);
     sx.globalCompositeOperation = 'source-in';
     sx.fillStyle = fg;
-    sx.fillRect(0, 0, w, h);
+    sx.fillRect(0, 0, pw, ph);
     sx.globalCompositeOperation = 'source-over';
 
     ctx.save();

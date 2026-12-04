@@ -43,6 +43,7 @@
   }
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
 
   function resolveFps(fpsOpt) {
     const v = fpsOpt != null ? +fpsOpt : (typeof T3.FPS === 'number' && T3.FPS > 0 ? T3.FPS : 24);
@@ -186,10 +187,11 @@
       throw err('retime.draw: getFrame must be a `(srcFrameIdx) => canvas/drawFn` function or frame array');
     }
     const st = weights(f, opts);
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();

@@ -72,7 +72,11 @@ export function findFfmpeg() {
   const probe = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['ffmpeg'], { encoding: 'utf8' });
   const inPath = (probe.stdout || '').split(/\r?\n/).map((s) => s.trim()).find((s) => s && fs.existsSync(s));
   if (inPath) return (_ffCache = inPath);
-  for (const py of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+  // the Python the skill's packages were installed into, as setup_env.py recorded it: a shell that has not
+  // activated that venv still finds the ffmpeg that came with imageio-ffmpeg
+  let rec = {}; try { rec = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.chiaki-studio', 'env.json'), 'utf8')) || {}; } catch { /* no record */ }
+  if (rec.ffmpeg && fs.existsSync(rec.ffmpeg)) return (_ffCache = rec.ffmpeg);
+  for (const py of [rec.python, ...(process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'])].filter(Boolean)) {
     const r = spawnSync(py, ['-c', 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())'], { encoding: 'utf8' });
     const hit = (r.stdout || '').trim();
     if (r.status === 0 && hit && fs.existsSync(hit)) return (_ffCache = hit);
@@ -92,12 +96,152 @@ export function parseFrames(spec) {
   return out;
 }
 
-/** render_fast's worker count: --workers (2 when missing, not a number or below 1), at most QCRV_MAX_WORKERS (the cap
+/** Auto-pass &rs=<scale> (F.2): when capture scale > 1 (e.g. --2k at 4/3) and query does not already specify rs=
+ *  (case-sensitive, matching URLSearchParams.get('rs') in engine.js), append &rs=<scale.toFixed(7)>. When scale <= 1
+ *  (720p / half-size review shots), leave query unchanged so the page stays at RS = 1 and downscaled review outputs
+ *  come from the exact same 1080p render as the master. */
+export function withRsQuery(query, scale) {
+  const q = query == null ? '' : String(query);
+  if (!(Number.isFinite(scale) && scale > 1)) return q;
+  if (/(?:^|[?&])rs=/.test(q)) return q;
+  return `${q}&rs=${scale.toFixed(7)}`;
+}
+
+/** render_fast's worker count: --workers (2 when missing, not a number or below 1), at most CHIAKI_MAX_WORKERS / QCRV_MAX_WORKERS (the cap
  *  run_queue.py sets for one web slot; ignored unless >= 1); never below 1, so a render always has a worker */
 export function workerCount(arg, capEnv = process.env.CHIAKI_MAX_WORKERS || process.env.QCRV_MAX_WORKERS) {
   const c = Math.floor(+capEnv), cap = c >= 1 ? c : Infinity;
   const w = Math.floor(+arg), want = Number.isFinite(w) && w >= 1 ? w : 2;
   return Math.max(1, Math.min(want, cap));
+}
+
+function stripLeadingJsComments(s) {
+  let i = 0;
+  while (i < s.length) {
+    if (/\s/.test(s[i])) { i++; continue; }
+    if (s.startsWith('//', i)) {
+      const nl = s.indexOf('\n', i);
+      i = nl < 0 ? s.length : nl + 1;
+      continue;
+    }
+    if (s.startsWith('/*', i)) {
+      const end = s.indexOf('*/', i + 2);
+      if (end < 0) throw new Error('shots.js: unterminated block comment');
+      i = end + 2;
+      continue;
+    }
+    break;
+  }
+  return s.slice(i);
+}
+
+/** Parse window.T3_SHOTS = <JSON>; strictly (Task J). Preserves all keys and key order. */
+export function parseShotsText(raw) {
+  const text = stripLeadingJsComments(String(raw ?? '').replace(/^\uFEFF/, ''));
+  const m = /^(?:window\s*\.\s*)?T3_SHOTS\s*=\s*/.exec(text);
+  if (!m) {
+    throw new Error('shots.js 缺少 "window.T3_SHOTS = " 前缀 (missing window.T3_SHOTS assignment)');
+  }
+  const jsonBody = text.slice(m[0].length).trim().replace(/;\s*$/, '').trim();
+  let data;
+  try {
+    data = JSON.parse(jsonBody);
+  } catch (err) {
+    throw new Error(`shots.js JSON 解析失败 (invalid JSON): ${err.message}`);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('shots.js 顶层必须是 JSON 对象 (top-level must be an object)');
+  }
+  if (!Array.isArray(data.shots)) {
+    throw new Error('shots.js 缺少 "shots" 数组 (missing "shots" array)');
+  }
+  return data;
+}
+
+function resolveHtmlRelativeResource(relOrUrl, pageAbs, baseHref = '') {
+  const clean = String(relOrUrl || '').split(/[?#]/)[0].trim();
+  if (!clean) return null;
+  if (/^file:\/\//i.test(clean)) return fileURLToPath(clean);
+  if (path.isAbsolute(clean)) return path.resolve(clean);
+  const pageDir = path.dirname(pageAbs);
+  if (baseHref) {
+    const bClean = String(baseHref).split(/[?#]/)[0].trim();
+    if (/^file:\/\//i.test(bClean)) {
+      try {
+        const basePath = fileURLToPath(bClean);
+        const baseDir = bClean.endsWith('/') ? basePath : path.dirname(basePath);
+        const candidate = path.resolve(baseDir, clean);
+        if (fs.existsSync(candidate)) return candidate;
+      } catch {}
+    } else if (bClean && !/^[a-z][a-z0-9+.-]*:/i.test(bClean)) {
+      const baseDir = bClean.endsWith('/') ? path.resolve(pageDir, bClean) : path.dirname(path.resolve(pageDir, bClean));
+      const candidate = path.resolve(baseDir, clean);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return path.resolve(pageDir, clean);
+}
+
+/** Locate shots.js for pageFile and resolve exact shot id (Task J).
+ *  Lookup order:
+ *    1) explicit shotsPathOpt (if non-empty)
+ *    2) <script src="...shots.js"> inside <index.html> (resolved against <base href> or page dir)
+ *    3) sibling shots.js in the same directory as <index.html>
+ *  Returns { shot, from, to, fps, shotsPath, data }. */
+export function resolveShotFromPage(pageFile, shotId, shotsPathOpt = '') {
+  const id = String(shotId ?? '').trim();
+  if (!id) throw new Error('--shot 缺少镜头 id (empty shot id)');
+  const pageAbs = path.resolve(pageFile);
+  if (!fs.existsSync(pageAbs) || !fs.statSync(pageAbs).isFile()) {
+    throw new Error(`页面文件不存在 (page not found): ${pageAbs}`);
+  }
+
+  let shotsPath = '';
+  if (shotsPathOpt) {
+    shotsPath = path.resolve(shotsPathOpt);
+  } else {
+    const html = fs.readFileSync(pageAbs, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const baseM = /<base\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(html);
+    const baseHref = baseM ? (baseM[1] ?? baseM[2] ?? '') : '';
+    const scriptRe = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+    let sm;
+    while ((sm = scriptRe.exec(html))) {
+      const src = sm[1] ?? sm[2] ?? '';
+      if (/(?:^|[\\/])shots\.js(?:[?#]|$)/i.test(src.trim())) {
+        shotsPath = resolveHtmlRelativeResource(src, pageAbs, baseHref) || '';
+        break;
+      }
+    }
+    if (!shotsPath) {
+      shotsPath = path.join(path.dirname(pageAbs), 'shots.js');
+    }
+  }
+
+  if (!shotsPath || !fs.existsSync(shotsPath) || !fs.statSync(shotsPath).isFile()) {
+    throw new Error(`找不到镜头表 shots.js (shots.js not found for --shot "${id}"): ${shotsPath || '(unknown)'}`);
+  }
+
+  const raw = fs.readFileSync(shotsPath, 'utf8');
+  let data;
+  try {
+    data = parseShotsText(raw);
+  } catch (err) {
+    throw new Error(`${shotsPath}: ${err.message}`);
+  }
+
+  const shot = data.shots.find((s) => s && typeof s === 'object' && s.id === id);
+  if (!shot) {
+    throw new Error(`在 ${shotsPath} 中找不到镜头 "${id}" (shot "${id}" not found)`);
+  }
+  if (typeof shot.from !== 'number' || !Number.isInteger(shot.from) || shot.from < 0 ||
+      typeof shot.to !== 'number' || !Number.isInteger(shot.to) || shot.from > shot.to) {
+    throw new Error(`镜头 "${id}" 的帧范围无效 (invalid from/to: ${shot.from}..${shot.to}) in ${shotsPath}`);
+  }
+  const fps = data.fps != null ? Number(data.fps) : 24;
+  if (!Number.isFinite(fps) || fps <= 0) {
+    throw new Error(`shots.js 中的 fps 无效 (invalid fps: ${data.fps}) in ${shotsPath}`);
+  }
+  return { shot, from: shot.from, to: shot.to, fps, shotsPath, data };
 }
 
 // Runs in the page before any of its scripts (Page.addScriptToEvaluateOnNewDocument). Changes nothing the page does:

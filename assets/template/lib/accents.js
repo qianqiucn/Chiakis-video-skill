@@ -33,16 +33,28 @@
   T3.accents = function (layer, o) {
     o = Object.assign({ seed: 1, family: 'bars', count: 5, hold: 2, color: '#FFFFFF', glow: '#FFFFFF', fill: 0.18,
       line: 3.5, washColor: '#F2A14A', W: 1920, H: 1080 }, o || {});
-    const cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: o.W + 'px', height: o.H + 'px', pointerEvents: 'none' }, layer);
-    cv.width = o.W; cv.height = o.H;
-    const ctx = cv.getContext('2d');
+    const rs = (window.T3 && T3.RS) || 1;
+    const rpx = (v) => (window.T3 && T3.rs ? T3.rs(v) : v * rs);
+    const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs, 0, 0, rs, 0, 0));
+    let cv, ctx;
+    if (rs !== 1 && window.T3 && T3.stageCanvas) {
+      const sc = T3.stageCanvas({ w: o.W, h: o.H, parent: layer });
+      cv = sc.canvas; ctx = sc.ctx;
+      cv.style.pointerEvents = 'none';
+    } else {
+      cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: o.W + 'px', height: o.H + 'px', pointerEvents: 'none' }, layer);
+      if (rs === 1) { cv.width = o.W; cv.height = o.H; }
+      else { cv.width = Math.max(1, Math.round(o.W * rs)); cv.height = Math.max(1, Math.round(o.H * rs)); }
+      ctx = cv.getContext('2d');
+      if (rs !== 1) setBase(ctx);
+    }
     const R = (k, i, j) => T3.rand(o.seed, k, i, j);           // 0..1, deterministic
 
     function poly(pts) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); }
     function stroke(alpha) {
       ctx.save(); ctx.globalAlpha = alpha * o.fill; ctx.fillStyle = o.color; ctx.fill(); ctx.restore();
       ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = o.line; ctx.strokeStyle = o.color;
-      ctx.shadowColor = o.glow; ctx.shadowBlur = 14; ctx.lineJoin = 'miter'; ctx.stroke(); ctx.restore();
+      ctx.shadowColor = o.glow; ctx.shadowBlur = rpx(14); ctx.lineJoin = 'miter'; ctx.stroke(); ctx.restore();
     }
     function bar(k, i, a) {                                       // long thin rotated rectangle
       const cx = o.W * (0.1 + 0.8 * R(k, i, 1)), cy = o.H * (0.1 + 0.8 * R(k, i, 2));
@@ -77,7 +89,13 @@
       canvas: cv,
       render(f, r) {
         r = r || {};
-        ctx.clearRect(0, 0, o.W, o.H);
+        if (rs === 1) {
+          ctx.clearRect(0, 0, o.W, o.H);
+        } else {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          setBase(ctx);
+        }
         if (!r.on) { cv.style.display = 'none'; return; }
         cv.style.display = 'block';
         cv.style.opacity = r.opacity == null ? 1 : r.opacity;

@@ -1,0 +1,6 @@
+# Allowed strings for audit_page.html
+主标题：示例短片
+画布小字10px
+三维贴图合规字
+结论：已证明成立
+DOM合规标题

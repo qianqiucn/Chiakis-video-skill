@@ -45,6 +45,8 @@
   }
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const rpx = (v) => (window.T3 && T3.rs ? T3.rs(v) : v * rs());
   const DEFAULT_INK = Object.freeze({ dark: '#f4f1ea', light: '#121212' });
 
   function resolveFontCss(spec, size) {
@@ -346,7 +348,7 @@
       for (const ch of st.chars) {
         if (ch.o <= 0.002 || ch.x == null) continue;
         ctx.globalAlpha = baseAlpha * ch.o;
-        ctx.filter = ch.blur > 0.06 ? `blur(${ch.blur.toFixed(2)}px)` : 'none';
+        ctx.filter = ch.blur > 0.06 ? `blur(${rpx(ch.blur).toFixed(2)}px)` : 'none';
         ctx.fillText(ch.ch, ch.x, midY);
       }
       ctx.restore();

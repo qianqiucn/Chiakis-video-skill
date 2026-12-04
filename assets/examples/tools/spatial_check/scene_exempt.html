@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spatial_check fixture — no name guessing + explicit aerial</title>
+<style>html,body{margin:0;padding:0;background:#111;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../template/lib/three/build/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"><div data-seg="S_exempt"></div></div>
+<script>
+window.T3_CONFIG = { fps: 24, start: 0, end: 4 / 24 };
+(function () {
+  const segs = [];
+  window.T3 = {
+    FPS: 24, T0: 0, T1: 4 / 24,
+    register(s) { segs.push(s); },
+    seek(t) { for (const s of segs) if (s.render) s.render(t); },
+  };
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(1920, 1080, false);
+document.querySelector('[data-seg]').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.name = 'S_exempt';
+
+const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
+camera.name = 'main_camera';
+camera.position.set(0, 1.0, 3.8);
+camera.lookAt(0, 0.3, 0);
+
+const mat = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+
+// Lowest support surface
+const floor = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 3), mat(0x2c3340));
+floor.name = 'room_floor';
+floor.position.set(0, -0.05, 0);
+scene.add(floor);
+
+// Pedestal named with 'base' resting flush on floor -> acts as geometric support below pendant_lamp
+const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.8), mat(0x555b66));
+pedestal.name = 'base_pedestal';
+pedestal.position.set(-1.4, 0.15, 0);
+scene.add(pedestal);
+
+// Floating mesh named 'pendant_lamp' (80 mm above base_pedestal): must NOT be guessed exempt by name!
+const pendant = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), mat(0xffaa33));
+pendant.name = 'pendant_lamp';
+pendant.position.set(-1.4, 0.48, 0); // min.y = 0.38 -> 80 mm above pedestal top 0.30
+scene.add(pendant);
+
+// Group named 'wall_panel' with a floating child mesh (90 mm above floor): must NOT inherit support exemption!
+const wallGroup = new THREE.Group();
+wallGroup.name = 'wall_panel';
+const floatingChild = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), mat(0xee5555));
+floatingChild.name = 'floating_wall_child';
+floatingChild.position.set(-0.3, 0.19, 0); // min.y = 0.09 -> 90 mm above floor top 0.00
+wallGroup.add(floatingChild);
+scene.add(wallGroup);
+
+// Floating mesh named 'chandelier_declared' (90 mm above floor): exempt only when passed via --aerial
+const chand = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), mat(0x55aaee));
+chand.name = 'chandelier_declared';
+chand.position.set(0.6, 0.19, 0);
+scene.add(chand);
+
+// Floating mesh with explicit userData.aerial = true (90 mm above floor): exempt from float & listed in report
+const aerialObj = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), mat(0x44cc88));
+aerialObj.name = 'light_userdata_aerial';
+aerialObj.userData.aerial = true;
+aerialObj.position.set(1.5, 0.19, 0);
+scene.add(aerialObj);
+
+function renderFrame() {
+  camera.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+}
+
+window.T3.register({ id: 'S_exempt', start: 0, end: 4 / 24, render: renderFrame });
+renderFrame(0);
+window.T3_READY = true;
+</script>
+</body>
+</html>

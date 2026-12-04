@@ -64,6 +64,9 @@
 
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const rpx = (v) => (window.T3 && T3.rs ? T3.rs(v) : v * rs());
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const smoothstep = (e0, e1, x) => {
@@ -250,9 +253,9 @@
     if (opts.shadow !== false) {
       const prevShC = ctx.shadowColor, prevShB = ctx.shadowBlur, prevShX = ctx.shadowOffsetX, prevShY = ctx.shadowOffsetY;
       ctx.shadowColor = `rgba(20,12,6,${(opts.shadowAlpha == null ? 0.28 : +opts.shadowAlpha).toFixed(3)})`;
-      ctx.shadowBlur = opts.shadowBlur == null ? 4 : +opts.shadowBlur;
-      ctx.shadowOffsetX = shOff[0];
-      ctx.shadowOffsetY = shOff[1];
+      ctx.shadowBlur = rpx(opts.shadowBlur == null ? 4 : +opts.shadowBlur);
+      ctx.shadowOffsetX = rpx(shOff[0]);
+      ctx.shadowOffsetY = rpx(shOff[1]);
       ctx.beginPath();
       tracePoly(ctx, cutPts);
       ctx.fillStyle = col;
@@ -289,6 +292,7 @@
   }
 
   function buildCutGlyph(ch, opts, refCtx) {
+    const R = rs();
     const size = Math.max(12, Math.round(opts.size == null ? 120 : +opts.size));
     const weight = opts.weight == null ? 900 : opts.weight;
     const family = opts.family || 'serif';
@@ -298,30 +302,35 @@
     const amp = opts.amp == null ? 1.65 : +opts.amp;
     const bevel = opts.bevel == null ? 1.2 : +opts.bevel;
     const seed = opts.seed == null ? 1 : +opts.seed;
-    const key = `${ch}|${font}|${rgb.join(',')}|${amp.toFixed(2)}|${bevel.toFixed(2)}|${seed}`;
+    const key = `${ch}|${font}|${rgb.join(',')}|${amp.toFixed(2)}|${bevel.toFixed(2)}|${seed}|${R}`;
     if (glyphCutCache.has(key)) return glyphCutCache.get(key);
     if (glyphCutCache.size >= MAX_GLYPH_CACHE) glyphCutCache.delete(glyphCutCache.keys().next().value);
 
     const pad = Math.ceil(size * 0.22 + amp * 3 + 6);
-    const cw = Math.ceil(size * 1.15 + pad * 2);
-    const chH = Math.ceil(size * 1.22 + pad * 2);
+    const sw = Math.ceil(size * 1.15 + pad * 2);
+    const shH = Math.ceil(size * 1.22 + pad * 2);
+    const cw = R === 1 ? sw : Math.max(1, Math.round(sw * R));
+    const chH = R === 1 ? shH : Math.max(1, Math.round(shH * R));
     const rawCv = makeCanvas(cw, chH, refCtx);
     const outCv = makeCanvas(cw, chH, refCtx);
     if (!rawCv || !outCv) throw err('papercut.glyph: unable to allocate glyph canvas');
 
     const rx = rawCv.getContext('2d');
+    if (R !== 1) { rx.save(); rx.setTransform(1, 0, 0, 1, 0, 0); }
     rx.clearRect(0, 0, cw, chH);
+    if (R !== 1) setBase(rx);
     rx.font = font;
     rx.textAlign = 'center';
     rx.textBaseline = 'middle';
     rx.fillStyle = '#ffffff';
-    rx.fillText(ch, cw * 0.5, chH * 0.52);
+    rx.fillText(ch, sw * 0.5, shH * 0.52);
 
     let adv = size * (/^[\u0000-\u007f]$/.test(ch) ? 0.62 : 1.0);
     if (typeof rx.measureText === 'function') {
       const m = rx.measureText(ch);
       if (m && m.width > 1) adv = m.width;
     }
+    if (R !== 1) rx.restore();
 
     // Scissor-cut contour displacement in the glyph's LOCAL pixel coordinates (cached once per glyph + seed)
     const src = rx.getImageData(0, 0, cw, chH).data;
@@ -340,28 +349,46 @@
       return lerp(lerp(a00, a10, tx), lerp(a01, a11, tx), ty) / 255;
     };
 
+    const invR = 1 / R;
     const mask = new Float32Array(cw * chH);
     for (let y = 0; y < chH; y++) {
+      const sy = y * invR;
       for (let x = 0; x < cw; x++) {
-        const w1 = (vn2(x * freq1, y * freq1, seed) - 0.5) * 2 * amp;
-        const w2 = (vn2(x * freq2 + 19, y * freq2 + 7, seed * 1.7) - 0.5) * 2 * amp * 0.42;
-        const nick = vn2(x * freq1 * 1.8 + 41, y * freq1 * 1.8 + 13, seed + 5) > 0.84 ? amp * 1.45 : 0;
-        const aVal = sampleA(x + w1 + w2 + nick * 0.7, y - w1 * 0.85 + w2 - nick * 0.5);
+        const sx = x * invR;
+        const w1 = (vn2(sx * freq1, sy * freq1, seed) - 0.5) * 2 * amp;
+        const w2 = (vn2(sx * freq2 + 19, sy * freq2 + 7, seed * 1.7) - 0.5) * 2 * amp * 0.42;
+        const nick = vn2(sx * freq1 * 1.8 + 41, sy * freq1 * 1.8 + 13, seed + 5) > 0.84 ? amp * 1.45 : 0;
+        const aVal = sampleA(x + (w1 + w2 + nick * 0.7) * R, y + (-w1 * 0.85 + w2 - nick * 0.5) * R);
         // Hard scissor threshold (`smoothstep(0.44, 0.56, aVal)`) so curved font anti-aliasing turns into crisp cut paper!
         mask[y * cw + x] = smoothstep(0.44, 0.56, aVal);
       }
     }
 
-    const bShift = Math.max(1, Math.round(bevel));
+    const bStage = Math.max(1, Math.round(bevel));
+    const bShiftPx = bStage * R;
+    const sampleMask = (fx, fy) => {
+      const cx0 = clamp(fx, 0, cw - 1), cy0 = clamp(fy, 0, chH - 1);
+      const ix = Math.floor(cx0), iy = Math.floor(cy0);
+      const ix1 = Math.min(cw - 1, ix + 1), iy1 = Math.min(chH - 1, iy + 1);
+      const tx = cx0 - ix, ty = cy0 - iy;
+      const m00 = mask[iy * cw + ix], m10 = mask[iy * cw + ix1];
+      const m01 = mask[iy1 * cw + ix], m11 = mask[iy1 * cw + ix1];
+      return lerp(lerp(m00, m10, tx), lerp(m01, m11, tx), ty);
+    };
     for (let y = 0; y < chH; y++) {
+      const sy = y * invR;
       for (let x = 0; x < cw; x++) {
         const m = mask[y * cw + x];
         if (m <= 0.004) continue;
-        const mTL = mask[Math.max(0, y - bShift) * cw + Math.max(0, x - bShift)];
-        const mBR = mask[Math.min(chH - 1, y + bShift) * cw + Math.min(cw - 1, x + bShift)];
+        const mTL = R === 1
+          ? mask[Math.max(0, y - bStage) * cw + Math.max(0, x - bStage)]
+          : sampleMask(x - bShiftPx, y - bShiftPx);
+        const mBR = R === 1
+          ? mask[Math.min(chH - 1, y + bStage) * cw + Math.min(cw - 1, x + bStage)]
+          : sampleMask(x + bShiftPx, y + bShiftPx);
         const hi = bevel > 0 ? clamp((m - mTL) * 0.42, 0, 0.42) : 0;
         const sh = bevel > 0 ? clamp((m - mBR) * 0.35, 0, 0.35) : 0;
-        const paperTex = (vn2(x * 0.35, y * 0.35, seed + 3) - 0.5) * 10;
+        const paperTex = (vn2((x * invR) * 0.35, sy * 0.35, seed + 3) - 0.5) * 10;
         const i = (y * cw + x) * 4;
         dst[i] = Math.round(clamp(rgb[0] * (1 - sh) + 255 * hi + paperTex, 0, 255));
         dst[i + 1] = Math.round(clamp(rgb[1] * (1 - sh) + 248 * hi + paperTex, 0, 255));
@@ -371,7 +398,7 @@
     }
     ox.putImageData(dstImg, 0, 0);
 
-    const entry = { canvas: outCv, advance: adv, cx: cw * 0.5, cy: chH * 0.52 };
+    const entry = { canvas: outCv, advance: adv, cx: sw * 0.5, cy: shH * 0.52, sw, sh: shH };
     glyphCutCache.set(key, entry);
     return entry;
   }
@@ -417,16 +444,21 @@
       ctx.translate(gx + dx, gy + dy);
       if (rot) ctx.rotate(rot);
       if (sc !== 1) ctx.scale(sc, sc);
+      const R = rs();
+      const drawGlyph = () => {
+        if (R === 1) ctx.drawImage(it.entry.canvas, -it.entry.cx, -it.entry.cy);
+        else ctx.drawImage(it.entry.canvas, -it.entry.cx, -it.entry.cy, it.entry.sw, it.entry.sh);
+      };
       if (opts.shadow !== false) {
         const pC = ctx.shadowColor, pB = ctx.shadowBlur, pX = ctx.shadowOffsetX, pY = ctx.shadowOffsetY;
         ctx.shadowColor = 'rgba(20,12,6,0.30)';
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetX = 2.5;
-        ctx.shadowOffsetY = 3.5;
-        ctx.drawImage(it.entry.canvas, -it.entry.cx, -it.entry.cy);
+        ctx.shadowBlur = rpx(4);
+        ctx.shadowOffsetX = rpx(2.5);
+        ctx.shadowOffsetY = rpx(3.5);
+        drawGlyph();
         ctx.shadowColor = pC; ctx.shadowBlur = pB; ctx.shadowOffsetX = pX; ctx.shadowOffsetY = pY;
       } else {
-        ctx.drawImage(it.entry.canvas, -it.entry.cx, -it.entry.cy);
+        drawGlyph();
       }
       ctx.restore();
       placed.push({ ch: it.ch, index: i, x: gx + dx, y: gy + dy, canvas: it.entry.canvas });
@@ -505,6 +537,7 @@
     'varying vec2 vUv;',
     'uniform sampler2D uTex;',
     'uniform vec2 uRes;',
+    'uniform float uRs;',
     'uniform vec2 uOff0, uOff1, uOff2;',
     'uniform vec3 uAng;',
     'uniform vec3 uInk0, uInk1, uInk2, uPaper, uSweep, uGate;',
@@ -516,10 +549,10 @@
     '  return mix(mix(h21s(i, s), h21s(i + vec2(1.0, 0.0), s), u.x), mix(h21s(i + vec2(0.0, 1.0), s), h21s(i + vec2(1.0, 1.0), s), u.x), u.y);',
     '}',
     'vec2 rot2(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }',
-    'float plateCov(int idx, vec2 px, vec2 off, float ang, float sweep, float gate){',
+    'float plateCov(int idx, vec2 px, vec2 sRes, vec2 off, float ang, float sweep, float gate){',
     '  if (gate <= 0.001) return 0.0;',
     '  vec2 q = px - off;',
-    '  vec4 smp = texture2D(uTex, clamp(q / uRes, 0.0, 1.0));',
+    '  vec4 smp = texture2D(uTex, clamp(q / sRes, 0.0, 1.0));',
     '  float d = idx == 0 ? smp.r : (idx == 1 ? smp.g : smp.b);',
     '  float reveal = 1.0 - smoothstep(-6.0, 6.0, px.x - sweep);',
     '  float band = exp(-pow((px.x - sweep) / 22.0, 2.0));',
@@ -540,12 +573,13 @@
     '  return clamp(cov * k * reveal + band * 0.45 * smoothstep(0.0, 0.25, d), 0.0, 1.0) * gate;',
     '}',
     'void main(){',
-    '  vec2 px = vUv * uRes;',
+    '  vec2 sRes = uRes / uRs;',
+    '  vec2 px = vUv * sRes;',
     '  float fib = vn(px * vec2(0.9, 0.25), 7.0) * 0.5 + vn(px * 0.05, 9.0) * 0.5;',
     '  vec3 col = uPaper * (0.975 + 0.03 * fib);',
-    '  float c0 = plateCov(0, px, uOff0, uAng.x, uSweep.x, uGate.x);',
-    '  float c1 = plateCov(1, px, uOff1, uAng.y, uSweep.y, uGate.y);',
-    '  float c2 = plateCov(2, px, uOff2, uAng.z, uSweep.z, uGate.z);',
+    '  float c0 = plateCov(0, px, sRes, uOff0, uAng.x, uSweep.x, uGate.x);',
+    '  float c1 = plateCov(1, px, sRes, uOff1, uAng.y, uSweep.y, uGate.y);',
+    '  float c2 = plateCov(2, px, sRes, uOff2, uAng.z, uSweep.z, uGate.z);',
     '  col *= mix(vec3(1.0), uInk0, c0);',
     '  col *= mix(vec3(1.0), uInk1, c1);',
     '  col *= mix(vec3(1.0), uInk2, c2);',
@@ -596,7 +630,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-      const names = ['uTex', 'uRes', 'uOff0', 'uOff1', 'uOff2', 'uAng', 'uInk0', 'uInk1', 'uInk2', 'uPaper', 'uSweep', 'uGate', 'uPeriod', 'uGrain', 'uSeed', 'uSheet', 'uBoil'];
+      const names = ['uTex', 'uRes', 'uRs', 'uOff0', 'uOff1', 'uOff2', 'uAng', 'uInk0', 'uInk1', 'uInk2', 'uPaper', 'uSweep', 'uGate', 'uPeriod', 'uGrain', 'uSeed', 'uSheet', 'uBoil'];
       const u = {};
       for (const n of names) u[n] = gl.getUniformLocation(pr, n);
       risoGlState = { canvas: cv, gl, pr, vbo, tex, u };
@@ -609,9 +643,12 @@
 
   const risoBakeWeak = typeof WeakMap === 'function' ? new WeakMap() : null;
 
-  function buildRisoSepCanvas(w, h, f, opts, refCtx) {
+  function buildRisoSepCanvas(w, h, f, opts, refCtx, sw, sh, R) {
     const sepCv = getScratch('risoSep', w, h, refCtx);
     const sx = sepCv.getContext('2d');
+    const rScale = R == null ? 1 : R;
+    const drawW = sw == null ? w : sw;
+    const drawH = sh == null ? h : sh;
     sx.setTransform(1, 0, 0, 1, 0, 0);
     sx.globalCompositeOperation = 'source-over';
     sx.globalAlpha = 1;
@@ -619,15 +656,20 @@
     sx.fillRect(0, 0, w, h);
 
     if (opts.sep) {
-      if (typeof opts.sep === 'function') opts.sep(sx, f, w, h);
-      else sx.drawImage(opts.sep, 0, 0, w, h);
+      if (typeof opts.sep === 'function') {
+        if (rScale !== 1) { sx.save(); setBase(sx); }
+        opts.sep(sx, f, drawW, drawH);
+        if (rScale !== 1) sx.restore();
+      } else {
+        sx.drawImage(opts.sep, 0, 0, w, h);
+      }
       return sepCv;
     }
 
     // Reuse `T3.look.bakePrint` (`fx.print-plate` in `lib/look_fx.js`) when separating a single `image`
     if (opts.image && T3.look && typeof T3.look.bakePrint === 'function') {
       let B = risoBakeWeak && risoBakeWeak.get(opts.image);
-      if (!B) {
+      if (!B || B.h !== h) {
         B = T3.look.bakePrint(opts.image, h);
         if (B && risoBakeWeak && typeof opts.image === 'object') risoBakeWeak.set(opts.image, B);
       }
@@ -640,6 +682,7 @@
         sx.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 3; i++) {
           if (!chCvs[i]) continue;
+          if (rScale !== 1) ox.setTransform(1, 0, 0, 1, 0, 0);
           ox.clearRect(0, 0, w, h);
           ox.globalCompositeOperation = 'source-over';
           ox.drawImage(chCvs[i], (w - B.w) * 0.5, (h - B.h) * 0.5, B.w, B.h);
@@ -667,8 +710,13 @@
         ox.globalAlpha = 1;
         ox.clearRect(0, 0, w, h);
         const fnOrSrc = p.draw || p.src || p;
-        if (typeof fnOrSrc === 'function') fnOrSrc(ox, f, w, h);
-        else ox.drawImage(fnOrSrc, 0, 0, w, h);
+        if (typeof fnOrSrc === 'function') {
+          if (rScale !== 1) { ox.save(); setBase(ox); }
+          fnOrSrc(ox, f, drawW, drawH);
+          if (rScale !== 1) ox.restore();
+        } else {
+          ox.drawImage(fnOrSrc, 0, 0, w, h);
+        }
         ox.globalCompositeOperation = 'source-in';
         ox.fillStyle = chCols[i];
         ox.fillRect(0, 0, w, h);
@@ -682,13 +730,18 @@
   function riso(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('riso: ctx must be a 2D canvas context');
     if (!Number.isFinite(f)) throw err('riso: f must be a finite frame number');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? (R === 1 ? ctx.canvas.width - sx0 : Math.round(ctx.canvas.width / R) - sx0) : Math.round(+opts.w);
+    const sh = opts.h == null ? (R === 1 ? ctx.canvas.height - sy0 : Math.round(ctx.canvas.height / R) - sy0) : Math.round(+opts.h);
+    const x = R === 1 ? sx0 : Math.round(sx0 * R);
+    const y = R === 1 ? sy0 : Math.round(sy0 * R);
+    const w = R === 1 ? sw : (opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R)));
+    const h = R === 1 ? sh : (opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R)));
 
-    const stAt = risoAt(f, Object.assign({}, opts, { w }));
-    const sepCv = buildRisoSepCanvas(w, h, f, opts, ctx);
+    const stAt = risoAt(f, Object.assign({}, opts, { w: sw }));
+    const sepCv = buildRisoSepCanvas(w, h, f, opts, ctx, sw, sh, R);
     const inks = (Array.isArray(opts.inks) && opts.inks.length >= 3 ? opts.inks : ['#0078bf', '#ffe800', '#ff48b0'])
       .slice(0, 3).map((c) => parseRgb255(c, 'riso').map((v) => v / 255));
     const paper = parseRgb255(opts.paper || '#f6f1e6', 'riso').map((v) => v / 255);
@@ -717,6 +770,7 @@
 
       gl.uniform1i(u.uTex, 0);
       gl.uniform2f(u.uRes, w, h);
+      gl.uniform1f(u.uRs, R);
       gl.uniform2f(u.uOff0, stAt.offsets[0][0], stAt.offsets[0][1]);
       gl.uniform2f(u.uOff1, stAt.offsets[1][0], stAt.offsets[1][1]);
       gl.uniform2f(u.uOff2, stAt.offsets[2][0], stAt.offsets[2][1]);
@@ -735,6 +789,7 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       ctx.save();
+      if (R !== 1) ctx.scale(1 / R, 1 / R);
       ctx.drawImage(glSt.canvas, 0, 0, w, h, x, y, w, h);
       ctx.restore();
       return Object.assign({ backend: 'webgl' }, stAt);
@@ -745,22 +800,25 @@
     const outImg = ctx.createImageData(w, h);
     const od = outImg.data;
     const cosA = angs.map(Math.cos), sinA = angs.map(Math.sin);
+    const invR = 1 / R;
 
     for (let py = 0; py < h; py++) {
+      const spy = py * invR;
       for (let px = 0; px < w; px++) {
-        const fib = vn2(px * 0.9, py * 0.25, 7) * 0.5 + vn2(px * 0.05, py * 0.05, 9) * 0.5;
+        const spx = px * invR;
+        const fib = vn2(spx * 0.9, spy * 0.25, 7) * 0.5 + vn2(spx * 0.05, spy * 0.05, 9) * 0.5;
         let cr = paper[0] * (0.975 + 0.03 * fib);
         let cg = paper[1] * (0.975 + 0.03 * fib);
         let cb = paper[2] * (0.975 + 0.03 * fib);
 
         for (let i = 0; i < 3; i++) {
           if (gates[i] <= 0.001) continue;
-          const qx = px - stAt.offsets[i][0], qy = py - stAt.offsets[i][1];
-          const sxI = clamp(Math.round(qx), 0, w - 1), syI = clamp(Math.round(qy), 0, h - 1);
+          const qx = spx - stAt.offsets[i][0], qy = spy - stAt.offsets[i][1];
+          const sxI = clamp(Math.round(qx * R), 0, w - 1), syI = clamp(Math.round(qy * R), 0, h - 1);
           const d = sData[(syI * w + sxI) * 4 + i] / 255;
-          const sw = stAt.sweep[i];
-          const reveal = 1 - smoothstep(-6, 6, px - sw);
-          const band = Math.exp(-Math.pow((px - sw) / 22, 2));
+          const swp = stAt.sweep[i];
+          const reveal = 1 - smoothstep(-6, 6, spx - swp);
+          const band = Math.exp(-Math.pow((spx - swp) / 22, 2));
           if (d < 0.002 && band < 0.01) continue;
 
           const gx = (qx * cosA[i] - qy * sinA[i]) / period;
@@ -804,6 +862,7 @@
     'varying vec2 vUv;',
     'uniform sampler2D uCrayon, uWash;',
     'uniform vec2 uRes;',
+    'uniform float uRs;',
     'uniform vec3 uPaper, uWashCol, uCam;',
     'uniform float uResist, uGain, uSoft, uEdge, uGran, uEmboss, uToothScale, uSeed;',
     'float h21(vec2 p){ p = mod(p, 64.0); p = fract(p * vec2(12.345, 45.678)); p += dot(p, p + 19.19); return fract(p.x * p.y); }',
@@ -816,7 +875,7 @@
     '  n += (vn(vec2(px.x / 2.1, px.y / 13.0) + 71.0) - 0.5) * 0.08;',
     '  return n;',
     '}',
-    'vec2 paperQ(vec2 uv){ vec2 sp = uv * uRes; return (sp - uRes * 0.5) / max(0.08, uCam.z) + uCam.xy; }',
+    'vec2 paperQ(vec2 uv){ vec2 sRes = uRes / uRs; vec2 sp = uv * sRes; return (sp - sRes * 0.5) / max(0.08, uCam.z) + uCam.xy; }',
     'float toothRawAt(vec2 uv){',
     '  float L = log(max(0.08, uCam.z)) / 0.6931472 + 1e-5;',
     '  float k = floor(L), f = clamp(L - k, 0.0, 1.0);',
@@ -825,6 +884,7 @@
     '  return mix(toothRaw(q * s0), toothRaw(q * s1 + 37.1), smoothstep(0.0, 1.0, f));',
     '}',
     'void main(){',
+    '  vec2 sRes = uRes / uRs;',
     '  vec2 q = paperQ(vUv);',
     '  float mot = vn(q / 180.0) * 0.6 + vn(q / 60.0 + 9.0) * 0.4;',
     '  vec3 base = uPaper * (0.975 + 0.035 * mot);',
@@ -843,7 +903,7 @@
     '  vec4 wc = texture2D(uWash, vUv);',
     '  float d = wc.a;',
     '  if (d > 0.002) {',
-    '    vec2 pxStep = 6.0 / uRes;',
+    '    vec2 pxStep = 6.0 / sRes;',
     '    float blur = (texture2D(uWash, vUv + vec2(pxStep.x, 0.0)).a + texture2D(uWash, vUv - vec2(pxStep.x, 0.0)).a +',
     '                  texture2D(uWash, vUv + vec2(0.0, pxStep.y)).a + texture2D(uWash, vUv - vec2(0.0, pxStep.y)).a) * 0.25;',
     '    float tide = clamp(d - blur, 0.0, 1.0) * uEdge * 2.2;',
@@ -857,7 +917,7 @@
     '    tr *= mix(1.0, 0.82, clamp(dd - 1.0, 0.0, 1.0) * 4.0);',
     '    c *= tr;',
     '  }',
-    '  vec2 du = vec2(1.0 / uRes.x, 0.0), dv = vec2(0.0, 1.0 / uRes.y);',
+    '  vec2 du = vec2(1.0 / sRes.x, 0.0), dv = vec2(0.0, 1.0 / sRes.y);',
     '  float gx = toothRawAt(vUv + du) - tRaw, gy = toothRawAt(vUv - dv) - tRaw;',
     '  float waxSmooth = 1.0 - 0.55 * wax;',
     '  float lit = 1.0 + (-gx * 0.9 + gy * 0.9) * uEmboss * waxSmooth - (1.0 - tRaw) * 0.035 * waxSmooth;',
@@ -915,7 +975,7 @@
       const tCrayon = mkT(0), tWash = mkT(1);
       gl.activeTexture(gl.TEXTURE0);
 
-      const names = ['uCrayon', 'uWash', 'uRes', 'uPaper', 'uWashCol', 'uCam', 'uResist', 'uGain', 'uSoft', 'uEdge', 'uGran', 'uEmboss', 'uToothScale', 'uSeed'];
+      const names = ['uCrayon', 'uWash', 'uRes', 'uRs', 'uPaper', 'uWashCol', 'uCam', 'uResist', 'uGain', 'uSoft', 'uEdge', 'uGran', 'uEmboss', 'uToothScale', 'uSeed'];
       const u = {};
       for (const n of names) u[n] = gl.getUniformLocation(pr, n);
       crayonGlState = { canvas: cv, gl, pr, vbo, tCrayon, tWash, u };
@@ -926,17 +986,21 @@
     }
   }
 
-  function buildAutoWash(wx, w, h, p, dir, rgb, seed) {
+  function buildAutoWash(wx, pw, ph, sw, sh, R, p, dir, rgb, seed) {
+    if (R !== 1) wx.save();
     wx.setTransform(1, 0, 0, 1, 0, 0);
     wx.globalCompositeOperation = 'source-over';
     wx.globalAlpha = 1;
-    wx.clearRect(0, 0, w, h);
-    if (p <= 0) return;
+    wx.clearRect(0, 0, pw, ph);
+    if (p <= 0) { if (R !== 1) wx.restore(); return; }
+    if (R !== 1) setBase(wx);
 
+    const w = sw, h = sh;
     const colStr = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.88)`;
     wx.fillStyle = colStr;
     if (p >= 1) {
       wx.fillRect(0, 0, w, h);
+      if (R !== 1) wx.restore();
       return;
     }
     wx.beginPath();
@@ -962,30 +1026,46 @@
     }
     wx.closePath();
     wx.fill();
+    if (R !== 1) wx.restore();
   }
 
   function crayonResist(ctx, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('crayonResist: ctx must be a 2D canvas context');
     if (!opts.crayon) throw err('crayonResist: `crayon` layer (canvas or draw callback) is required');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? (R === 1 ? ctx.canvas.width - sx0 : Math.round(ctx.canvas.width / R) - sx0) : Math.round(+opts.w);
+    const sh = opts.h == null ? (R === 1 ? ctx.canvas.height - sy0 : Math.round(ctx.canvas.height / R) - sy0) : Math.round(+opts.h);
+    const x = R === 1 ? sx0 : Math.round(sx0 * R);
+    const y = R === 1 ? sy0 : Math.round(sy0 * R);
+    const w = R === 1 ? sw : (opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R)));
+    const h = R === 1 ? sh : (opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R)));
 
     const crCv = getScratch('crayonSrc', w, h, ctx);
     const wsCv = getScratch('washSrc', w, h, ctx);
     const cx = crCv.getContext('2d'), wx = wsCv.getContext('2d');
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, w, h);
-    if (typeof opts.crayon === 'function') opts.crayon(cx, w, h);
-    else cx.drawImage(opts.crayon, 0, 0, w, h);
+    if (typeof opts.crayon === 'function') {
+      if (R !== 1) { cx.save(); setBase(cx); }
+      opts.crayon(cx, sw, sh);
+      if (R !== 1) cx.restore();
+    } else {
+      cx.drawImage(opts.crayon, 0, 0, w, h);
+    }
 
     const washRgb255 = parseRgb255(opts.washColor || '#2b6cb8', 'crayonResist');
     if (opts.wash) {
       wx.setTransform(1, 0, 0, 1, 0, 0); wx.clearRect(0, 0, w, h);
-      if (typeof opts.wash === 'function') opts.wash(wx, w, h);
-      else wx.drawImage(opts.wash, 0, 0, w, h);
+      if (typeof opts.wash === 'function') {
+        if (R !== 1) { wx.save(); setBase(wx); }
+        opts.wash(wx, sw, sh);
+        if (R !== 1) wx.restore();
+      } else {
+        wx.drawImage(opts.wash, 0, 0, w, h);
+      }
     } else {
-      buildAutoWash(wx, w, h, clamp(opts.washProgress == null ? 1 : +opts.washProgress, 0, 1), opts.washDir || 'right', washRgb255, opts.seed == null ? 1 : +opts.seed);
+      buildAutoWash(wx, w, h, sw, sh, R, clamp(opts.washProgress == null ? 1 : +opts.washProgress, 0, 1), opts.washDir || 'right', washRgb255, opts.seed == null ? 1 : +opts.seed);
     }
 
     const paper01 = parseRgb255(opts.paper || '#fbf6ea', 'crayonResist').map((v) => v / 255);
@@ -1021,6 +1101,7 @@
       gl.uniform1i(u.uCrayon, 0);
       gl.uniform1i(u.uWash, 1);
       gl.uniform2f(u.uRes, w, h);
+      gl.uniform1f(u.uRs, R);
       gl.uniform3f(u.uPaper, paper01[0], paper01[1], paper01[2]);
       gl.uniform3f(u.uWashCol, wash01[0], wash01[1], wash01[2]);
       gl.uniform3f(u.uCam, cam[0], cam[1], cam[2]);
@@ -1035,6 +1116,7 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       ctx.save();
+      if (R !== 1) ctx.scale(1 / R, 1 / R);
       ctx.drawImage(glSt.canvas, 0, 0, w, h, x, y, w, h);
       ctx.restore();
       return { backend: 'webgl' };
@@ -1071,11 +1153,13 @@
     const kz = Math.floor(Lz), fz = smoothstep(0, 1, Lz - kz);
     const s0z = Math.pow(2, kz), s1z = s0z * 2;
     const toothCpu = (qx0, qy0) => lerp(toothRawCpu(qx0 * s0z, qy0 * s0z), toothRawCpu(qx0 * s1z + 37.1, qy0 * s1z + 37.1), fz);
+    const invR = 1 / R;
+    const d6 = Math.max(1, Math.round(6 * R));
 
     for (let py = 0; py < h; py++) {
       for (let px = 0; px < w; px++) {
-        const qx = (px + 0.5 - w * 0.5) / cam[2] + cam[0];
-        const qy = (py + 0.5 - h * 0.5) / cam[2] + cam[1];
+        const qx = ((px + 0.5) * invR - sw * 0.5) / cam[2] + cam[0];
+        const qy = ((py + 0.5) * invR - sh * 0.5) / cam[2] + cam[1];
         const mot = vnf(qx / 180, qy / 180) * 0.6 + vnf(qx / 60 + 9, qy / 60 + 9) * 0.4;
         const pf = 0.975 + 0.035 * mot;
         let r = paper01[0] * pf, g = paper01[1] * pf, b = paper01[2] * pf;
@@ -1097,8 +1181,8 @@
 
         const wd = wData[idx + 3] / 255;
         if (wd > 0.002) {
-          const xl = Math.max(0, px - 6), xr = Math.min(w - 1, px + 6);
-          const yu = Math.max(0, py - 6), yd = Math.min(h - 1, py + 6);
+          const xl = Math.max(0, px - d6), xr = Math.min(w - 1, px + d6);
+          const yu = Math.max(0, py - d6), yd = Math.min(h - 1, py + d6);
           const blur = (wData[(py * w + xl) * 4 + 3] + wData[(py * w + xr) * 4 + 3] + wData[(yu * w + px) * 4 + 3] + wData[(yd * w + px) * 4 + 3]) / (4 * 255);
           const tide = clamp(wd - blur, 0, 1) * edge * 2.2;
           const lo = vnf(qx / 160, qy / 160) * 0.5 + vnf(qx / 55 + 3, qy / 55 + 3) * 0.3 + vnf(qx / 19 + 8, qy / 19 + 8) * 0.2;
@@ -1153,7 +1237,7 @@
     return [lerp(hpr, pcr, burn), lerp(hpg, pcg, burn), lerp(hpb, pcb, burn)];
   }
 
-  function renderGoldLeafField(gx, w, h, sweepU, opts) {
+  function renderGoldLeafField(gx, w, h, sweepU, opts, R) {
     const S = Math.max(18, Math.round(opts.gridSize == null ? 96 : +opts.gridSize));
     const dim = clamp(opts.dim == null ? 0 : +opts.dim, 0, 1);
     const seed = opts.seed == null ? 1 : +opts.seed;
@@ -1167,7 +1251,9 @@
 
     // Base warm gold body capped around ~82% at rest (`gilded-illumination`: gold at rest never hits white)
     const restCap = 1 - 0.30 * dim;
+    if (R != null && R !== 1) gx.save();
     gx.setTransform(1, 0, 0, 1, 0, 0);
+    if (R != null && R !== 1) setBase(gx);
     gx.fillStyle = `rgb(${Math.round(202 * restCap)},${Math.round(156 * restCap)},${Math.round(58 * restCap)})`;
     gx.fillRect(0, 0, w, h);
 
@@ -1278,6 +1364,7 @@
       }
       gx.restore();
     }
+    if (R != null && R !== 1) gx.restore();
   }
 
   function foil(ctx, f, opts = {}) {
@@ -1285,10 +1372,11 @@
     if (!Number.isFinite(f)) throw err('foil: f must be a finite frame number');
     if (!opts.mask) throw err('foil: `mask` (gold-leaf silhouette canvas or draw callback) is required');
 
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     const sweepU = opts.sweepPos != null
       ? clamp(+opts.sweepPos, 0, 1)
@@ -1304,24 +1392,31 @@
       ctx.restore();
     }
 
-    const foilCv = getScratch('foilField', w, h, ctx);
-    const maskCv = getScratch('foilMask', w, h, ctx);
+    const pw = R === 1 ? w : Math.max(1, Math.round(w * R));
+    const ph = R === 1 ? h : Math.max(1, Math.round(h * R));
+    const foilCv = getScratch('foilField', pw, ph, ctx);
+    const maskCv = getScratch('foilMask', pw, ph, ctx);
     const fx = foilCv.getContext('2d'), mx = maskCv.getContext('2d');
 
-    renderGoldLeafField(fx, w, h, sweepU, opts);
+    renderGoldLeafField(fx, w, h, sweepU, opts, R);
 
     mx.setTransform(1, 0, 0, 1, 0, 0);
     mx.globalCompositeOperation = 'source-over';
     mx.globalAlpha = 1;
-    mx.clearRect(0, 0, w, h);
-    if (typeof opts.mask === 'function') opts.mask(mx, f, w, h);
-    else mx.drawImage(opts.mask, 0, 0, w, h);
+    mx.clearRect(0, 0, pw, ph);
+    if (typeof opts.mask === 'function') {
+      if (R !== 1) { mx.save(); setBase(mx); }
+      opts.mask(mx, f, w, h);
+      if (R !== 1) mx.restore();
+    } else {
+      mx.drawImage(opts.mask, 0, 0, pw, ph);
+    }
 
     // Clip gold leaf + light sweep STRICTLY to `mask` so non-gilded pigment areas never receive sweep light!
     fx.save();
     fx.setTransform(1, 0, 0, 1, 0, 0);
     fx.globalCompositeOperation = 'destination-in';
-    fx.drawImage(maskCv, 0, 0, w, h);
+    fx.drawImage(maskCv, 0, 0, pw, ph);
     fx.restore();
 
     ctx.save();

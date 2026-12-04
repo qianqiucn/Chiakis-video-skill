@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>readcheck --min-px fixture — T3.read fontPx &amp; multiline approx</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 4 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+// All 4 canvas blocks are held 0..3.6 s (well above needed reading time), so without --min-px exit is 0.
+// With --min-px 13:
+//   1. explicit_small         : box height 80 px, explicit fontPx=10 -> 10.0 px (not approx) -> TOO SMALL
+//   2. explicit_ok            : box height 40 px, explicit fontPx=24 -> 24.0 px (not approx) -> OK
+//   3. multiline_approx_small : 4 lines (\n-separated), box height 40 px, no fontPx -> 40/4 = 10.0 px (approx) -> TOO SMALL
+//   4. multiline_approx_ok    : 2 lines (\n-separated), box height 60 px, no fontPx -> 60/2 = 30.0 px (approx) -> OK
+T3.register({
+  id: 'canvas_fontpx', start: 0, end: 4, z: 1,
+  init(layer) {
+    this.cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px' }, layer);
+    this.cv.width = 1920; this.cv.height = 1080;
+    this.ctx = this.cv.getContext('2d');
+  },
+  render(t) {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    if (t < 3.6) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '400 10px Consolas, monospace';
+      ctx.fillText('EXPLICIT SMALL', 100, 140);
+      T3.read('explicit_small', 'EXPLICIT SMALL', [100, 100, 500, 180], { fontPx: 10 });
+
+      ctx.font = '700 24px Consolas, monospace';
+      ctx.fillText('EXPLICIT OK', 100, 250);
+      T3.read('explicit_ok', 'EXPLICIT OK', [100, 220, 500, 260], { fontPx: 24 });
+
+      ctx.font = '400 10px Consolas, monospace';
+      ctx.fillText('LINE A', 100, 330);
+      T3.read('multiline_approx_small', 'A1\nA2\nA3\nA4', [100, 320, 500, 360]);
+
+      ctx.font = '700 30px Consolas, monospace';
+      ctx.fillText('TOP ROW', 100, 450);
+      T3.read('multiline_approx_ok', 'TOP\nBOT', [100, 420, 500, 480]);
+    }
+  },
+});
+</script>
+</body>
+</html>

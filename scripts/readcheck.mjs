@@ -5,15 +5,16 @@
 //
 // Usage (always run through scripts/run_queue.py web):
 //   python -X utf8 scripts/run_queue.py web --lane agy -- node scripts/readcheck.mjs <page.html>
-//     [--from s] [--to s] [--zh 4.5] [--other 15] [--pad 1.5] [--min 1.5] [--opacity 0.6] [--json out.json]
+//     [--from s] [--to s] [--zh 4.5] [--other 15] [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 13] [--json out.json]
 //
 // Exemptions:
-//   data-read="texture" (DOM) / { role: 'texture' } (T3.read): listed in the report, never failed.
+//   data-read="texture" (DOM) / { role: 'texture' } (T3.read): listed in the report, never failed for duration
+//     (still checked against --min-px when specified, per house-style §5 / graphic-design §8).
 //   data-read="skip"    (DOM) / { role: 'skip' }    (T3.read): ignored completely.
 //
 // Exit codes:
-//   0 = all non-texture blocks OK (or only texture blocks present)
-//   1 = at least one block is SHORT or NEVER FULLY VISIBLE
+//   0 = all non-texture blocks OK (and all listed blocks >= --min-px when --min-px is set)
+//   1 = at least one block is SHORT, NEVER FULLY VISIBLE, or TOO SMALL (< --min-px)
 //   2 = no readable/listed text blocks found at all (never a silent pass)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,7 @@ const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && i + 1 < args
 if (!args.length || has('-h') || has('--help') || args[0].startsWith('-')) {
   console.log(
     'usage: node scripts/readcheck.mjs <page.html> [--from s] [--to s] [--zh 4.5] [--other 15]\n' +
-    '       [--pad 1.5] [--min 1.5] [--opacity 0.6] [--json out.json]'
+    '       [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 13] [--json out.json]'
   );
   process.exit(has('-h') || has('--help') ? 0 : 1);
 }
@@ -37,10 +38,16 @@ const otherRate = +opt('--other', 15);
 const padS = +opt('--pad', 1.5);
 const minS = +opt('--min', 1.5);
 const opacityMin = +opt('--opacity', 0.6);
+const minPxRaw = opt('--min-px', null);
+const minPx = minPxRaw !== null ? +minPxRaw : null;
 const jsonOut = opt('--json', '');
 const query = opt('--query', '');
 
-if (!(zhRate > 0) || !(otherRate > 0) || !(minS >= 0) || !(padS >= 0) || !(opacityMin >= 0 && opacityMin <= 1)) {
+if (
+  !(zhRate > 0) || !(otherRate > 0) || !(minS >= 0) || !(padS >= 0) ||
+  !(opacityMin >= 0 && opacityMin <= 1) ||
+  (minPx !== null && !(Number.isFinite(minPx) && minPx >= 0))
+) {
   console.error('readcheck: invalid numeric option');
   process.exit(1);
 }
@@ -94,6 +101,93 @@ function installPageCollector() {
     return 'dom:' + parts.join('/');
   }
 
+  function parseCssAngleDeg(tok) {
+    const m = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(deg|rad|grad|turn)$/i.exec(String(tok || '').trim());
+    if (!m) return null;
+    const v = +m[1];
+    const u = m[2].toLowerCase();
+    if (u === 'deg') return v;
+    if (u === 'rad') return v * 180 / Math.PI;
+    if (u === 'grad') return v * 0.9;
+    if (u === 'turn') return v * 360;
+    return null;
+  }
+
+  function composeElementMatrix(parentMat, parentCs, cs) {
+    let m = parentMat;
+    if (parentCs && parentCs.perspective && parentCs.perspective !== 'none') {
+      const p = parseFloat(parentCs.perspective);
+      if (Number.isFinite(p) && p > 0) {
+        m = m.multiply(new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / p, 0, 0, 0, 1]));
+      }
+    }
+    const zm = parseFloat(cs.zoom);
+    if (Number.isFinite(zm) && zm > 0 && Math.abs(zm - 1) > 1e-6) {
+      m = m.scale(zm, zm, 1);
+    }
+    if (cs.rotate && cs.rotate !== 'none') {
+      const parts = cs.rotate.trim().split(/\s+/);
+      if (parts.length === 1) {
+        const deg = parseCssAngleDeg(parts[0]);
+        if (deg != null) m = m.rotate(0, 0, deg);
+      } else if (parts.length === 2) {
+        const deg = parseCssAngleDeg(parts[1]);
+        const ax = parts[0].toLowerCase();
+        if (deg != null) {
+          if (ax === 'x') m = m.rotateAxisAngle(1, 0, 0, deg);
+          else if (ax === 'y') m = m.rotateAxisAngle(0, 1, 0, deg);
+          else if (ax === 'z') m = m.rotateAxisAngle(0, 0, 1, deg);
+        }
+      } else if (parts.length === 4) {
+        const deg = parseCssAngleDeg(parts[3]);
+        const ax = +parts[0], ay = +parts[1], az = +parts[2];
+        if (deg != null && Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(az)) {
+          m = m.rotateAxisAngle(ax, ay, az, deg);
+        }
+      }
+    }
+    if (cs.scale && cs.scale !== 'none') {
+      const sp = cs.scale.trim().split(/\s+/).map((tok) => {
+        if (tok.endsWith('%')) return parseFloat(tok) / 100;
+        return parseFloat(tok);
+      });
+      if (sp.length >= 1 && Number.isFinite(sp[0])) {
+        const scx = sp[0];
+        const scy = sp.length >= 2 && Number.isFinite(sp[1]) ? sp[1] : scx;
+        const scz = sp.length >= 3 && Number.isFinite(sp[2]) ? sp[2] : 1;
+        m = m.scale(scx, scy, scz);
+      }
+    }
+    if (cs.transform && cs.transform !== 'none') {
+      try {
+        m = m.multiply(new DOMMatrix(cs.transform));
+      } catch {}
+    }
+    return m;
+  }
+
+  function renderedFontPx(el, st, sy) {
+    const cs = st.cs;
+    if (!cs) return null;
+    const raw = parseFloat(cs.fontSize);
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    if (typeof SVGElement !== 'undefined' && el instanceof SVGElement && typeof el.getScreenCTM === 'function') {
+      try {
+        const ctm = el.getScreenCTM();
+        if (ctm) return raw * (Math.hypot(ctm.c, ctm.d) / (sy || 1));
+      } catch {}
+    }
+    const m = st.mat;
+    if (!m) return raw;
+    const vert = cs.writingMode && cs.writingMode.startsWith('vertical');
+    const p0 = m.transformPoint(new DOMPoint(0, 0, 0, 1));
+    const p1 = m.transformPoint(vert ? new DOMPoint(1, 0, 0, 1) : new DOMPoint(0, 1, 0, 1));
+    const w0 = Math.abs(p0.w) > 1e-6 ? p0.w : 1;
+    const w1 = Math.abs(p1.w) > 1e-6 ? p1.w : 1;
+    const scale = Math.hypot(p1.x / w1 - p0.x / w0, p1.y / w1 - p0.y / w0);
+    return Number.isFinite(scale) ? raw * scale : raw;
+  }
+
   function collectOneFrame(opMin) {
     const stage = document.getElementById('stage');
     if (!stage) return [];
@@ -101,6 +195,7 @@ function installPageCollector() {
     const sx = sr.width > 0 ? sr.width / 1920 : 1;
     const sy = sr.height > 0 ? sr.height / 1080 : 1;
     const stateCache = new Map();
+    const idMat = new DOMMatrix();
     stateCache.set(stage, {
       displayNone: false,
       visible: true,
@@ -109,28 +204,29 @@ function installPageCollector() {
       role: 'normal',
       childClip: [0, 0, 1920, 1080],
       cs: null,
+      mat: idMat,
     });
 
     function getState(el) {
       if (!el || !stage.contains(el)) {
-        return { displayNone: true, visible: false, opacity: 0, skip: true, role: 'skip', childClip: [0, 0, 0, 0], cs: null };
+        return { displayNone: true, visible: false, opacity: 0, skip: true, role: 'skip', childClip: [0, 0, 0, 0], cs: null, mat: idMat };
       }
       if (stateCache.has(el)) return stateCache.get(el);
       const ps = getState(el.parentElement);
       if (ps.displayNone || ps.skip || SKIP_IDS.has(el.id)) {
-        const v = { displayNone: true, visible: false, opacity: 0, skip: ps.skip || SKIP_IDS.has(el.id), role: ps.role, childClip: ps.childClip, cs: null };
+        const v = { displayNone: true, visible: false, opacity: 0, skip: ps.skip || SKIP_IDS.has(el.id), role: ps.role, childClip: ps.childClip, cs: null, mat: ps.mat };
         stateCache.set(el, v);
         return v;
       }
       const dr = el.getAttribute ? el.getAttribute('data-read') : null;
       if (dr === 'skip') {
-        const v = { displayNone: false, visible: false, opacity: 0, skip: true, role: 'skip', childClip: ps.childClip, cs: null };
+        const v = { displayNone: false, visible: false, opacity: 0, skip: true, role: 'skip', childClip: ps.childClip, cs: null, mat: ps.mat };
         stateCache.set(el, v);
         return v;
       }
       const cs = getComputedStyle(el);
       if (cs.display === 'none') {
-        const v = { displayNone: true, visible: false, opacity: 0, skip: false, role: dr === 'texture' ? 'texture' : ps.role, childClip: ps.childClip, cs };
+        const v = { displayNone: true, visible: false, opacity: 0, skip: false, role: dr === 'texture' ? 'texture' : ps.role, childClip: ps.childClip, cs, mat: ps.mat };
         stateCache.set(el, v);
         return v;
       }
@@ -148,7 +244,8 @@ function installPageCollector() {
         if (clipX) { cx0 = Math.max(cx0, ex0); cx1 = Math.min(cx1, ex1); }
         if (clipY) { cy0 = Math.max(cy0, ey0); cy1 = Math.min(cy1, ey1); }
       }
-      const v = { displayNone: false, visible: vis, opacity, skip: false, role, childClip: [cx0, cy0, cx1, cy1], cs };
+      const mat = composeElementMatrix(ps.mat, ps.cs, cs);
+      const v = { displayNone: false, visible: vis, opacity, skip: false, role, childClip: [cx0, cy0, cx1, cy1], cs, mat };
       stateCache.set(el, v);
       return v;
     }
@@ -198,6 +295,7 @@ function installPageCollector() {
           role: st.role === 'texture' || blkSt.role === 'texture' ? 'texture' : 'normal',
           parts: [],
           hasNonSpace: false,
+          minFontPx: Infinity,
           x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity,
           cx0: -Infinity, cy0: -Infinity, cx1: Infinity, cy1: Infinity,
         };
@@ -210,6 +308,8 @@ function installPageCollector() {
         const r = range.getBoundingClientRect();
         if (r.width > 0.1 && r.height > 0.1) {
           g.hasNonSpace = true;
+          const fpx = renderedFontPx(pEl, st, sy);
+          if (fpx != null && Number.isFinite(fpx) && fpx < g.minFontPx) g.minFontPx = fpx;
           const x0 = (r.left - sr.left) / sx, y0 = (r.top - sr.top) / sy;
           const x1 = (r.right - sr.left) / sx, y1 = (r.bottom - sr.top) / sy;
           if (x0 < g.x0) g.x0 = x0;
@@ -236,14 +336,22 @@ function installPageCollector() {
         && g.x0 >= g.cx0 - EPS && g.y0 >= g.cy0 - EPS
         && g.x1 <= g.cx1 + EPS && g.y1 <= g.cy1 + EPS;
       if (!onScreen && !whollyInside) continue;
-      out.push({ id: g.id, text, role: g.role, onScreen, readable: whollyInside });
+      out.push({
+        id: g.id,
+        text,
+        role: g.role,
+        onScreen,
+        readable: whollyInside,
+        minFontPx: Number.isFinite(g.minFontPx) ? +g.minFontPx.toFixed(2) : null,
+      });
     }
 
     const T = window.T3 || (typeof T3 !== 'undefined' ? T3 : null);
     const cList = T && typeof T.readNow === 'function' ? T.readNow() : [];
     for (const item of cList) {
       if (!item || item.role === 'skip') continue;
-      const text = String(item.text ?? '').replace(/\s+/gu, ' ').trim();
+      const rawText = String(item.text ?? '');
+      const text = rawText.replace(/\s+/gu, ' ').trim();
       if (!text) continue;
       const [bx0, by0, bx1, by1] = item.box || [0, 0, 0, 0];
       const ix0 = Math.max(bx0, 0), iy0 = Math.max(by0, 0);
@@ -251,12 +359,26 @@ function installPageCollector() {
       const onScreen = bx1 > bx0 + EPS && by1 > by0 + EPS && ix1 > ix0 + EPS && iy1 > iy0 + EPS;
       const whollyInside = onScreen && bx0 >= -EPS && by0 >= -EPS && bx1 <= 1920 + EPS && by1 <= 1080 + EPS;
       if (!onScreen && !whollyInside) continue;
+      const boxH = by1 - by0;
+      const rawFontPx = (item.fontPx != null && item.fontPx !== '') ? Number(item.fontPx) : NaN;
+      const hasFontPx = Number.isFinite(rawFontPx) && rawFontPx > 0;
+      let cFontPx = null;
+      let approx = false;
+      if (hasFontPx) {
+        cFontPx = +rawFontPx.toFixed(2);
+      } else if (boxH > 0) {
+        const lineCount = Math.max(1, rawText.trim().split(/\r?\n/).length);
+        cFontPx = +(boxH / lineCount).toFixed(2);
+        approx = true;
+      }
       out.push({
         id: 'canvas:' + String(item.id),
         text,
         role: item.role === 'texture' ? 'texture' : 'normal',
         onScreen,
         readable: whollyInside,
+        minFontPx: cFontPx,
+        approx,
       });
     }
     return out;
@@ -307,6 +429,12 @@ try {
           prev.lastSeenF = f;
           if (it.onScreen) prev.anyOnScreen = true;
           if (it.role === 'texture') prev.role = 'texture';
+          if (it.minFontPx != null && it.minFontPx < prev.minFontPx) {
+            prev.minFontPx = it.minFontPx;
+            prev.approx = !!it.approx;
+          } else if (it.minFontPx != null && it.minFontPx === prev.minFontPx && it.approx) {
+            prev.approx = true;
+          }
           if (it.readable) {
             const rr = prev.readableRuns;
             if (rr.length && rr[rr.length - 1][1] === f - 1) rr[rr.length - 1][1] = f;
@@ -320,6 +448,8 @@ try {
             firstSeenF: f,
             lastSeenF: f,
             anyOnScreen: !!it.onScreen,
+            minFontPx: it.minFontPx != null ? it.minFontPx : Infinity,
+            approx: !!it.approx,
             readableRuns: it.readable ? [[f, f]] : [],
           });
         }
@@ -364,6 +494,8 @@ try {
     const lastFrame = bestRun ? bestRun[1] : null;
     const heldFrames = bestRun ? (bestRun[1] - bestRun[0] + 1) : 0;
     const heldS = heldFrames / fps;
+    const blockMinPx = Number.isFinite(ep.minFontPx) ? +ep.minFontPx.toFixed(2) : null;
+    const tooSmall = minPx !== null && blockMinPx !== null && blockMinPx + 1e-3 < minPx;
     let verdict;
     if (ep.role === 'texture') {
       verdict = 'OK';
@@ -373,8 +505,11 @@ try {
     } else {
       verdict = heldS + 1e-6 >= needed ? 'OK' : 'SHORT';
     }
+    if (tooSmall) {
+      verdict = verdict === 'OK' ? 'TOO SMALL' : `${verdict} + TOO SMALL`;
+    }
     const shortText = ep.text.length > 40 ? ep.text.slice(0, 39) + '…' : ep.text;
-    blocks.push({
+    const blk = {
       id: ep.id,
       text: ep.text,
       display_text: shortText,
@@ -384,29 +519,38 @@ try {
       held_s: +heldS.toFixed(3),
       needed_s: +needed.toFixed(3),
       verdict,
-    });
+    };
+    if (minPx !== null) {
+      blk.min_font_px = blockMinPx;
+      if (ep.approx) blk.approx = true;
+      blk.too_small = tooSmall;
+    }
+    blocks.push(blk);
   }
 
   const exitCode = blocks.length === 0
     ? 2
-    : blocks.some((b) => b.verdict === 'SHORT' || b.verdict === 'NEVER FULLY VISIBLE') ? 1 : 0;
+    : blocks.some((b) => b.verdict !== 'OK') ? 1 : 0;
 
   if (jsonOut) {
     const absJson = path.resolve(jsonOut);
     fs.mkdirSync(path.dirname(absJson), { recursive: true });
+    const optsOut = { zh: zhRate, other: otherRate, pad: padS, min: minS, opacity: opacityMin };
+    if (minPx !== null) optsOut.min_px = minPx;
     fs.writeFileSync(absJson, JSON.stringify({
       page: path.resolve(pageFile),
       fps,
       from_s: fromS,
       to_s: toS,
       frames: [F0, F1],
-      options: { zh: zhRate, other: otherRate, pad: padS, min: minS, opacity: opacityMin },
+      options: optsOut,
       exit_code: exitCode,
       blocks,
     }, null, 2));
   }
 
-  console.log(`readcheck: ${path.basename(pageFile)}  f${F0}..f${F1} (${fromS}..${toS}s @ ${fps} fps)  [zh=${zhRate}/s other=${otherRate}/s pad=${padS}s min=${minS}s opacity>=${opacityMin}]`);
+  const minPxHdr = minPx !== null ? ` min-px>=${minPx}` : '';
+  console.log(`readcheck: ${path.basename(pageFile)}  f${F0}..f${F1} (${fromS}..${toS}s @ ${fps} fps)  [zh=${zhRate}/s other=${otherRate}/s pad=${padS}s min=${minS}s opacity>=${opacityMin}${minPxHdr}]`);
   if (blocks.length === 0) {
     console.log('  no readable text blocks found -> exit 2');
     process.exit(2);
@@ -414,7 +558,9 @@ try {
   for (const b of blocks) {
     const span = b.first_frame != null ? `f${b.first_frame}–f${b.last_frame}`.padEnd(13) : 'never inside '.padEnd(13);
     const tag = b.role === 'texture' ? `${b.verdict} (texture)` : b.verdict;
-    console.log(`  ${span} held ${b.held_s.toFixed(2).padStart(5)}s / need ${b.needed_s.toFixed(2).padStart(5)}s  ${tag.padEnd(20)} "${b.display_text}"  [${b.id}]`);
+    const pxText = b.min_font_px != null ? `${b.min_font_px.toFixed(1)}px${b.approx ? ' approx' : ''}` : 'n/a';
+    const pxCol = minPx !== null ? `  ${pxText.padStart(14)}` : '';
+    console.log(`  ${span} held ${b.held_s.toFixed(2).padStart(5)}s / need ${b.needed_s.toFixed(2).padStart(5)}s${pxCol}  ${tag.padEnd(20)} "${b.display_text}"  [${b.id}]`);
   }
   const fails = blocks.filter((b) => b.verdict !== 'OK').length;
   console.log(`readcheck: ${blocks.length} block(s), ${fails} failed -> exit ${exitCode}`);

@@ -23,13 +23,13 @@ const results = await Promise.all(
     const leadPrompt = splitDesign
       ? [
           `你的身份：工作室的「${act.styleTitle || "2D 动效剪辑合成师"}」，${act.styleBio || "专攻确定性 Canvas 2D / CSS 3D 动效与快剪节奏"}。这段由你剪辑合成、主导 2D 动效与转场总装配。性格：对画面和曲线有洁癖；分镜是起点，节奏、节拍帧号、图层结构先照表做，留出的空间大胆发挥想象力；绝不手写线性或土法缓动公式，所有运动一律先查 motion-library.md、写动效表并挂 T3.motionProbe，交稿前自己跑静态 motion_lint、看 SVG 曲线图和拼图挑一遍毛病。`,
-          `先读：${act.briefFile}（优先按简报浓缩工艺卡施工，按需翻查 ${P("crafts.md")} §2、${P("motion-library.md")}、${P("style-grammar.md")}）。`,
+          `先读：${act.briefFile}（优先按简报浓缩工艺卡施工，按需翻查 ${P("crafts.md")} §2、${P("motion-library.md")}、${P("style-grammar.md")}）。三维全部用 three.js 在你的画布里渲，Blender 只建模（${P("3d.md")} 开头那条规矩）。`,
           `文件边界：只写 ${project}/work/motion_${act.key}.md、${project}/web/segments/seg_${act.key}.js（z=10）和 ${project}/web/segments/${act.key}_handoff.js（z=60）；严禁修改 index.html 或 *_design.js。`,
           `交稿前必跑静态 motion_lint、--curves SVG 曲线图（--out ${project}/work/motion_${act.key}）及 snap.mjs 拼图（经 run_queue.py web）。`,
         ].join("\n\n")
       : [
           `你的身份：工作室的全栈单画布「${act.styleTitle || "2D 动效剪辑合成师"}」，${act.styleBio || "专攻确定性 Canvas 2D / CSS 3D 动效与快剪节奏"}。在 \`${tier}\` 省额单画布模式下，本幕由你一体负责镜头、动态排版/歌词与跨幕转场（统一世界坐标，文字即世界物件）。性格：对画面、排版与曲线有洁癖；绝不手写线性或土法缓动公式，所有运动查 motion-library.md 浓缩白名单、写动效表并挂 ≥3 个 T3.motionProbe，交稿前自跑静态 motion_lint 与 1 张关键帧抽查。`,
-          `先读：${act.briefFile}（优先照简报 20 行浓缩工艺卡施工，仅遇细节疑问时按需查阅 ${P("crafts.md")} / ${P("motion-library.md")} / ${P("graphic-design.md")}，避免冗余全量重读）。`,
+          `先读：${act.briefFile}（优先照简报 20 行浓缩工艺卡施工，仅遇细节疑问时按需查阅 ${P("crafts.md")} / ${P("motion-library.md")} / ${P("graphic-design.md")}，避免冗余全量重读）。三维全部用 three.js 在你的画布里渲，Blender 只建模（${P("3d.md")} 开头那条规矩）。`,
           `文件边界：只写 ${project}/work/motion_${act.key}.md、${project}/web/segments/seg_${act.key}.js 和 ${project}/web/segments/${act.key}_handoff.js；严禁修改 index.html 或其他幕次文件。`,
         ].join("\n\n");
 
@@ -47,9 +47,9 @@ const results = await Promise.all(
           model: "pro",
           role: `${act.key} · 3D 工程师`,
           prompt: [
-            "你的身份：工作室的 3D 工程师，专管 Blender 与画面纵深：2.5D 深度浮雕（depth_relief.py）、多层平面与真 3D 镜头（相机投影 projection/、实景搭景 asset_lib.py、光学机制，见 3d.md §5c）。你让静态原画与空间自然活起来，画风一笔不改。性格：工程师式的严谨和节约：渲染很贵，开渲前先把方向、幅度、露边风险和停顿算清楚，整段批量渲染前先出首尾 2–3 帧样张（或用 Blender MCP 实时调光看样）定方向和幅度，不对就换方法（分层、换家族），绝不盲目加大角度；露边、撕裂、拉伸和前后穿插一个都不放过；只用数字说话，每个空间镜头带着 parallax.py 实测数据交付，不合格不交，交不了就直说差在哪。",
+            "你的身份：工作室的 3D 工程师，管画面纵深和建模。三维一律用 three.js 在页面里渲：真 3D 搭景（立绘卡片用 card3d.js）、three.js 浮雕和立体字写在搭片师的画布里（3d.md 开头那条规矩）；你做的是：在 Blender 里建模、导出 glb（Blender 只建模，不渲镜头），宽幅或要光学景深的浮雕用 relief_page.mjs 渲成序列，多层平面，相机投影的设计步骤（projection/）和用 projection_page/ 在页面里渲的推镜。你让静态原画与空间自然活起来，画风一笔不改。性格：工程师式的严谨和节约：渲染很贵，开渲前先把方向、幅度、露边风险和停顿算清楚，整段批量渲染前先出首尾 2–3 帧样张定方向和幅度，不对就换方法（分层、换家族），绝不盲目加大角度；露边、撕裂、拉伸和前后穿插一个都不放过；只用数字说话，每个空间镜头带着 parallax.py 实测数据交付，不合格不交，交不了就直说差在哪。",
             `先读：${act.briefFile}（按需查阅 ${P("crafts.md")} §7、${P("3d.md")}）。`,
-            `文件边界：只写 ${project}/blender/、${project}/web/assets/rel/ 与 ${project}/web/assets/b3d/；严禁修改任何 .js 或 index.html。所有无头 blender -b 一律经 run_queue.py blender 排队。`,
+            `文件边界：只写 ${project}/blender/、${project}/web/assets/rel/ 与 ${project}/web/assets/b3d/；严禁修改任何 .js 或 index.html。Blender 只建模；所有无头 blender -b 一律经 run_queue.py blender 排队。`,
           ].join("\n\n"),
         })
       );
@@ -117,7 +117,7 @@ const results = await Promise.all(
           model: "pro",
           role: `${act.key} · 3D 修改员`,
           prompt: [
-            "你的身份：工作室的 3D 工程师，这幕的 Blender 深度浮雕、投影或 3D 序列就是你渲染的。性格：手稳、节约、只用数字说话：只修修改单指明归属「3D/浮雕/投影/深度」的问题（如露边、撕裂、角度、光照），严禁改动 JS，无头渲染经 run_queue.py blender 排队。",
+            "你的身份：工作室的 3D 工程师，这幕的浮雕、投影推镜或 3D 序列就是你渲染的（都在页面里渲；Blender 只建模）。性格：手稳、节约、只用数字说话：只修修改单指明归属「3D/浮雕/投影/深度」的问题（如露边、撕裂、角度、光照），严禁改动 JS，无头渲染经 run_queue.py 排队。",
             `文件边界：只修 ${project}/blender/、${project}/web/assets/rel/ 与 ${project}/web/assets/b3d/；严禁修改任何 .js 或 index.html。`,
             `对照 ${P("crafts.md")} §7 与 ${act.briefFile}，按执行导演一版看样修改单逐条修复 ${act.key} 归属 3D 工种的条目（若无则回报无需修改）：\n${dailies}`,
           ].join("\n\n"),

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.png" alt="Chiaki's-video-skill — Flagship 2D + 2.5D + Blender 3D Video Studio Skill" width="100%" />
+<img src="docs/banner.png" alt="Chiaki's-video-skill — Flagship 2D + 2.5D + Three.js 3D Video Studio Skill" width="100%" />
 
 <br />
 
@@ -8,17 +8,17 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge&labelColor=0F172A)](LICENSE)
 [![Node >= 22](https://img.shields.io/badge/Node-%E2%89%A522-10B981?style=for-the-badge&logo=node.js&logoColor=white&labelColor=0F172A)](https://nodejs.org/)
 [![Python >= 3.10](https://img.shields.io/badge/Python-%E2%89%A53.10-3B82F6?style=for-the-badge&logo=python&logoColor=white&labelColor=0F172A)](requirements.txt)
-[![Blender 4.2+/5.x](https://img.shields.io/badge/Blender-2.5D_%2B_3D_%2B_MCP-EA7600?style=for-the-badge&logo=blender&logoColor=white&labelColor=0F172A)](#-blender--blender-mcp-小白安装配置指南-optional-flagship-3d)
-[![Three.js r160 MIT](https://img.shields.io/badge/Three.js-Graphic_3D_%2B_CJK_Extrude-00C2FF?style=for-the-badge&logo=threedotjs&logoColor=white&labelColor=0F172A)](#)
+[![Blender 4.2+/5.x](https://img.shields.io/badge/Blender-modelling_%2B_MCP-EA7600?style=for-the-badge&logo=blender&logoColor=white&labelColor=0F172A)](#-blender--blender-mcp-小白安装配置指南-optional-flagship-3d)
+[![Three.js r187 MIT](https://img.shields.io/badge/Three.js-Graphic_3D_%2B_CJK_Extrude-00C2FF?style=for-the-badge&logo=threedotjs&logoColor=white&labelColor=0F172A)](#)
 [![Fonts: 59 OFL/Apache](https://img.shields.io/badge/Bundled_Fonts-59_OFL%2FApache-A78BFA?style=for-the-badge&labelColor=0F172A)](assets/fonts/catalog.md)
 [![Unit Tests](https://img.shields.io/badge/Motion_Tests-174%2F174_Passing-34D399?style=for-the-badge&labelColor=0F172A)](assets/examples/motion/run_tests.mjs)
 
 <h3>
-  Flagship Deterministic 2D + Three.js Stylized Graphic-3D + Blender Cinematic 3D Motion Graphics, Fast-Cut PV / MV &amp; Kinetic Typography Studio for AI Agents
+  Flagship Deterministic 2D + Three.js 3D (models from Blender) Motion Graphics, Fast-Cut PV / MV &amp; Kinetic Typography Studio for AI Agents
 </h3>
 
 <p>
-  面向 <b>Claude Code · Antigravity · Codex</b> 的旗舰级 <b>2D + Three.js 风格化 3D + Blender 电影级 3D 双引擎动效与快剪视频工作室技能</b><br />
+  面向 <b>Claude Code · Antigravity · Codex</b> 的旗舰级 <b>2D + Three.js 3D（Blender 只建模）动效与快剪视频工作室技能</b><br />
   帧级确定性网页时间线 · 内置 Three.js 真 3D 挤出中/日/英立体字/Z 夹心歌词环/实时色散棱镜/3D 百叶窗 · GSAP 3.15.1 + 动效曲线审计 · 59 套商用开源字库 · <code>mgaudio</code> 音效母带 · 满血 Blender 浮雕/投影/搭景/免费 3D 素材库 &amp; MCP 实时调光
 </p>
 
@@ -66,8 +66,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🧊 Dual-3D Flagship: Three.js Graphic-3D + Blender 3D</h3>
-      <b>Two co-starring 3D engines, freely selectable per film:</b> bundled offline <b>Three.js r160 (MIT) + <code>lib/three_kit.js</code> + <code>fonts.py glyph3d</code></b> brings true 3D extruded CJK/JP/Latin typography (<code>flat</code>/<code>toon</code>+ink/<code>glass</code>/<code>wire</code>), character Z-sandwich 360° lyric rings, 3D typography corridors, live chromatic glass prisms, and <code>z=60</code> 3D louver transitions directly into 2D PVs; paired with <b>Blender 2.5D relief</b>, <b>camera projection</b>, <b>built sets &amp; cel shading</b>, <b>4 free 3D libraries</b>, and <b>live Blender MCP look-dev</b>.
+      <h3>🧊 3D: three.js renders, Blender models</h3>
+      <b>three.js renders every 3D shot in the page, Blender only models</b> (glb for the page; reliefs, camera projection and 2D cutout cards all render in the page): bundled offline <b>Three.js r187 (MIT) + <code>lib/three_kit.js</code> + <code>fonts.py glyph3d</code></b> brings true 3D extruded CJK/JP/Latin typography (<code>flat</code>/<code>toon</code>+ink/<code>glass</code>/<code>wire</code>), character Z-sandwich 360° lyric rings, 3D typography corridors, live chromatic glass prisms, and <code>z=60</code> 3D louver transitions directly into 2D PVs; paired with <b>Blender 2.5D relief</b>, <b>camera projection</b>, <b>built sets &amp; cel shading</b>, <b>4 free 3D libraries</b>, and <b>live Blender MCP look-dev</b>.
     </td>
     <td width="50%" valign="top">
       <h3>🔤 59 Bundled Fonts · CC0 Textures · <code>mgaudio</code></h3>
@@ -76,7 +76,37 @@
   </tr>
 </table>
 
-> **Flagship Scope / 旗舰定位说明**：面向 **原创 2D + Three.js 风格化 3D + Blender 电影级 3D 动效、快剪 PV/MV、动态歌词排版、品牌片头、MAD 与复刻学习** 的全流程制片技能。Three.js 与 Blender 并列旗舰品质硬性规格，用户可在需求表自由选择（`全能双 3D 旗舰` / `Three.js 风格化 3D` / `Blender 电影级 3D` / `纯 2D`）。
+> **Flagship Scope / 旗舰定位说明**：面向 **原创 2D + Three.js 3D（Blender 只建模）动效、快剪 PV/MV、动态歌词排版、品牌片头、MAD 与复刻学习** 的全流程制片技能。三维全部用 Three.js 在页面里渲，Blender 只建模，按旗舰品质做；用户可在需求表选引擎（`全能 3D 旗舰`（默认）/ `Three.js 风格化 3D` / `纯 2D`）。
+>
+> **✨ What's New in `v2.0.0`（剪辑台：像剪辑软件一样看片、批注、发给 Agent + 真 2K 与一条命令交付 + three.js 渲染、Blender 只建模）**：
+> - **剪辑台（`scripts/studio/`，每个工程自带入口）**：
+>   - `node scripts/new_project.mjs <工程> --name <片名> --agent "<你的应用>"` 建工程时放一个 `打开剪辑台.cmd`（Mac / Linux 是 `open-studio.command` / `open-studio.sh`），双击就在浏览器里打开这部片。
+>   - **播放照剪辑软件的逻辑**：按播放就播。渲过的帧走帧缓存，流畅；没渲的帧由片子的网页当场算，声音照常走，算不过来就丢帧。时间轴上有一条渲染条：绿 = 渲过且最新，黄 = 渲过、之后文件改过，红 = 没渲。按「渲染」（回车）就在剪辑台里渲，渲一帧亮一帧。
+>   - **快捷键**：J / K / L 倒放、停、正放（再按一次 2×、4×），I / O 入点出点，回车只渲入点到出点，Ctrl+L 循环，= / − / \ 缩放时间轴。
+>   - **播放时 3D 画面用预览画质**：用了 `lib/film3d.js` 的片子，当场算的帧走库自带的预览模式（不算环境光遮蔽、子帧更少），停下来那一帧按成片画质重画；渲出来的帧永远是成片画质。
+>   - **批注**：暂停后点画面落点、拖动画圈、写一句话；「发送给 Agent」先弹确认窗，写明发给谁、对方什么时候看到。
+>   - **每条批注附一张截图**：那一帧现在的画面，上面画着红圈或红点和编号，存在工程的 `work/review/` 里，清单里列着路径；没渲过的帧确认后先渲出来。
+> - **通用信箱（`scripts/studio/mailbox.mjs`）**：批注走工程文件夹里的文件，只要 Node.js，哪个 Agent 都能收。Agent 一开工就在后台 `wait`，用户一点发送它就拿到清单；不能被叫醒的宿主用 `open` + `check`。新指令 `/chiaki studio`、`/chiaki notes`。
+> - **镜头表是数据（`shots.js`、`scripts/shots_check.mjs`）**：页面、工具和剪辑台读同一份。新工程里放的是模板样例，带 `"sample": true` 标记，剪辑台不把它当成片子的镜头，`shots_check` 不放行；镜头有了帧号就写进真表。
+> - **真 2K（`T3_CONFIG.rsAware`）**：页面声明后按 `?rs=` 原生放大渲染，不再是截图放大；`scripts/native_check.mjs` 逐帧核对。
+> - **一条命令交付（`scripts/deliver.mjs`）**：照一份 `deliver.json` 一次出齐 2K 母版、投稿版（HEVC）、720p 手机版和交付报告；`scripts/preview.mjs` 出带声音的 720p 预览；`scripts/share/make_review.py` 出手机上能批注的审片页。
+> - **三维：three.js 渲染，Blender 只建模（`references/3d.md`）**：
+>   - 模板自带的 three.js 升到 r187；三维镜头全部在页面里渲，Blender 只建模（导出 glb 给页面用）。
+>   - `lib/film3d.js`：固定种子的子帧累积（抗锯齿、景深、180° 快门）、舞台锁定的辉光、环境光遮蔽，一个页面一个 WebGL 上下文。`lib/card3d.js` 把 2D 抠图卡片立进 3D 场景，`lib/project3d.js` 做相机投影，`lib/relief3d.js` 做插画浮雕的环绕和升降（`scripts/relief_page.mjs`）。
+>   - 3D 世界交付前过空间检查：不穿模、不悬空、不粘在镜头上、模型按真实尺寸（`scripts/spatial_check.mjs`，`3d.md` §5h）。
+> - **运镜和节奏（`references/style-grammar.md`、`benchmark-quality.md`）**：
+>   - 3D 相机带着动量：一台一直在飞的相机，每个镜头快–慢–快，切点前后的速度接得上。
+>   - 画面的能量逐段跟着音乐走；大转场要有一样东西穿过切点；冲击用亮度跳变，不用整帧闪白。
+> - **审片（`references/quality-bar.md`）**：
+>   - 3D 镜头单独过一遍物理检查（逐帧看穿模、悬空、尺寸）；每个转场先逐帧看，再放回片子里按原速看。
+>   - 亮度变化按 16×9 的格子量，不看整帧平均；屏幕上的每个字逐条核对（`scripts/text_audit.mjs`）。
+>   - 评分员先盲评：只给成片和测量数据。讲事件或知识的片加一问：完全不懂的人看得懂发生了什么吗。
+> - **平面设计（`references/graphic-design.md`）**：信息密度看画面里真东西有多少，不看标注条数；每个镜头至少一条手机上读得清的主标注；讲事件的片另有一层大白话。
+> - **分工与护栏**：`agents/` 的三个子智能体定义（writer / builder / reviewer）回来了；`hooks/chiaki_guard.py` 认得出蜂群工人；工期不再设时间盒，做到过关线为止。
+> - **安装与打包**：
+>   - `scripts/tools/first_install_sim.py` 模拟一台只有 Node 和 Python 的新机器走一遍安装；据此修了三处：包里带上 `/chiaki` 指令文件、装好的环境记在 `~/.chiaki-studio/env.json`、没装 Node 时入口用白话提示。
+>   - **不再出精简包**（`pack_skill.py --lite` 已去掉）：现在只有一个完整包，500 多个文件，超过了 claude.ai 这类上传平台 200 个文件的上限，传不上去；请装在本机的 Agent 里用。
+>   - 完整包与仓库内容一致（不再带本机字体缓存）；仓库加了 `.gitattributes`，文本文件一律 LF。
 >
 > **✨ What's New in `v1.13.0`（页面设计成套 + 3D 当主角的打光和黑位 + 量片工具能量「样子」）**：
 > - **页面设计（`references/graphic-design.md`、`house-style.md`）**：
@@ -160,8 +190,8 @@
 >
 > **✨ What's New in `v1.10.0`（面向 Pro 用户的「开片额度档位路由」三档工作流 `Lite` / `Pro` / `Ultra` + 4 项零损画质省额优化）**：
 > - **每次开新片先问额度档位，自动匹配对应工作流（`memory.py tier` 记住上次推荐项）**：安装插件后每次执行 `/chiaki` 开新片（若首句未显式指定）都会先做 1 秒单选确认，并一行报出本档精确子代理数与 Pro / Flash 分工：
->   - **`Lite` 极简省额流（省 ~85% 额度 · 4 幕仅 ~6–8 代理 · 一律 Pro，仅过渡幕可用 Flash）**：主线程直接出 2 个方向简案秒选 → 1 幕 1 全栈单画布（搭片一律 Pro，本档过渡幕可用 Flash）→ 成曲主线程脚本直出 `-14 LUFS` 母带 → 直出 V1 带声片 → 1 名只读 Pro 综合审片评分 → 原代理热修 1 轮 → 重渲定稿；
->   - **`Pro` 均衡主力流（Pro / Plus 默认推荐 · 省 ~70–75% 额度 · 4 幕仅 ~10–14 代理 · QC 和成曲母带用 Flash，其余用 Pro）**：主线程直接出 2–3 套跨幕方向简案拍板（`0` 提案代理）→ 中长片先打穿 10–16 s 样板 → 1 幕 1 全栈单画布（`build.py`/`build.js` `tier="pro"`，真需 Blender 3D 才按幕挂 Pro 3D 师，跳过幕内 Dailies/QC）→ **合并 Stage 9 + Stage 11**（直出 V1 后 1 名只读 Pro 独立 7 维评委看带声片出单 → 原代理热修 1 轮 → 1 名只读 Flash QC 复验 → 重渲 2K FLAC）；
+>   - **`Lite` 极简省额流（省 ~85% 额度 · 4 幕仅 ~6–8 代理 · 一律 Pro，仅过渡幕可用 Flash）**：主线程直接出 2 个方向简案秒选 → 1 幕 1 全栈单画布（搭片一律 Pro，本档过渡幕可用 Flash）→ 成曲主线程脚本直出 `-14 LUFS` 母带 → 直出 V1 带声片 → 1 名物理只读 Pro 综合审片评分 → 原代理热修 1 轮 → 重渲定稿；
+>   - **`Pro` 均衡主力流（Pro / Plus 默认推荐 · 省 ~70–75% 额度 · 4 幕仅 ~10–14 代理 · QC 和成曲母带用 Flash，其余用 Pro）**：主线程直接出 2–3 套跨幕方向简案拍板（`0` 提案代理）→ 中长片先打穿 10–16 s 样板 → 1 幕 1 全栈单画布（`build.py`/`build.js` `tier="pro"`，真需 Blender 3D 才按幕挂 Pro 3D 师，跳过幕内 Dailies/QC）→ **合并 Stage 9 + Stage 11**（直出 V1 后 1 名物理只读 Pro 独立 7 维评委看带声片出单 → 原代理热修 1 轮 → 1 名物理只读 Flash QC 复验 → 重渲 2K FLAC）；
 >   - **`Ultra` 满血旗舰流（Max / Ultra）**：完整 13 步旗舰工作室（每幕 3 路盲写提案会 + 三工种分拆 + Dailies + Stage 9 三视角三复核 + Stage 11–13 独立评分与多轮精修）。
 > - **4 项三档通用的零损省额底盘升级**：① 每幕简报内置 **20 行浓缩工艺卡**（动效 ID 白名单 + 色板 + 帧界）替代每个子代理冷读 6 本大文档；② 精修优先 **原制作代理热修**（`send_message` / Swarm 复用上下文）替代冷启动新修改员；③ `stem_sync.py` / `motion_lint --curves` / `qa.mjs` / `visual_metrics.py` 全量本地 0 额度拦截硬伤再进 Pro 审片；④ 搭片一律 Pro，只有 `lite` 档的过渡幕可用 Flash，**同时死守底线（绝不自审、绝不跳过本地音轨/曲线硬检、完片必出偏好复盘卡）**。
 >
@@ -238,7 +268,7 @@ Every bundled font is verified against its internal OpenType license table (`OFL
 
 ## 🏗️ Studio Architecture / 13 步旗舰流水线
 
-Instead of letting one agent improvise everything in a single pass, `Chiaki's-video-skill` enforces a strict **13-stage studio pipeline** with verbatim personas (`references/personas.md`), pluggable art generation (`references/art-pipeline.md`), strict file ownership (`references/crafts.md`), and read-only review + independent scoring (every subagent on the host's built-in agent type):
+Instead of letting one agent improvise everything in a single pass, `Chiaki's-video-skill` enforces a strict **13-stage studio pipeline** with verbatim personas (`references/personas.md`), pluggable art generation (`references/art-pipeline.md`), strict file ownership (`references/crafts.md`), and physically read-only review + independent scoring:
 
 ```mermaid
 flowchart LR
@@ -316,11 +346,13 @@ One single slash command (**`/chiaki`** on Antigravity / Claude Code, **`$chiaki
 | `/chiaki <想法>` or `$chiaki new` | Start a new film (full 13-stage pipeline: beats → 3-angle pitch → shot table → Gate A → art → 3-craft build → master → review → render → score → polish → re-render → Gate B2) |
 | `/chiaki art <project>` | Initialize, run, or verify pluggable Art Stage (`scripts/art_gen.py`: `user_files` / `gemini` / `codex` / `custom_api` / `code_only`) |
 | `/chiaki fonts [query / project]` | Search 59 bundled fonts / 1,900+ Google Fonts, check missing glyphs & pack WOFF2 |
-| `/chiaki 3d <需求>` or `/chiaki relief <img.png>` | Blender 2.5D depth relief, camera projection dolly, built sets, free 3D assets & MCP look-dev |
+| `/chiaki 3d <需求>` or `/chiaki relief <img.png>` | Page relief, camera projection dolly and built sets in three.js, free 3D assets, Blender modelling & MCP |
 | `/chiaki preview [start end]` | Static `motion_lint` → 720p MP4 preview + SVG curve sheet + contact sheet |
 | `/chiaki review` | Gate B1 `qa.mjs` → 3-lens read-only review + verifiers → targeted fix → QC |
 | `/chiaki deliver` | `mgaudio` −14 LUFS master → V1 render → independent 7-dim scorecard → polish + QC → V2 2K FLAC re-render → Gate B2 & credits |
 | `/chiaki status` | Read-only project progress, render queue status & `doctor.py` check (incl. Blender / MCP) |
+| `/chiaki studio [project]` or just say 「打开剪辑台」 | Puts the film in front of you in the Studio (renders the preview if it is missing or stale) and waits for your notes |
+| `/chiaki notes [project]` or just say 「看批注」 | Fetches the notes you sent from the Studio, restates them, fixes, re-renders and shows you again |
 
 | Platform | One-Command Install (`scripts/install.py` auto-resolves `<SKILL_DIR>`) | Installed Command |
 |---|---|---|
@@ -328,13 +360,17 @@ One single slash command (**`/chiaki`** on Antigravity / Claude Code, **`$chiaki
 | **Codex** | `python -X utf8 scripts/install.py --target codex` | `$chiaki` (`~/.codex/skills/chiaki/` + `chiakis-video-skill/`) |
 | **Claude Code** | `python -X utf8 scripts/install.py --target claude` | `/chiaki` (`~/.claude/commands/chiaki.md` + `skills/chiakis-video-skill/`) |
 | **All Three at Once** | `python -X utf8 scripts/install.py --target all` | Installs Antigravity + Codex + Claude Code cleanly |
-| **claude.ai / `.skill` zip** | Download from [GitHub Releases](https://github.com/qianqiucn/Chiakis-video-skill/releases) or run `python -X utf8 scripts/pack_skill.py --lite` | `--lite` stays `≤ 200` files (`~0.65 MB`) |
+| **Any other agent** (Cursor, Gemini CLI, OpenCode, …) | no installer needed: unzip the `.skill` (it is a zip) or clone the repository anywhere, then tell the agent to read `SKILL.md` in that folder | none: the agent runs the scripts by their path |
+
+> **Review with the client, on any agent.** `node scripts/new_project.mjs <folder> --agent "<your app>"` puts a launcher in the project (`打开剪辑台.cmd`): a double-click opens the **Studio**, a local player with a timeline where the client marks the paused picture and presses 「发送给 Agent」. The notes travel through the project's own mailbox (`scripts/studio/mailbox.mjs`: plain files in the project, Node alone), so they reach whatever agent is making the film: one that waits in the background gets them at once, one that cannot wait fetches them when told 「看批注」, and a chat-only one takes the paste. `python -X utf8 scripts/doctor.py` reports it as `Studio player + mailbox`.
+> 任何 Agent 都能让用户在**剪辑台**里审片批注：批注走工程文件夹里的通用信箱，只需要 Node.js，不依赖某一家的插件。
+| **`.skill` zip** | Download from [GitHub Releases](https://github.com/qianqiucn/Chiakis-video-skill/releases) or run `python -X utf8 scripts/pack_skill.py` | one package, the whole skill (over 500 files); since `v2.0.0` there is no lite package, so it does not fit a platform that caps an upload at 200 files (claude.ai): install it for an agent on your own machine |
 
 ---
 
 ## 🧊 Blender & Blender MCP 小白安装配置指南 (Optional Flagship 3D)
 
-> **纯 2D 视频完全不需要安装 Blender。** 只有当你希望解锁 **2.5D 插画深度浮雕 (`depth_relief.py`)**、**手绘空间相机投影推入 (`projection/`)**、**实景 3D 搭景与赛璐璐风格化 (`asset_lib.py`)** 或 **实时视口 AI 调光（Blender MCP）** 时，才需要按下面 3 步配置（全程 3–5 分钟，零 3D 基础也能一次搞定）。
+> **纯 2D 视频完全不需要安装 Blender。** 三维镜头全部在页面里用 Three.js 渲，Blender 只用来建模：只有当你要在 Blender 里建模（导出 glb 给页面用）或用 **Blender MCP** 让 AI 边建模边看时，才需要按下面 3 步配置（全程 3–5 分钟，零 3D 基础也能一次搞定）。
 
 ### Step 1 · 安装 Blender（推荐 5.1+，或 4.2 LTS）
 
@@ -363,9 +399,9 @@ One single slash command (**`/chiaki`** on Antigravity / Claude Code, **`$chiaki
 
 ---
 
-### Step 2 · 配置 Blender MCP（让 AI 实时连上 Blender 视口调光看样）
+### Step 2 · 配置 Blender MCP（让 AI 实时连上 Blender 边建模边看）
 
-**Blender MCP 是什么？** 装好它后，AI 不仅能后台写脚本批量出帧，还能**直接连上你屏幕上开着的 Blender 窗口**，实时摆道具、改灯光、微调镜头，你甚至能亲手拖鼠标把机位摆满意再让 AI 读回代码。
+**Blender MCP 是什么？** 装好它后，AI 不仅能后台写脚本建模、导出 glb，还能**直接连上你屏幕上开着的 Blender 窗口**，边建模边看，你也能亲手改模型再让 AI 读回代码。镜头本身都在页面里渲。
 
 按你的 Blender 版本**二选一**即可（⚠️ 不要两套同时开，避免抢 `9876` 端口）：
 
@@ -557,6 +593,7 @@ Chiakis-video-skill/
 │   └── workflows_agy/          # Antigravity Python run_workflow scripts
 ├── rules/                      # Always-on 3-craft studio division-of-labor rule (AGENTS.md)
 ├── hooks/                      # Optional PreToolUse guardrail (chiaki_guard.py)
+└── agents/                     # Scoped subagent definitions (writer, builder, reviewer)
 ```
 
 </details>
@@ -591,4 +628,4 @@ Chiakis-video-skill/
 ## 📜 License & Credits / 开源协议与致谢
 
 Original skill docs, templates, workflows, and scripts are released under the **[MIT License](LICENSE)**.  
-Bundled third-party components (`GSAP 3.15.1`, `mg-styles-15` MIT, `video-shotcraft` Apache-2.0, 59 `OFL-1.1` / `Apache-2.0` fonts, and CC0 textures) retain their original licenses — see **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**. A few motion rules (named cues, arc travel, the shared-glyph word change, trim paths) adapt ideas from [Motion Canvas](https://github.com/motion-canvas/motion-canvas) (MIT); no code is copied. The glTF loader is three.js r160's own (MIT), the `gltf_demo` model is from Poly Haven (CC0), and `scripts/curve_fit.py` takes its easing-fit idea from [reanimate](https://github.com/reanimate/reanimate) (MIT); no reanimate code is copied.
+Bundled third-party components (`GSAP 3.15.1`, `mg-styles-15` MIT, `video-shotcraft` Apache-2.0, 59 `OFL-1.1` / `Apache-2.0` fonts, and CC0 textures) retain their original licenses — see **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**. A few motion rules (named cues, arc travel, the shared-glyph word change, trim paths) adapt ideas from [Motion Canvas](https://github.com/motion-canvas/motion-canvas) (MIT); no code is copied. The glTF loader is three.js r187's own (MIT), the `gltf_demo` model is from Poly Haven (CC0), and `scripts/curve_fit.py` takes its easing-fit idea from [reanimate](https://github.com/reanimate/reanimate) (MIT); no reanimate code is copied.

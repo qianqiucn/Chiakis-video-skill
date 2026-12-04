@@ -50,6 +50,7 @@
   }
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEG = Math.PI / 180;
   const TAU = Math.PI * 2;
   const LUT_SCALE = 4; // 0.25 px radial LUT resolution
@@ -106,21 +107,23 @@
   }
 
   function resolveRect(ctx, o, api) {
+    const R = rs();
     const x = o.x == null ? 0 : o.x;
     const y = o.y == null ? 0 : o.y;
-    const w = o.w == null ? ctx.canvas.width : o.w;
-    const h = o.h == null ? ctx.canvas.height : o.h;
+    const w = o.w == null ? ctx.canvas.width / R : o.w;
+    const h = o.h == null ? ctx.canvas.height / R : o.h;
     if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
       throw err(`${api}: x, y, w (>0), and h (>0) must be finite pixel numbers`);
     }
-    const iw = Math.max(1, Math.round(w));
-    const ih = Math.max(1, Math.round(h));
+    const px = x * R, py = y * R, pw = w * R, ph = h * R;
+    const iw = Math.max(1, Math.round(pw));
+    const ih = Math.max(1, Math.round(ph));
     const cx = o.cx == null ? x + w * 0.5 : o.cx;
     const cy = o.cy == null ? y + h * 0.5 : o.cy;
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) {
       throw err(`${api}: cx and cy must be finite pixel coordinates`);
     }
-    return { x, y, w, h, iw, ih, lcx: cx - x, lcy: cy - y };
+    return { x: px, y: py, w: pw, h: ph, iw, ih, lcx: (cx - x) * R, lcy: (cy - y) * R, rs: R };
   }
 
   function drawDirect(ctx, src, rect) {
@@ -163,7 +166,7 @@
     const rect = resolveRect(ctx, o, 'T3.fx.swirl');
     const angle = o.angle == null ? 0 : o.angle;
     const zoom = o.zoom == null ? 1 : o.zoom;
-    const radius = o.radius == null ? 0.5 * Math.hypot(rect.iw, rect.ih) : o.radius;
+    const radius = o.radius == null ? 0.5 * Math.hypot(rect.iw, rect.ih) : o.radius * rect.rs;
     if (!Number.isFinite(angle) || !Number.isFinite(zoom) || !(zoom > 0) || !(radius > 0)) {
       throw err('T3.fx.swirl: angle must be finite, zoom > 0, and radius > 0');
     }
@@ -364,42 +367,46 @@
       return;
     }
 
-    const { iw, ih, lcx, lcy } = rect;
+    const { iw, ih, lcx, lcy, rs: R } = rect;
+    const wavelengthPx = wavelength * R;
+    const ampPx = amp * R;
+    const radiusPx = Number.isFinite(radius) ? radius * R : radius;
+    const falloffPx = falloff / R;
     const sData = readSourcePixels(src, iw, ih, ctx);
     const oc = getScratch('out', iw, ih, ctx), ox = oc.getContext('2d');
     const outImg = getOutImageData(ox, iw, ih);
     const dData = outImg.data;
 
     const maxCornerR = Math.hypot(Math.max(Math.abs(lcx), Math.abs(iw - lcx)), Math.max(Math.abs(lcy), Math.abs(ih - lcy)));
-    const activeMaxR = Math.min(maxCornerR + 2, radius);
-    const hasRadiusCap = Number.isFinite(radius);
+    const activeMaxR = Math.min(maxCornerR + 2, radiusPx);
+    const hasRadiusCap = Number.isFinite(radiusPx);
     if (hasRadiusCap) dData.set(sData);
 
     const lutLen = Math.max(8, Math.ceil(activeMaxR * LUT_SCALE) + 4);
     const dispOverRLut = new Float32Array(lutLen);
     const shadeLut = new Float32Array(lutLen);
-    const omega = TAU / wavelength;
+    const omega = TAU / wavelengthPx;
     const maxShade = shade * 255 * (Math.abs(amp) / 10);
     const ampSign = amp >= 0 ? 1 : -1;
 
     for (let i = 1; i < lutLen; i++) {
       const r = i / LUT_SCALE;
-      if (r >= radius) continue;
-      const env = Math.exp(-falloff * r) * Math.min(1, r * 0.5);
+      if (r >= radiusPx) continue;
+      const env = Math.exp(-falloffPx * r) * Math.min(1, (r / R) * 0.5);
       const phi = omega * r - phase;
       const sPhi = Math.sin(phi), cPhi = Math.cos(phi);
-      const d = amp * sPhi * env;
+      const d = ampPx * sPhi * env;
       dispOverRLut[i] = d / r;
       // Radial derivative d'(r) normalised to [-1, 1] and scaled to +-shade * 255 * |amp| / 10
-      const slopeNorm = clamp(ampSign * env * (cPhi - (falloff / omega) * sPhi), -1, 1);
+      const slopeNorm = clamp(ampSign * env * (cPhi - (falloffPx / omega) * sPhi), -1, 1);
       shadeLut[i] = slopeNorm * maxShade;
     }
 
-    const y0 = hasRadiusCap ? Math.max(0, Math.floor(lcy - radius)) : 0;
-    const y1 = hasRadiusCap ? Math.min(ih - 1, Math.ceil(lcy + radius)) : ih - 1;
-    const x0Base = hasRadiusCap ? Math.max(0, Math.floor(lcx - radius)) : 0;
-    const x1Base = hasRadiusCap ? Math.min(iw - 1, Math.ceil(lcx + radius)) : iw - 1;
-    const r2Cap = hasRadiusCap ? radius * radius : Infinity;
+    const y0 = hasRadiusCap ? Math.max(0, Math.floor(lcy - radiusPx)) : 0;
+    const y1 = hasRadiusCap ? Math.min(ih - 1, Math.ceil(lcy + radiusPx)) : ih - 1;
+    const x0Base = hasRadiusCap ? Math.max(0, Math.floor(lcx - radiusPx)) : 0;
+    const x1Base = hasRadiusCap ? Math.min(iw - 1, Math.ceil(lcx + radiusPx)) : iw - 1;
+    const r2Cap = hasRadiusCap ? radiusPx * radiusPx : Infinity;
     const maxX = iw - 1, maxY = ih - 1;
 
     for (let py = y0; py <= y1; py++) {

@@ -73,6 +73,31 @@ def set_user_env(key: str, val: str, dry: bool):
         print(f"[INFO] Add to your ~/.zshrc or ~/.bashrc:\n  export {key}=\"{val}\"")
 
 
+def record_env(target_py: str, dry: bool):
+    """Remember which Python holds the skill's packages, and the ffmpeg that came with imageio-ffmpeg, in
+    ~/.chiaki-studio/env.json: a shell that has not activated the venv, doctor.py and the Node tools read it."""
+    cfg = Path.home() / ".chiaki-studio" / "env.json"
+    if dry:
+        print(f"[DRY RUN] Would record {target_py} in {cfg}")
+        return
+    ff = ""
+    try:
+        r = subprocess.run([target_py, "-c", "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        ff = (r.stdout or "").strip() if r.returncode == 0 else ""
+    except Exception:
+        ff = ""
+    data = {}
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}
+    except Exception:
+        data = {}
+    data.update({"python": str(Path(target_py).resolve()), "ffmpeg": ff if ff and os.path.exists(ff) else ""})
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[OK] Recorded the Python that holds the skill's packages -> {cfg}")
+
+
 def venv_python(venv_dir: Path) -> Path:
     return venv_dir / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
 
@@ -254,6 +279,9 @@ def main() -> int:
             print("[DRY RUN] Would run:", " ".join(cmd_mem))
         else:
             subprocess.check_call(cmd_mem)
+
+    if not args.skip_pip:
+        record_env(target_py, args.dry_run)
 
     bridge = ROOT / "scripts" / "blender" / "mcp_bridge.py"
     if args.wire_mcp != "none":

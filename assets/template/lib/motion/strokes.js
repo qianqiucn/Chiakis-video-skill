@@ -48,6 +48,8 @@
   }
 
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const SPACE_FALLBACK = Object.freeze({ adv: 0.35, strokes: Object.freeze([]), len: 0, nib: 0.11 });
 
   function easeOf(name, api) {
@@ -285,7 +287,8 @@
     }
 
     // mode === 'mask': reveal real font glyphs where the round nib has passed along the skeleton
-    const W = (ctx.canvas && ctx.canvas.width) || 1920, H = (ctx.canvas && ctx.canvas.height) || 1080;
+    const R = rs();
+    const W = (ctx.canvas && ctx.canvas.width) || Math.round(1920 * R), H = (ctx.canvas && ctx.canvas.height) || Math.round(1080 * R);
     const sc = getScratch('writeMask', W, H, ctx), sctx = sc.getContext('2d');
     const gc = getScratch('writeGlyph', W, H, ctx), gctx = gc.getContext('2d');
 
@@ -294,6 +297,7 @@
     sctx.globalAlpha = 1;
     sctx.globalCompositeOperation = 'source-over';
     sctx.clearRect(0, 0, W, H);
+    if (R !== 1) setBase(sctx);
     sctx.lineCap = 'round';
     sctx.lineJoin = 'round';
     sctx.strokeStyle = '#fff';
@@ -326,6 +330,7 @@
     gctx.globalAlpha = 1;
     gctx.globalCompositeOperation = 'source-over';
     gctx.clearRect(0, 0, W, H);
+    if (R !== 1) setBase(gctx);
     gctx.font = o.font;
     gctx.fillStyle = color;
     gctx.textAlign = 'left';
@@ -335,12 +340,14 @@
     }
     gctx.restore();
 
+    if (R !== 1) sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.globalCompositeOperation = 'source-in';
     sctx.drawImage(gc, 0, 0);
     sctx.restore();
 
     ctx.save();
-    ctx.drawImage(sc, 0, 0);
+    if (R !== 1) ctx.drawImage(sc, 0, 0, W / R, H / R);
+    else ctx.drawImage(sc, 0, 0);
     ctx.restore();
   }
 

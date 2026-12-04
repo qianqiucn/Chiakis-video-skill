@@ -57,7 +57,14 @@ def copy_skill_payload(skill_dir: Path):
 
 
 def render_command(skill_dir: Path, for_claude_cmd: bool = False) -> str:
-    txt = (ROOT / "commands" / "chiaki" / "SKILL.md").read_text(encoding="utf-8")
+    # a git checkout holds the command as SKILL.md; a .skill package carries it as COMMAND.md (one SKILL.md per package)
+    src = ROOT / "commands" / "chiaki" / "SKILL.md"
+    if not src.exists():
+        src = src.with_name("COMMAND.md")
+    if not src.exists():
+        sys.exit("install.py: commands/chiaki/SKILL.md (or COMMAND.md) is missing from this copy of the skill; "
+                 "download the full package or clone the repository again.")
+    txt = src.read_text(encoding="utf-8")
     txt = txt.replace("<SKILL_DIR>", skill_dir.as_posix())
     if for_claude_cmd:
         # Claude Code ~/.claude/commands/chiaki.md uses plain markdown (strip YAML skill frontmatter)
@@ -87,9 +94,9 @@ def install_antigravity(dest_override: str | None, dry: bool):
     }
     plugin_obj = {
         "name": SKILL_SLUG,
-        "displayName": "Chiaki's-video-skill (Flagship 2D + Blender 3D Video Studio)",
+        "displayName": "Chiaki's-video-skill (Flagship 2D + Three.js 3D Video Studio)",
         "version": VERSION,
-        "description": "Flagship deterministic 13-stage 2D + 2.5D + Blender 3D motion graphics, fast-cut PV/MV, and kinetic typography studio plugin (/chiaki).",
+        "description": "Flagship deterministic 13-stage 2D + 2.5D + Three.js 3D (models from Blender) motion graphics, fast-cut PV/MV, and kinetic typography studio plugin (/chiaki).",
         "license": "MIT",
     }
 
@@ -109,6 +116,7 @@ def install_antigravity(dest_override: str | None, dry: bool):
     (dest / "hooks.json").write_text(json.dumps(hooks_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     copy_tree(ROOT / "hooks", dest / "hooks")
     copy_tree(ROOT / "rules", dest / "rules")
+    copy_tree(ROOT / "agents", dest / "agents")
     if (ROOT / "assets" / "logo.svg").exists():
         (dest / "assets").mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "assets" / "logo.svg", dest / "assets" / "logo.svg")

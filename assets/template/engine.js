@@ -16,8 +16,30 @@
  *                   (no accumulated state, no Math.random) so scrubbing, ?t= screenshots
  *                   and frame-by-frame rendering all give identical frames.
  *
- * URL params: ?t=<sec> jump there · &still=1 don't autoplay · &bare=1 hide controls, 1:1 stage
+ * URL params: ?t=<sec> jump there · &still=1 don't autoplay · &bare=1 hide controls, 1:1 stage · &rs=<1..4> render scale (default 1; requires T3_CONFIG.rsAware === true)
  * Keys: Space play/pause · ←/→ one frame · Shift+←/→ one second
+ *
+ * Resolution scale convention (opt-in via T3_CONFIG.rsAware === true; read once at startup from ?rs=, valid in [1, 4] and snapped to Math.round(v * 1920) / 1920, else 1):
+ *   Opt-in rule          : declare T3_CONFIG.rsAware = true ONLY when every library-drawn canvas on the page comes from T3.stageCanvas (or is explicitly adapted to T3.RS). The template index.html contains locked 1x canvases and leaves rsAware undeclared by default (T3.RS === 1).
+ *   T3.RS                : immutable render scale factor (1 unless rsAware === true and ?rs= is valid; e.g. ?rs=1.3333333 -> 2560/1920 === 4/3 for 2K)
+ *   T3.rs(px)            : px * T3.RS for quantities unaffected by 2D canvas transform (shadowBlur, shadowOffset, shader pixel uniforms)
+ *   T3.stageCanvas(opts) : create { canvas, ctx, rs } ({ w=1920, h=1080, parent=null, z=null }); pixel buffer = round(w*RS)xround(h*RS), CSS = wxh px, ctx base-transformed
+ *   T3.baseTransform(ctx): ctx.setTransform(T3.RS, 0, 0, T3.RS, 0, 0) and return ctx
+ *   three.js canvases    : call renderer.setPixelRatio(T3.RS) once at creation
+ *
+ * Shot-table read-only queries (reads window.T3_SHOTS dynamically whenever present; safe fallbacks when absent):
+ *   T3.shots             : window.T3_SHOTS || null
+ *   T3.shot(id)          : shot object with matching id, or null
+ *   T3.shotAt(f)         : shot covering frame f (inclusive [from, to]; defaults to T3.frame(t)), or null
+ *   T3.cueList(name)     : array copy from T3_SHOTS.cues[name] (single finite number -> [n], missing -> []; reads T3_SHOTS only)
+ *   T3.text(id)          : T3_SHOTS.text[id] entry, or null
+ *   T3.textOn(f)         : array of text ids visible on frame f (inclusive [from, to]; defaults to T3.frame(t))
+ *   T3.track(name)       : T3_SHOTS.tracks[name] array, or []
+ *   T3.param(id, key, d) : shot.params[key] (returns d only when shot/params missing or value === undefined)
+ *   T3.inShot(id, tSec)  : clamped [0, 1] progress inside shot (defaults to current time t; 0 if shot missing)
+ *   Single-integer cues  : engine.js does NOT define T3.cue (owned by lib/motion/cues.js). When T3_SHOTS.cues is present,
+ *                          single-integer entries are merged into T3_CONFIG.cues at load (and idempotently in boot());
+ *                          conflicts log console.error and prefer T3_SHOTS.cues; array cues stay in T3_SHOTS for T3.cueList().
  *
  * T3.ease, T3.tab, T3.ramp, T3.lerp and T3.clamp below are mechanisms: they sample and map a progress. The shape of a
  * move comes from the house curves, T3.EZ (lib/motion/ez.js; what a page loads: references/motion-library.md «Setup»).
@@ -25,9 +47,48 @@
 (function () {
   const cfg = window.T3_CONFIG || {};
   const FPS = cfg.fps || 24, T0 = cfg.start || 0, T1 = cfg.end != null ? cfg.end : 10;
+  const RS = (() => {
+    if (cfg.rsAware !== true) return 1;
+    const loc = typeof location !== 'undefined' ? location : window.location;
+    const search = loc && typeof loc.search === 'string' ? loc.search : '';
+    if (!search) return 1;
+    let raw = null;
+    if (typeof URLSearchParams === 'function') {
+      raw = new URLSearchParams(search).get('rs');
+    } else {
+      const m = /(?:^|[?&])rs=([^&]*)/.exec(search);
+      if (m) {
+        try { raw = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch { return 1; }
+      }
+    }
+    if (raw === null || raw.trim() === '') return 1;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= 1 && v <= 4 ? Math.round(v * 1920) / 1920 : 1;
+  })();
   const segs = [], holds = [], reads = [];
   const HOLD_S = cfg.holdTimeout || 10;   // < the ~15 s _cdp.mjs (snap / render_fast) waits for T3_READY
   let stage, t = T0, playing = false, last = 0, pending = 0;
+  let mergedShotCues = null;
+  function mergeShotCues() {
+    const sh = window.T3_SHOTS, sc = sh && sh.cues;
+    if (!sc || typeof sc !== 'object' || Array.isArray(sc)) return;
+    if (mergedShotCues === sc) return;
+    mergedShotCues = sc;
+    if (!window.T3_CONFIG || typeof window.T3_CONFIG !== 'object') window.T3_CONFIG = {};
+    if (!window.T3_CONFIG.cues || typeof window.T3_CONFIG.cues !== 'object') window.T3_CONFIG.cues = {};
+    const dst = window.T3_CONFIG.cues;
+    for (const k of Object.keys(sc)) {
+      const v = sc[k];
+      if (typeof v !== 'number' || !Number.isInteger(v)) continue;
+      if (!Object.prototype.hasOwnProperty.call(dst, k)) {
+        dst[k] = v;
+      } else if (dst[k] !== v) {
+        console.error(`T3_SHOTS.cues["${k}"] (${v}) overrides T3_CONFIG.cues["${k}"] (${dst[k]})`);
+        dst[k] = v;
+      }
+    }
+  }
+  mergeShotCues();
   // optional music: T3_CONFIG.audio = 'assets/music.m4a', audioOffset = second in the file at T0.
   // While playing, the audio clock drives t, so picture and music stay in sync.
   const audio = cfg.audio ? new Audio(cfg.audio) : null;
@@ -96,16 +157,100 @@
       if (parent) parent.appendChild(e);
       return e;
     },
+    /** scale a stage-unit pixel quantity by T3.RS (for shadowBlur, shadowOffset, shader pixel uniforms, etc.) */
+    rs: (px) => px * RS,
+    /** reset a 2D context to the stage-coordinate base transform (RS scale, zero translation) */
+    baseTransform(ctx) {
+      if (ctx) ctx.setTransform(RS, 0, 0, RS, 0, 0);
+      return ctx;
+    },
+    /** create a resolution-scaled 2D stage canvas (w, h in stage units, default 1920x1080) */
+    stageCanvas({ w = 1920, h = 1080, parent = null, z = null } = {}) {
+      const canvas = document.createElement('canvas');
+      const style = { position: 'absolute', left: 0, top: 0, width: w + 'px', height: h + 'px' };
+      if (z != null) style.zIndex = z;
+      if (canvas.style) Object.assign(canvas.style, style);
+      canvas.width = Math.max(1, Math.round(w * RS));
+      canvas.height = Math.max(1, Math.round(h * RS));
+      if (parent) parent.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      if (ctx) T3.baseTransform(ctx);
+      return { canvas, ctx, rs: RS };
+    },
     seek(x) { t = T3.clamp(x, T0, T1); draw(); },
     get time() { return t; },
-    /** per-frame canvas text report for scripts/readcheck.mjs: T3.read(id, text, [x0, y0, x1, y1], { role }) */
+    /** per-frame canvas text report for scripts/readcheck.mjs: T3.read(id, text, [x0, y0, x1, y1], { role, fontPx }) */
     read(id, text, box, opts) {
       if (text == null || text === '') return;
       const b = Array.isArray(box) && box.length >= 4 ? [+box[0], +box[1], +box[2], +box[3]] : [0, 0, 0, 0];
-      reads.push({ id: String(id), text: String(text), box: b, role: (opts && opts.role) || 'normal' });
+      const rec = { id: String(id), text: String(text), box: b, role: (opts && opts.role) || 'normal' };
+      if (opts && opts.fontPx != null) rec.fontPx = opts.fontPx;
+      reads.push(rec);
     },
     readNow: () => reads.slice(),
+    // ---- shot-table read-only queries (reads window.T3_SHOTS dynamically; safe fallbacks when absent) ----
+    get shots() { return window.T3_SHOTS || null; },
+    shot(id) {
+      const sh = window.T3_SHOTS;
+      if (!sh || !Array.isArray(sh.shots)) return null;
+      for (let i = 0; i < sh.shots.length; i++) if (sh.shots[i] && sh.shots[i].id === id) return sh.shots[i];
+      return null;
+    },
+    shotAt(f) {
+      const sh = window.T3_SHOTS;
+      if (!sh || !Array.isArray(sh.shots)) return null;
+      const fr = f == null ? T3.frame(t) : f;
+      for (let i = 0; i < sh.shots.length; i++) {
+        const s = sh.shots[i];
+        if (s && s.from <= fr && fr <= s.to) return s;
+      }
+      return null;
+    },
+    cueList(name) {
+      const sh = window.T3_SHOTS, sc = sh && sh.cues;
+      if (!sc || typeof sc !== 'object' || Array.isArray(sc) || !Object.prototype.hasOwnProperty.call(sc, name)) return [];
+      const v = sc[name];
+      if (Array.isArray(v)) return v.slice();
+      if (typeof v === 'number' && Number.isFinite(v)) return [v];
+      return [];
+    },
+    text(id) {
+      const sh = window.T3_SHOTS, tbl = sh && sh.text;
+      if (!tbl || typeof tbl !== 'object' || !Object.prototype.hasOwnProperty.call(tbl, id)) return null;
+      return tbl[id] == null ? null : tbl[id];
+    },
+    textOn(f) {
+      const sh = window.T3_SHOTS, tbl = sh && sh.text;
+      if (!tbl || typeof tbl !== 'object') return [];
+      const fr = f == null ? T3.frame(t) : f;
+      const out = [];
+      for (const k of Object.keys(tbl)) {
+        const it = tbl[k];
+        if (it && it.from <= fr && fr <= it.to) out.push(k);
+      }
+      return out;
+    },
+    track(name) {
+      const sh = window.T3_SHOTS, tr = sh && sh.tracks;
+      if (!tr || typeof tr !== 'object' || !Object.prototype.hasOwnProperty.call(tr, name)) return [];
+      return Array.isArray(tr[name]) ? tr[name] : [];
+    },
+    param(id, key, def) {
+      const s = T3.shot(id), ps = s && s.params;
+      if (!ps || typeof ps !== 'object' || !Object.prototype.hasOwnProperty.call(ps, key) || ps[key] === undefined) return def;
+      return ps[key];
+    },
+    inShot(id, tSec) {
+      const s = T3.shot(id);
+      if (!s) return 0;
+      const sh = window.T3_SHOTS;
+      const fps = (sh && sh.fps) || FPS;
+      const f = (tSec == null ? t : tSec) * fps;
+      if (s.to <= s.from) return f >= s.from ? 1 : 0;
+      return T3.clamp((f - s.from) / (s.to - s.from), 0, 1);
+    },
   });
+  Object.defineProperty(T3, 'RS', { value: RS, writable: false, configurable: false, enumerable: true });
 
   function q(x) { return Math.floor(x * FPS + 1e-6) / FPS; }
 
@@ -191,6 +336,7 @@
     Promise.race([Promise.all(holds), late]).then(() => { clearTimeout(timer); boot(); });
   });
   function boot() {
+    mergeShotCues();
     const p = new URLSearchParams(location.search);
     if (p.has('bare')) document.body.classList.add('bare');
     stage = document.getElementById('stage');

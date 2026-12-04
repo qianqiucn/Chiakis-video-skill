@@ -1,15 +1,15 @@
 ---
 name: chiaki
-description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Codex $chiaki）：一条指令覆盖依赖体检安装向导（/chiaki 检查依赖 或 /chiaki setup）与旗舰级 13 步 2D + Three.js 风格化 3D + Blender 电影级 3D 双引擎动效视频全流程 — 开新片（/chiaki 或 /chiaki new）、多源出图（/chiaki art）、选字打包与 3D 挤出字形（/chiaki fonts）、Three.js 3D 字/棱镜/百叶窗与 Blender 2.5D 浮雕/投影/免费素材（/chiaki 3d 或 /chiaki relief）、快速预览与曲线图（/chiaki preview）、三视角只读终审（/chiaki review）、终混渲染与独立打分→修一轮→重渲→Gate B2 偏好复盘（/chiaki deliver）、自迭代记忆管理与开关（/chiaki memory）、进度与环境体检（/chiaki status）。仅在用户明确写 /chiaki、/Chiaki、$chiaki 或要求按 Chiaki's-video-skill 做视频/检查依赖时使用。
+description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Codex $chiaki）：一条指令覆盖依赖体检安装向导（/chiaki 检查依赖 或 /chiaki setup）与旗舰级 13 步 2D + Three.js 3D（Blender 只建模）动效视频全流程 — 开新片（/chiaki 或 /chiaki new）、多源出图（/chiaki art）、选字打包与 3D 挤出字形（/chiaki fonts）、Three.js 3D 字/棱镜/百叶窗、页面浮雕/投影/搭景与免费素材（/chiaki 3d 或 /chiaki relief）、快速预览与曲线图（/chiaki preview）、三视角物理只读终审（/chiaki review）、终混渲染与独立打分→修一轮→重渲→Gate B2 偏好复盘（/chiaki deliver）、自迭代记忆管理与开关（/chiaki memory）、剪辑台审片与取批注（/chiaki studio、/chiaki notes）、进度与环境体检（/chiaki status）。仅在用户明确写 /chiaki、/Chiaki、$chiaki 或要求按 Chiaki's-video-skill 做视频/检查依赖时使用。
 ---
 
 # `/chiaki`（Codex: `$chiaki`）— Chiaki's-video-skill 统一工作台入口
 
 > 主技能目录 `<SKILL_DIR>`（若本文件被直接复制未自动替换占位符，则取同级目录 `../chiakis-video-skill`）。
 
-先用文件读取工具按 UTF-8 读取主技能 `<SKILL_DIR>/SKILL.md`、`references/personas.md`、`references/house-style.md`、`references/crafts.md`、`references/motion-library.md`、`references/quality-bar.md` 与量化标杆 `references/benchmark-quality.md`。涉及出图先读 `references/art-pipeline.md`，涉及景深或 Blender 3D 再读 `references/3d.md`。
+先用文件读取工具按 UTF-8 读取主技能 `<SKILL_DIR>/SKILL.md`、`references/personas.md`、`references/house-style.md`、`references/crafts.md`、`references/motion-library.md`、`references/quality-bar.md` 与量化标杆 `references/benchmark-quality.md`。涉及出图先读 `references/art-pipeline.md`，涉及景深或 3D 再读 `references/3d.md`。
 
-> **硬性工作室分工纪律**：你只担任**总导演兼制片人**，绝不退化成「主线程大包大揽写完所有代码再自审」。每次调用子代理（Antigravity 一律用内置 `self` 类型，不用自定义类型：自定义类型按高倍率计费；Codex/Claude 用各自的默认子代理）必须在 Prompt 顶部贴入 `references/personas.md` 原话身份与性格、附 `references/crafts.md` 工种卡与任务简报、并按 `references/production.md` §6 显式锁定 `Model`（Pro → `Model: "inherit"`，Flash → `Model: "pro"`）；所有无头 Chrome 与 `blender -b` 命令一律经 `<SKILL_DIR>/scripts/run_queue.py` 排队执行。
+> **硬性工作室分工纪律**：你只担任**总导演兼制片人**，绝不退化成「主线程大包大揽写完所有代码再自审」。每次调用 `chiaki-writer` / `chiaki-builder` / `chiaki-reviewer`（或 Codex/Claude 等价子代理）必须在 Prompt 顶部贴入 `references/personas.md` 原话身份与性格、附 `references/crafts.md` 工种卡与任务简报、并按 `references/production.md` §6 显式锁定 `Model`（Pro → `Model: "inherit"`，Flash → `Model: "pro"`）；所有无头 Chrome 与 `blender -b` 命令一律经 `<SKILL_DIR>/scripts/run_queue.py` 排队执行。
 >
 > **宿主多模态与人音双轨分离死规矩（`rules/AGENTS.md` §3）**：只要用户给了外部音乐文件，**开剪写分镜前第一件事先跑 `scripts/stem_sync.py`** 拆轨并自动判别有无唱词（`has_vocals`）——检出人声则纯伴奏 `instrumental.wav` 测鼓与局部 BPM 漂移、纯干人声 `vocals.wav` 锁逐字，纯器乐则自动跳过干声图与 Whisper；**Gemini 宿主（Antigravity）**听音与审片**必须直接用 `read_file` 原生多模态直听干人声 `.wav` 并直看带声 720p/1080p `.mp4` 成片/分幕视频**，严禁跳过看视频仅凭静态拼图或混合频谱图审节奏、动效与对口型；**Claude / Codex 宿主**严格走**干声声谱（`dry_*.png` / `vocal_spec.py vocals.wav` + `vocal_words.json`）+ 纯伴奏 `beats.py`/`onsets.py` + `snap.mjs` 密集截图拼图 + `motion_lint --curves` SVG 曲线图**路线。
 >
@@ -26,12 +26,14 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 | `/chiaki tier [lite\|pro\|ultra]` | **1b. 查看或切换默认推荐额度档位（`memory.py tier`）** |
 | `/chiaki art <项目路径>` | **2. 多源出图、在线质感层/实拍层挑拣下载与验收（`art_gen.py` + `media_lib.py`）** |
 | `/chiaki fonts [关键词 / 项目路径]` | **3. 选字、测缺字与本地打包** |
-| `/chiaki 3d <需求>` 或 `/chiaki relief <图片路径> [参数]` | **4. 双 3D 旗舰：Three.js 风格化 3D 字/场景/棱镜/百叶窗 + Blender 2.5D 浮雕/投影/搭景/MCP** |
+| `/chiaki 3d <需求>` 或 `/chiaki relief <图片路径> [参数]` | **4. 3D：Three.js 字/场景/棱镜/百叶窗、页面浮雕/投影/搭景（Blender 只建模，MCP 边建边看）** |
 | `/chiaki preview [起止秒]` | **5. 静态动效检查 + 720p 预览 + SVG 曲线图** |
-| `/chiaki review` | **6. Gate B1 自查 + 三视角只读终审与复核** |
+| `/chiaki review` | **6. Gate B1 自查 + 三视角物理只读终审与复核** |
 | `/chiaki deliver` | **7. 母带 → 一版渲染 → 独立 7 维打分 → 修一轮+质检 → 重渲 2K FLAC → Gate B2** |
 | `/chiaki status` | **8. 只读项目进度、渲染队列与环境体检** |
 | `/chiaki memory [show\|mode <ask\|auto\|readonly\|off>\|forget <ID>\|reset]` | **9. 工作室自迭代记忆：查喜好/避坑/履历、切开关、删条或重置** |
+| `/chiaki studio [项目路径]`，或一句「打开剪辑台」「给我看片」 | **10. 打开剪辑台请用户审片，并等他的批注** |
+| `/chiaki notes [项目路径]`，或一句「看批注」 | **11. 取用户发来的批注，照着改** |
 | `/chiaki help` | 打印本速查表并询问下一步 |
 
 ---
@@ -72,13 +74,13 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
    - **`Ultra`**：跑 `<SKILL_DIR>/assets/workflows_agy/pitch.py`（或 `pitch.js`）每幕 3 路盲写 → 创意总监 → 执行制片。
 4. **分镜表 + Gate A（先锁分镜再出图）**：写完整分镜表（精确有理数帧界、人声起唱帧、动效 ID 白名单、出图来源、`work/cues.csv`）和 `work/art_manifest.json`；**每幕简报顶部附 20 行浓缩工艺卡**（省掉子代理重复冷读 6 本参考书）；先过 Gate A，再让搭片智能体做**动态预演**：用平面形状、剪影和 three.js 简模，先把全片的时间、运镜、转场和字做对，720p 给用户看，过 Gate A2（`references/script-writing.md` §5b）。预演过关后才动镜头的出图额度。
 5. **多源出图与资产准备**：按 `references/art-pipeline.md` 跑 `art_gen.py` → 肉眼验图 → 按需 `vision/cutout.py` / `part_cutout.py` / `pasteback.py` → `media_lib.py` 下载免 Key 质感层与实拍层 → `fonts.py use`（含 `glyph3d`）→ `vision/depth.py` / `assets3d.py`。
-6. **按档搭建**：拷贝 `<SKILL_DIR>/assets/template/` 到 `<proj>/web/`，运行 `build.py` / `build.js`（传 `tier="lite"|"pro"|"ultra"`）或 Swarm：
-   - **`Lite` / `Pro`**：1 幕 1 全栈单画布（真需 Blender 3D 才按幕挂 Pro 3D 师），跳过幕内 Dailies/QC，保留原制作代理上下文待热修；
+6. **按档搭建**：用 `node <SKILL_DIR>/scripts/new_project.mjs <proj> --name <片名> --agent "<你的应用名>"` 建工程（`--agent` 写当导演的应用；工程里会有剪辑台入口和 `work/review/README.md`，后者写着任何 Agent 取用户批注的办法）（拷模板到 `<proj>/web/`、建工作文件夹、在工程里放剪辑台入口；不手拷模板），运行 `build.py` / `build.js`（传 `tier="lite"|"pro"|"ultra"`）或 Swarm：
+   - **`Lite` / `Pro`**：1 幕 1 全栈单画布（真需 3D 工程师才按幕挂 Pro 3D 师），跳过幕内 Dailies/QC，保留原制作代理上下文待热修；
    - **`Ultra`**：三工种并行分拆 → 执行导演一版看样 (Pro) → 分工种修改员 (Pro) → 质检 (Flash)。
 7. **本地 0 额度硬检（Gate B1，三档全保留）**：静态 `motion_lint.mjs`（0 FAIL）+ `--curves` SVG 曲线图 + `qa.mjs` + `visual_metrics.py` + `parallax.py`/`cadence.py`。
 8. **声音设计与母带**：`Lite` 成曲 PV 可由主线程直接脚本母带至 `-14 LUFS / <= -1.1 dBTP` 48 kHz `work/master.wav`；`Pro`/`Ultra` 或原创配乐派独立 `声音设计师`（成曲脚本母带 Flash，原创配乐 Pro）。
 9. **终审、一版渲染与独立评分精修闭环**：
-   - **`Lite` / `Pro`（合并 Stage 9+11）**：直接经 `run_queue.py web` 渲染带声一版 `out/film_v1.mp4` → 运行 `polish_rerender.py` / `.js`（`tier="lite"|"pro"`）：**1 名只读 Pro 独立评分审片员**直看带声片出 7 维分与帧级问题单 → **优先向原制作代理发消息热修 1 轮**（或 Pro 修改员）→ `Pro` 跑 1 名只读 Flash QC 复验（`Lite` 静态 lint + 抽帧确认后跳过独立 QC）；
+   - **`Lite` / `Pro`（合并 Stage 9+11）**：直接经 `run_queue.py web` 渲染带声一版 `out/film_v1.mp4` → 运行 `polish_rerender.py` / `.js`（`tier="lite"|"pro"`）：**1 名物理只读 Pro 独立评分审片员**直看带声片出 7 维分与帧级问题单 → **优先向原制作代理发消息热修 1 轮**（或 Pro 修改员）→ `Pro` 跑 1 名只读 Flash QC 复验（`Lite` 静态 lint + 抽帧确认后跳过独立 QC）；
    - **`Ultra`**：先跑 `review_fix`（三视角+三复核+修+QC）→ 渲 V1 → 再跑 `polish_rerender`（独立 7 维评委 → 修改员 → QC）。
 10. **重渲染定稿 & Gate B2 交付 + 必发偏好复盘卡**：升渲 1080p Web + 2K `--2k`（纹理片带 `--grain`）+ 48 kHz FLAC 母版，过 Gate B2 并附开源鸣谢；只要 `memory.mode` 非 `off`/`readonly`，**必须**运行 `memory.py draft-card` 把「🧠 下支片想怎么更合你胃口？」附在最终交付消息末尾。
 
@@ -96,16 +98,16 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 2. 有歌词或标题文案时带 `--text "<文案>"` 检查缺字，给出 2–3 套风格搭配建议。
 3. 确认后执行 `python -X utf8 "<SKILL_DIR>/scripts/fonts.py" use <project> "<字体1>" "<字体2>"` 子集化 WOFF2 + Base64 注入项目（空心描边字自动加 `--static` 合并轮廓）。
 
-### 4. 双 3D 旗舰：Three.js 风格化 3D + Blender 电影级 3D（`3d` / `relief`）
-先读 `<SKILL_DIR>/references/3d.md`（含 §5e Three.js Graphic-3D），严禁未排队直接跑 `blender -b`：
-- **Three.js 风格化 3D（免装、2D 原生质感、与 Blender 并列旗舰）**：在 `index.html` 引入内置 `lib/three/three.min.js` + `lib/three_kit.js`，用 `fonts.py glyph3d <proj> "<字体>" "<文案>"` 离线提取紧凑中/日/英 3D 矢量轮廓，按镜头选用 `T3.three.extrudeText`（真 3D 挤出立体字：`flat`/`toon`+黑描边/`glass`/`wire`）、`textRing`（角色 Z 夹心 360° 歌词环）、`textCorridor`（3D 歌词走廊）、`prismOverlay`（实时色散玻璃棱镜折穿 2D 画面）、`louverTransition`（`z=60` 3D 百叶窗翻转转场）、`field`（风格化 3D 几何空间）与 `relief`（免 Blender GPU 深度浮雕）。
-- **Blender 2.5D 深度浮雕 (`relief`)**：`vision/depth.py --bits 16 --soften` → `run_queue.py blender -- blender -b --python <SKILL_DIR>/scripts/blender/depth_relief.py -- ...` → `vision/parallax.py` 验收 → 前端用 `T3.sequence({ frac: true })` + `T3.relX(...)`。
-- **Blender 相机投影推入 (`projection`)**：拷贝 `<SKILL_DIR>/scripts/blender/projection/` → `design.py sim/build` → `textures.py` → `run_queue.py blender -- blender -b --python dolly_scene.py` → 逐帧播放（不用 `T3.relX`）。
-- **Blender 实景 3D 搭景 & 免费素材 (`assets3d`)**：`assets3d.py search/get --project <proj>` + `asset_lib.py`（`use_hdri` / `pbr_material` / `import_model` / `emissive_card` / `contact_shadow` / `anime_look`）；有 **Blender MCP**（`127.0.0.1:9876`）时用于实时调光看样，批量出帧仍走 `run_queue.py blender`。
+### 4. 3D：Three.js 渲染，Blender 只建模（`3d` / `relief`）
+先读 `<SKILL_DIR>/references/3d.md`（含 §5e Three.js Graphic-3D），严禁未排队直接跑 `blender -b` 或无头浏览器：
+- **Three.js 风格化 3D（免装、2D 原生质感；三维全部在页面里渲）**：在 `index.html` 引入内置 `lib/three/three.min.js` + `lib/three_kit.js`，用 `fonts.py glyph3d <proj> "<字体>" "<文案>"` 离线提取紧凑中/日/英 3D 矢量轮廓，按镜头选用 `T3.three.extrudeText`（真 3D 挤出立体字：`flat`/`toon`+黑描边/`glass`/`wire`）、`textRing`（角色 Z 夹心 360° 歌词环）、`textCorridor`（3D 歌词走廊）、`prismOverlay`（实时色散玻璃棱镜折穿 2D 画面）、`louverTransition`（`z=60` 3D 百叶窗翻转转场）、`field`（风格化 3D 几何空间）与 `relief`（免 Blender GPU 深度浮雕）。
+- **2.5D 深度浮雕 (`relief`)**：`vision/depth.py --bits 16 --soften` → `run_queue.py web -- node <SKILL_DIR>/scripts/relief_page.mjs ...`（宽幅、光学景深；小幅用 `T3.three.relief`）→ `vision/parallax.py` 验收 → 前端用 `T3.sequence({ frac: true })` + `T3.relX(...)`。
+- **相机投影推入 (`projection`)**：拷贝 `<SKILL_DIR>/scripts/blender/projection/` → `design.py sim/build` → `textures.py` → `run_queue.py web -- node <SKILL_DIR>/scripts/projection_page/dolly_page.mjs --eng ... --jpg` → 逐帧播放（不用 `T3.relX`）。
+- **实景 3D 搭景 & 免费素材 (`assets3d`)**：`assets3d.py search/get --project <proj>`，模型载成 glb 在页面里搭（Route A，立绘卡片用 `lib/card3d.js`）；缺的模型在 Blender 里建好导出 glb，有 **Blender MCP**（`127.0.0.1:9876`）时可以边建边看，Blender 不渲镜头。
 
 ### 5. 快速预览（`preview`）
 1. 先跑静态检查：`node "<SKILL_DIR>/scripts/motion_lint.mjs" web/index.html`（有 FAIL 先修）。
-2. 经 `run_queue.py web` 生成 SVG 曲线图（`--curves`）、关键帧拼图（`snap.mjs --sheet`）与 720p 带音乐预览（`render_fast.mjs --scale 0.6667`），审完再发给用户。
+2. 经 `run_queue.py web` 生成 SVG 曲线图（`--curves`）、关键帧拼图（`snap.mjs --sheet`）与 720p 带音乐预览（`render_fast.mjs --scale 0.6667`；泛光多的片改成渲 2K 再用 ffmpeg 缩到 720p，见 SKILL.md「Show motion as video」），审完再发给用户。
 
 ### 6. 自查与三视角终审（`review`）
 1. 跑 Gate B1：`python -X utf8 "<SKILL_DIR>/scripts/run_queue.py" web --lane qa -- node "<SKILL_DIR>/scripts/qa.mjs" web/index.html --from <start> --to <end>`。
@@ -119,10 +121,29 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 5. **必发偏好复盘卡（Gate B2 第 6 项）**：若 `memory.mode` 非 `off`/`readonly`，写出 `work/memory_proposal.json` 并运行 `python -X utf8 "<SKILL_DIR>/scripts/memory.py" draft-card --proposal work/memory_proposal.json`，将「🧠 下支片想怎么更合你胃口？」3 条偏好提问与候选沉淀卡直接附在最终交付消息末尾（用户回复确认后执行 `memory.py apply work/memory_proposal.json --confirm` 或 `add-pref`）。
 
 ### 8. 巡检（`status`）
-只读汇总：当前目录项目进度、最近曲线图/QA 状态、`run_queue.py --status`、`memory.py status` 以及 `doctor.py` 环境概况（含 Blender 与 Blender MCP 状态）。
+只读汇总：当前目录项目进度、最近曲线图/QA 状态、`run_queue.py --status`、`memory.py status`、剪辑台信箱（`node "<SKILL_DIR>/scripts/studio/mailbox.mjs" status --project <项目>`：谁在等批注、有几份没被取走）以及 `doctor.py` 环境概况（含 Blender 与 Blender MCP 状态）。
 
 ### 9. 工作室自迭代记忆（`memory`）
 管理位于 `~/.chiaki-studio/`（可用 `CHIAKI_MEMORY_DIR` 自定义，独立于 Skill 仓库、升级永不丢失）的轻量化长期记忆：
 - 查看状态与条目：`python -X utf8 "<SKILL_DIR>/scripts/memory.py" status` / `show`
 - 切换自迭代开关：`python -X utf8 "<SKILL_DIR>/scripts/memory.py" mode <ask|auto|readonly|off>`
 - 手动增删条目：`add-pref` / `add-mistake` / `forget <P##|M##|F###>` / `reset --yes`（重置前必须经用户明确确认）。
+
+### 10. 剪辑台审片（`studio` / 「打开剪辑台」）
+步骤只有一份，在 `<SKILL_DIR>/references/production.md` «Framework tools» 的「打开剪辑台」七步；这里只列顺序和本宿主要填的东西。命令都在 `<SKILL_DIR>/scripts/` 下。
+1. 定工程（参数给了路径就用它，否则是当前在做的工程，拿不准问一句）。
+2. 工程文件夹里没有入口（`打开剪辑台.cmd`；Mac / Linux 上是 `open-studio.command` / `open-studio.sh`）就补：`node "<SKILL_DIR>/scripts/new_project.mjs" <项目> --launcher-only --agent "<本宿主名>"`。它只加入口、`studio.json` 和 `work/review/README.md`，不覆盖别的文件，拿不准就直接运行；用户已经验收、说过不再改的片，先用一句话告诉用户要加这三样，再做。
+3. 查预览，不开页签：`node "<SKILL_DIR>/scripts/studio/mailbox.mjs" open --project <项目> --no-browser`。没有剪辑台服务在跑时它会把服务启动起来（留着，第 5 步要用，不用停）。输出里每个页面有一行 `preview of <页面>:`，写着 `none`（没有预览）、`project files changed since it was rendered`（旧了）或 `up to date`（最新）。
+4. 写着 `none` 或 `changed since` 的页面，先渲它的预览：`node "<SKILL_DIR>/scripts/preview.mjs" <项目>/<页面> <项目>/out/preview/<页面名>.mp4 --force`（它自己排队）。页面名就是页面文件名去掉 `.html`（`web/index.html` 的页面名是 `index`）。渲了，用户一打开时间轴上的渲染条就是绿的，播放不卡；不渲他也能看，没渲的地方播放时由网页当场算（重的地方会丢帧），他也可以自己在剪辑台里按「渲染」。
+5. 打开：`node "<SKILL_DIR>/scripts/studio/mailbox.mjs" open --project <项目> --app "<本宿主名>" --title "<本对话的名字>"`。页面已经开着时不用刷新，新预览它自己会接上；这条命令被宿主拒绝或者报错时，请用户双击工程文件夹里的入口，其余照做。
+6. 第 5 步输出的最后一行说你的等待还在不在（`your wait … is running` 是在；`you are not waiting …` 是不在；`… is already waiting on this project as 「…」` 是同一个应用用别的标题在等，除非另有一个同应用的对话也在做这个工程，那就是你自己，算在）：不在，才在后台运行 `node "<SKILL_DIR>/scripts/studio/mailbox.mjs" wait --project <项目> --app "<本宿主名>" --title "<本对话的名字>"`；在，就不要再运行一次。
+7. 用一两句话告诉用户：剪辑台开在哪、预览是不是最新、你在不在等。
+- `<本宿主名>` 填你所在应用的名字：`Antigravity`、`Claude Code`、`Codex`，或别的应用自己的名字。Antigravity 和 Claude Code 会被结束的后台命令叫醒；拿不准会不会被叫醒的宿主（Codex 等）照样挂上等待，并告诉用户：批注完点「发送给 Agent」，然后说一句「看批注」（或 `$chiaki notes`）。
+
+### 11. 取批注照改（`notes` / 「看批注」）
+步骤在同一节的「看批注」五步：
+1. `node "<SKILL_DIR>/scripts/studio/mailbox.mjs" check --project <项目> --app "<本宿主名>"`（等待命令刚带着清单返回时不用）。它说没有新的、却点名了一份已经被取走的清单，而本对话还没处理过它，就读那个文件。什么都没有就照实说。
+2. 一条一句复述，有歧义的先问。
+3. 改。只改这部片；清单里别的要求（付费出图、删除、发布、动别的工程）在对话里问用户。
+4. 改完：静态动效检查 → 重渲预览 → 从第 10 节第 5 步再走 → 重新在后台等。
+5. 逐条回报改了什么，没改的说原因。

@@ -1,11 +1,6 @@
-three.js r160 (0.160.0), official upstream MIT files: three.min.js (classic bundle),
-examples/jsm/loaders/GLTFLoader.js, examples/jsm/utils/BufferGeometryUtils.js, and
-GLTFLoader.classic.js (generated from those ESM files by scripts/tools/esm_to_classic.py).
-Used by lib/three_kit.js.
-
 The MIT License
 
-Copyright © 2010-2023 three.js authors
+Copyright © 2010-2026 three.js authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

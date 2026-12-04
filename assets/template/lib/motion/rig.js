@@ -41,6 +41,8 @@
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const RAD2DEG = 180 / Math.PI;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const rpx = (v) => (window.T3 && T3.rs ? T3.rs(v) : v * rs());
 
   function readPt(p, name, api) {
     if (Array.isArray(p) && p.length >= 2) {
@@ -130,9 +132,9 @@
     const prevSC = ctx.shadowColor, prevSB = ctx.shadowBlur, prevSX = ctx.shadowOffsetX, prevSY = ctx.shadowOffsetY;
     ctx.save();
     ctx.shadowColor = sh.color;
-    ctx.shadowBlur = sh.blur;
-    ctx.shadowOffsetX = sh.offsetX;
-    ctx.shadowOffsetY = sh.offsetY;
+    ctx.shadowBlur = rpx(sh.blur);
+    ctx.shadowOffsetX = rpx(sh.offsetX);
+    ctx.shadowOffsetY = rpx(sh.offsetY);
     try {
       drawFn(ctx, sh);
     } finally {

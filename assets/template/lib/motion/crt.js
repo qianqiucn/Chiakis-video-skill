@@ -44,6 +44,8 @@
   }
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const smoothstep = (e0, e1, x) => {
     const t = clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
     return t * t * (3 - 2 * t);
@@ -114,13 +116,14 @@
     'varying vec2 vUv;',
     'uniform sampler2D uScene;',
     'uniform vec2 uRes;',
+    'uniform float uRs;',
     'uniform float uFrame, uScan, uPhosphor, uChroma, uRedShift, uGrille, uTrack, uNoise, uVig, uFlick, uPower, uOff, uSeed;',
     'float h1(float n){ return fract(sin(n * 127.1 + 311.7 + uSeed * 13.7) * 43758.5453); }',
     'float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed * 7.3) * 43758.5453); }',
     'vec3 rgb2yc(vec3 c){ float Y = dot(c, vec3(0.299, 0.587, 0.114)); return vec3(Y, (c.b - Y) * 0.564, (c.r - Y) * 0.713); }',
     'vec3 yc2rgb(vec3 y){ return vec3(y.x + 1.403 * y.z, y.x - 0.344 * y.y - 0.714 * y.z, y.x + 1.773 * y.y); }',
     'vec3 sampleTape(vec2 q){',
-    '  vec2 s = 1.0 / uRes;',
+    '  vec2 s = uRs / uRes;',
     '  vec3 c0 = texture2D(uScene, clamp(q, 0.0, 1.0)).rgb;',
     '  float Y = rgb2yc(c0).x;',
     '  float cb = 0.0, cr = 0.0, cnt = 0.0;',
@@ -133,6 +136,7 @@
     '  return clamp(yc2rgb(vec3(Y, cb / cnt, cr / cnt)), 0.0, 1.0);',
     '}',
     'void main(){',
+    '  vec2 sRes = uRes / uRs;',
     '  vec2 q = vUv;',
     '  float sx = 1.0, sy = 1.0, boost = 0.0;',
     '  if (uPower < 1.0) {',
@@ -150,16 +154,16 @@
     '  if (uTrack > 0.001) {',
     '    float by = fract(h1(floor(uFrame * 0.5)) * 0.72 + 0.14);',
     '    band = smoothstep(0.075, 0.0, abs(vUv.y - by));',
-    '    float line = floor(vUv.y * uRes.y * 0.5);',
+    '    float line = floor(vUv.y * sRes.y * 0.5);',
     '    q.x += (h1(line * 0.13 + floor(uFrame) * 7.1) - 0.5) * 0.016 * uTrack * (1.0 + band * 5.0);',
     '    q.x += band * uTrack * 0.035 * sin(uFrame * 2.7);',
     '    q.y += (h1(floor(uFrame) * 1.3) - 0.5) * 0.010 * uTrack;',
-    '    if (vUv.y > 0.95) q.x += 0.035 * uTrack * (h1(floor(vUv.y * uRes.y) + floor(uFrame)) - 0.3);',
+    '    if (vUv.y > 0.95) q.x += 0.035 * uTrack * (h1(floor(vUv.y * sRes.y) + floor(uFrame)) - 0.3);',
     '  }',
     '  bool outBounds = q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0;',
     '  vec3 c = outBounds ? vec3(0.0) : sampleTape(q);',
     '  if (!outBounds && uPhosphor > 0.001) {',
-    '    vec2 s = 1.0 / uRes;',
+    '    vec2 s = 1.0 / sRes;',
     '    vec3 ph = vec3(0.0);',
     '    ph += texture2D(uScene, clamp(q + vec2(4.0, 0.0) * s, 0.0, 1.0)).rgb;',
     '    ph += texture2D(uScene, clamp(q - vec2(4.0, 0.0) * s, 0.0, 1.0)).rgb;',
@@ -172,7 +176,7 @@
     '    ph /= 6.4;',
     '    c += uPhosphor * max(ph - 0.14, 0.0) * 1.35;',
     '  }',
-    '  vec2 P = vUv * uRes;',
+    '  vec2 P = vUv * sRes;',
     '  c += (h2(floor(P) + floor(uFrame) * 17.0) - 0.5) * uNoise;',
     '  if (uTrack > 0.001 && band > 0.001) {',
     '    float nz = h2(vec2(floor(P.x / 3.0), floor(P.y / 2.0)) + floor(uFrame) * 31.0);',
@@ -181,12 +185,29 @@
     '  float L = dot(clamp(c, 0.0, 1.0), vec3(0.3, 0.59, 0.11));',
     '  float phLine = 0.5 - 0.5 * cos(6.2831853 * P.y / 3.0);',
     '  c *= 1.0 - uScan * phLine * (1.0 - 0.58 * L);',
-    '  float gx = mod(floor(P.x), 3.0);',
-    '  vec3 m = vec3(1.0 - uGrille);',
-    '  if (gx < 0.5) m.r = 1.0 + uGrille * 1.8;',
-    '  else if (gx < 1.5) m.g = 1.0 + uGrille * 1.8;',
-    '  else m.b = 1.0 + uGrille * 1.8;',
-    '  c *= m;',
+    '  if (uRs <= 1.0001) {',
+    '    float gx = mod(floor(P.x), 3.0);',
+    '    vec3 m = vec3(1.0 - uGrille);',
+    '    if (gx < 0.5) m.r = 1.0 + uGrille * 1.8;',
+    '    else if (gx < 1.5) m.g = 1.0 + uGrille * 1.8;',
+    '    else m.b = 1.0 + uGrille * 1.8;',
+    '    c *= m;',
+    '  } else {',
+    '    float gxA = P.x - 0.5 / uRs;',
+    '    float gx0 = floor(gxA);',
+    '    float gw0 = clamp((gx0 + 1.0 - gxA) * uRs, 0.0, 1.0);',
+    '    float g0 = mod(gx0, 3.0);',
+    '    float g1 = mod(gx0 + 1.0, 3.0);',
+    '    vec3 m0 = vec3(1.0 - uGrille);',
+    '    if (g0 < 0.5) m0.r = 1.0 + uGrille * 1.8;',
+    '    else if (g0 < 1.5) m0.g = 1.0 + uGrille * 1.8;',
+    '    else m0.b = 1.0 + uGrille * 1.8;',
+    '    vec3 m1 = vec3(1.0 - uGrille);',
+    '    if (g1 < 0.5) m1.r = 1.0 + uGrille * 1.8;',
+    '    else if (g1 < 1.5) m1.g = 1.0 + uGrille * 1.8;',
+    '    else m1.b = 1.0 + uGrille * 1.8;',
+    '    c *= mix(m1, m0, gw0);',
+    '  }',
     '  vec2 u2 = (vUv - 0.5) * 2.0;',
     '  c *= 1.0 - uVig * (u2.x * u2.x * u2.y * u2.y * 1.6 + 0.25 * dot(u2, u2));',
     '  c *= 1.0 + (h1(floor(uFrame) * 0.73) - 0.5) * uFlick;',
@@ -238,7 +259,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-      const names = ['uScene', 'uRes', 'uFrame', 'uScan', 'uPhosphor', 'uChroma', 'uRedShift', 'uGrille', 'uTrack', 'uNoise', 'uVig', 'uFlick', 'uPower', 'uOff', 'uSeed'];
+      const names = ['uScene', 'uRes', 'uRs', 'uFrame', 'uScan', 'uPhosphor', 'uChroma', 'uRedShift', 'uGrille', 'uTrack', 'uNoise', 'uVig', 'uFlick', 'uPower', 'uOff', 'uSeed'];
       const u = {};
       for (const n of names) u[n] = gl.getUniformLocation(pr, n);
       crtGlState = { canvas: cv, gl, pr, vbo, tex, u };
@@ -252,10 +273,15 @@
   function crt(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('crt: ctx must be a 2D canvas context');
     if (!Number.isFinite(f)) throw err('crt: f must be a finite frame number');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? (R === 1 ? ctx.canvas.width - sx0 : Math.round(ctx.canvas.width / R) - sx0) : Math.round(+opts.w);
+    const sh = opts.h == null ? (R === 1 ? ctx.canvas.height - sy0 : Math.round(ctx.canvas.height / R) - sy0) : Math.round(+opts.h);
+    const x = R === 1 ? sx0 : Math.round(sx0 * R);
+    const y = R === 1 ? sy0 : Math.round(sy0 * R);
+    const w = R === 1 ? sw : (opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R)));
+    const h = R === 1 ? sh : (opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R)));
 
     const stAt = crtAt(f, opts);
     const scanline = clamp(opts.scanline == null ? 0.22 : +opts.scanline, 0, 1);
@@ -273,8 +299,11 @@
     const sx = srcCv.getContext('2d');
     sx.setTransform(1, 0, 0, 1, 0, 0);
     sx.clearRect(0, 0, w, h);
-    if (typeof opts.src === 'function') opts.src(sx, f, w, h);
-    else if (opts.src) sx.drawImage(opts.src, 0, 0, w, h);
+    if (typeof opts.src === 'function') {
+      if (R !== 1) setBase(sx);
+      opts.src(sx, f, sw, sh);
+      if (R !== 1) sx.setTransform(1, 0, 0, 1, 0, 0);
+    } else if (opts.src) sx.drawImage(opts.src, 0, 0, w, h);
     else sx.drawImage(ctx.canvas, -x, -y);
 
     const stageCv = barrel > 0.001 ? getOutScratch(w, h, ctx) : null;
@@ -299,6 +328,7 @@
 
       gl.uniform1i(u.uScene, 0);
       gl.uniform2f(u.uRes, w, h);
+      gl.uniform1f(u.uRs, R);
       gl.uniform1f(u.uFrame, f);
       gl.uniform1f(u.uScan, scanline);
       gl.uniform1f(u.uPhosphor, phosphor);
@@ -315,6 +345,7 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       targetCtx.save();
+      if (!stageCv && R !== 1) targetCtx.scale(1 / R, 1 / R);
       targetCtx.clearRect(tx, ty, w, h);
       targetCtx.drawImage(glSt.canvas, tx, ty, w, h);
       targetCtx.restore();
@@ -325,6 +356,7 @@
       const outImg = targetCtx.createImageData(w, h);
       const od = outImg.data;
       const fi = Math.floor(f);
+      const swStage = w / R, shStage = h / R;
       const h1s = (n) => {
         const s = Math.sin(n * 127.1 + 311.7 + seed * 13.7) * 43758.5453;
         return s - Math.floor(s);
@@ -357,19 +389,21 @@
 
       for (let py = 0; py < h; py++) {
         const v = (py + 0.5) / h;
+        const spY = (py + 0.5) / R;
         const band = stAt.tracking > 0.001 ? (1 - smoothstep(0, 0.075, Math.abs(v - by))) : 0;
-        const lineIdx = Math.floor(v * h * 0.5);
+        const lineIdx = Math.floor(v * shStage * 0.5);
         const lineTear = stAt.tracking > 0.001
           ? ((h1s(lineIdx * 0.13 + fi * 7.1) - 0.5) * 0.016 * stAt.tracking * (1 + band * 5)
             + band * stAt.tracking * 0.035 * Math.sin(f * 2.7)
-            + (v > 0.95 ? 0.035 * stAt.tracking * (h1s(Math.floor(v * h) + fi) - 0.3) : 0))
+            + (v > 0.95 ? 0.035 * stAt.tracking * (h1s(Math.floor(v * shStage) + fi) - 0.3) : 0))
           : 0;
         const trackY = stAt.tracking > 0.001 ? (h1s(fi * 1.3) - 0.5) * 0.010 * stAt.tracking : 0;
         const qy = 0.5 + (v - 0.5) / syPow + trackY;
-        const phLine = 0.5 - 0.5 * Math.cos((6.2831853 * (py + 0.5)) / 3);
+        const phLine = 0.5 - 0.5 * Math.cos((6.2831853 * spY) / 3);
 
         for (let px = 0; px < w; px++) {
           const u = (px + 0.5) / w;
+          const spX = (px + 0.5) / R;
           const qx = 0.5 + (u - 0.5) / sxPow + lineTear;
           let r = 0, g = 0, b = 0;
           if (qx >= 0 && qx <= 1 && qy >= 0 && qy <= 1) {
@@ -378,10 +412,10 @@
             let cb = 0, cr = 0;
             for (let k = -3; k <= 3; k++) {
               const fiOff = k * stepCh;
-              const cB = smpRgb(qx + fiOff / w, qy);
+              const cB = smpRgb(qx + fiOff / swStage, qy);
               const yB = cB[0] * 0.299 + cB[1] * 0.587 + cB[2] * 0.114;
               cb += (cB[2] - yB) * 0.564;
-              const cR = smpRgb(qx + (fiOff - redShift) / w, qy);
+              const cR = smpRgb(qx + (fiOff - redShift) / swStage, qy);
               const yR = cR[0] * 0.299 + cR[1] * 0.587 + cR[2] * 0.114;
               cr += (cR[0] - yR) * 0.713;
             }
@@ -395,7 +429,7 @@
               let pr = 0, pg = 0, pb = 0;
               for (let ti = 0; ti < 8; ti++) {
                 const tp = taps[ti];
-                const sc = smpRgb(qx + tp[0] / w, qy + tp[1] / h);
+                const sc = smpRgb(qx + tp[0] / swStage, qy + tp[1] / shStage);
                 pr += sc[0] * tp[2]; pg += sc[1] * tp[2]; pb += sc[2] * tp[2];
               }
               pr /= 6.4; pg /= 6.4; pb /= 6.4;
@@ -404,20 +438,33 @@
               b += phosphor * Math.max(0, pb - 0.14) * 1.35;
             }
           }
-          const nz = (h2s(px + fi * 17, py + fi * 17) - 0.5) * noise;
+          const nz = (h2s(Math.floor(spX) + fi * 17, Math.floor(spY) + fi * 17) - 0.5) * noise;
           r += nz; g += nz; b += nz;
           if (band > 0.001 && stAt.tracking > 0.001) {
-            const sn = h2s(Math.floor(px / 3) + fi * 31, Math.floor(py / 2) + fi * 31);
+            const sn = h2s(Math.floor(spX / 3) + fi * 31, Math.floor(spY / 2) + fi * 31);
             const bm = clamp(band * 0.78 * stAt.tracking, 0, 1);
             r = r + (sn - r) * bm; g = g + (sn - g) * bm; b = b + (sn - b) * bm;
           }
           const L = clamp(r * 0.3 + g * 0.59 + b * 0.11, 0, 1);
           const scMul = 1 - scanline * phLine * (1 - 0.58 * L);
           r *= scMul; g *= scMul; b *= scMul;
-          const gx = px % 3;
-          r *= gx === 0 ? (1 + grille * 1.8) : (1 - grille);
-          g *= gx === 1 ? (1 + grille * 1.8) : (1 - grille);
-          b *= gx === 2 ? (1 + grille * 1.8) : (1 - grille);
+          if (R === 1) {
+            const gx = px % 3;
+            r *= gx === 0 ? (1 + grille * 1.8) : (1 - grille);
+            g *= gx === 1 ? (1 + grille * 1.8) : (1 - grille);
+            b *= gx === 2 ? (1 + grille * 1.8) : (1 - grille);
+          } else {
+            const gxA = spX - 0.5 / R;
+            const gx0 = Math.floor(gxA);
+            const gw0 = clamp((gx0 + 1 - gxA) * R, 0, 1);
+            const g0 = ((gx0 % 3) + 3) % 3;
+            const g1 = (g0 + 1) % 3;
+            const gHi = 1 + grille * 1.8, gLo = 1 - grille;
+            const mr = (g0 === 0 ? gHi : gLo) * gw0 + (g1 === 0 ? gHi : gLo) * (1 - gw0);
+            const mg = (g0 === 1 ? gHi : gLo) * gw0 + (g1 === 1 ? gHi : gLo) * (1 - gw0);
+            const mb = (g0 === 2 ? gHi : gLo) * gw0 + (g1 === 2 ? gHi : gLo) * (1 - gw0);
+            r *= mr; g *= mg; b *= mb;
+          }
           const u2x = (u - 0.5) * 2, u2y = (v - 0.5) * 2;
           const vMul = (1 - vignette * (u2x * u2x * u2y * u2y * 1.6 + 0.25 * (u2x * u2x + u2y * u2y))) * flickMul;
           r = r * vMul * (1 + boost);
@@ -444,13 +491,14 @@
         T3.fx.lensWarp(ctx, stageCv, {
           k: barrel,
           zoom: opts.barrelZoom == null ? 'fit' : opts.barrelZoom,
-          cx: x + w * 0.5,
-          cy: y + h * 0.5,
-          x, y, w, h,
+          cx: sx0 + sw * 0.5,
+          cy: sy0 + sh * 0.5,
+          x: sx0, y: sy0, w: sw, h: sh,
         });
         usedLensWarp = true;
       } else {
         ctx.save();
+        if (R !== 1) ctx.scale(1 / R, 1 / R);
         ctx.drawImage(stageCv, x, y, w, h);
         ctx.restore();
       }

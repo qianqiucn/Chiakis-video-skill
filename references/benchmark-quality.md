@@ -149,6 +149,29 @@ A replica matches its source; an original has none, so it borrows its targets fr
 - **Spot-check what an executor measured** before building on it. A coordinate (an origin, a centre, a direction) is checked on a luma and a chroma heat map and by eye on at least 3 frames: a misread origin once ran a colour bloom backwards.
 - **Use the numbers as calibration, not as a template**: no shot, framing or design is copied from a reference film.
 
+**Camera momentum** (the rules: `style-grammar.md` §6b). Speed in %W/s, picture travel as a share of frame width a second; measured at 24 fps on 2K output, the estimators' noise floor read first (re-compress a known smooth move at the film's bitrate and measure it). Calibration for original films and PV-like edits. The ranking-film opening is the calm scale, the ink-wash PV chorus and drop (measured at 30 fps) the emotional one:
+
+| quantity | calm passages (ranking-film opening, 3D) | emotional passages (ink-wash chorus) |
+|---|---|---|
+| entry speed | 15–30 (shots at 30, 14, 6.5) | 40–100; first 2 frames may pass 47 (over 50 px a frame), 140 at most on an accent |
+| fall | halves in 10–14 f (26 → 13 in 0.6 s, 13 → 6.8 in 0.5 s) | × 0.6–0.8 a frame, under 10 within about a beat (median 9–11 f at 30 fps) |
+| slow part | 3–8; character shots and a coda 1.5–3; last 3 frames at 1 or more | 1–3, never 0 (1.4–1.9) |
+| rush | last 6–8 f, × 1.2–1.6 a frame, to 15–30 (60 into an accent) | last 3–6 f, × 1.4–2.0 a frame, to 20 or more (40–120 on an accent) |
+| peak ÷ mean, per shot | 2.5 or more (short shots of 20 f or less: 2.0) | chorus 4.6–9.9 |
+| entry peak ÷ rest speed | n/a | 10 or more (median 39 on one estimator, 94 on the other) |
+| cut speed ratio (after ÷ before) | 0.5–2 (3D cuts: 0.42–3.6, median 1.14) | 0.6–2.0 (fast-to-fast median 1.28) |
+| cut direction | 15–30° apart | same-direction share 15 of 22 fast-to-fast cuts (translation within 45°, or push or roll of one sign) |
+| cuts fast on both sides | n/a | at least a third at 20 or more (34–39 %); the faster side's median 72–121 in the drop, 15–89 in the choruses |
+| still-to-rush starts | planned accents only | 12 of 64 cuts, nearly all on the drop, the chorus entry, a hit |
+| braking cuts (over 20 to under 6) | 0 of 12 | 1–2 of 64 |
+| jitter ÷ mean on continuous moves | 0.013–0.019 (at the noise floor) | not measured |
+| adjacent-frame ratio | 1.25 steady, 1.6 rushing | up to 2.0 around a cut |
+
+- An original short's first animatic ran at one speed of 6–15 and a peak ÷ mean of 1.6 (a conveyor); its entry peak ÷ rest speed was 3 against the chorus's 39–94. Its rewrite was planned to the table above.
+- Near-object speed: a passing foreground at 5–10 times the subject's (30–60 in a calm shot whose subject moves at 3). Motion blur trail 0.2–0.5 of a frame's travel, a rough measure (±50 %).
+- A held shot is not a still one: the moving hold is 1–2 %W/s, 1.5–3 for a character.
+- The same shape in both films, so the section's energy sets only the depth of the U (`style-grammar.md` §6b).
+
 **One measured example**: an ink-wash PV chorus, 26 s, 16 shots, 30 fps, 1080p active picture.
 
 | Measure | Value |

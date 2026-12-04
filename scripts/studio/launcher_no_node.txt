@@ -1,0 +1,7 @@
+
+Node.js 22 or later is needed to open the Studio, and this computer does not have it (or has an older one).
+Install it from https://nodejs.org , then double-click this file again.
+
+剪辑台需要 Node.js 22 或更新的版本，这台电脑上没有找到（或者版本太旧）。
+请到 https://nodejs.org 下载安装，装好以后再双击这个文件。
+

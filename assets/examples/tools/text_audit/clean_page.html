@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>text_audit fixture — clean page</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font-family: "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #wrap { position: relative; margin: 0 auto; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #10141c; overflow: hidden; }
+  body.bare #bar { display: none; }
+</style>
+<script>window.T3_CONFIG = { fps: 24, start: 0, end: 0.5 };</script>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
+<script src="../../../template/engine.js"></script>
+<script>
+T3.register({
+  id: 'clean', start: 0, end: 0.5, z: 1,
+  init(layer) {
+    this.cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px' }, layer);
+    this.cv.width = 1920; this.cv.height = 1080;
+    this.ctx = this.cv.getContext('2d');
+    T3.el('div', { position: 'absolute', left: '100px', top: '300px', fontSize: '28px', color: '#fff' }, layer, 'DOM合规标题');
+  },
+  render() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    ctx.font = '700 42px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('主标题：示例短片', 100, 160);
+  },
+});
+</script>
+</body>
+</html>

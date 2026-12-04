@@ -40,6 +40,7 @@
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEG = Math.PI / 180;
   const TIME_SOFT = 0.024;
 
@@ -168,7 +169,7 @@
   const covMemo = new Map();
   const fullBakeCache = new Map();
 
-  function buildStrokeFields(w, h, v, seedInt) {
+  function buildStrokeFields(w, h, v, seedInt, R = 1) {
     const rad = v.angle * DEG, ux = Math.cos(rad), uy = Math.sin(rad);
     const nx = -uy, ny = ux;
     const corners = [[0, 0], [w, 0], [0, h], [w, h]];
@@ -184,7 +185,7 @@
     const spanN = Math.max(1, nMax - nMin);
     const stepN = spanN / v.strokes;
     // Wide strokes overlapping adjacent neighbours by ~16-22 % so all 6 strokes and their dark overlap seams read clearly
-    const strokeW = v.width === 'auto' ? stepN * 1.22 : v.width;
+    const strokeW = v.width === 'auto' ? stepN * 1.22 : v.width * R;
     const halfW = strokeW * 0.5;
     const wristBow = (rand01(seedInt, 907) - 0.5) * 0.12 * stepN;
 
@@ -371,16 +372,16 @@
     return { rawScore, secondScore, tVal, bestHit };
   }
 
-  function getCoarseModel(w, h, v) {
+  function getCoarseModel(w, h, v, R = 1) {
     const wInt = Math.max(1, Math.round(w)), hInt = Math.max(1, Math.round(h));
-    const key = `${wInt}x${hInt}|${v.angle}|${v.strokes}|${v.width}|${v.bristle}|${v.cover}|${v.seed}`;
+    const key = `${wInt}x${hInt}@${R}|${v.angle}|${v.strokes}|${v.width}|${v.bristle}|${v.cover}|${v.seed}`;
     const hit = coarseCache.get(key);
     if (hit) return hit;
 
     const seedInt = hash32(Math.round(v.seed * 100003) | 0);
-    const geom = buildStrokeFields(wInt, hInt, v, seedInt);
-    const cw = Math.max(20, Math.round(wInt / 8));
-    const ch = Math.max(20, Math.round(hInt / 8));
+    const geom = buildStrokeFields(wInt, hInt, v, seedInt, R);
+    const cw = Math.max(20, Math.round((wInt / R) / 8));
+    const ch = Math.max(20, Math.round((hInt / R) / 8));
     const nCells = cw * ch;
     const rawArr = new Float32Array(nCells);
     const tArr = new Float32Array(nCells);
@@ -427,7 +428,7 @@
       peakAlpha[i] = clamp((rawArr[i] - tau) / softB, 0, 1);
     }
 
-    const model = { key, wInt, hInt, cw, ch, seedInt, effBristle, softB, tau, geom, peakAlpha, tArr };
+    const model = { key, wInt, hInt, cw, ch, rs: R, seedInt, effBristle, softB, tau, geom, peakAlpha, tArr };
     if (coarseCache.size >= 32) coarseCache.clear();
     coarseCache.set(key, model);
     return model;
@@ -500,11 +501,12 @@
     const imgData = cx.createImageData(w, h);
     const data = imgData.data;
 
+    const R = model.rs || 1;
     const scaleX = fw / w, scaleY = fh / h;
     const cloudSeed = (seedInt ^ 0x6c8e9cf5) | 0;
     const grainSeed1 = (seedInt ^ 0x517cc1b7) | 0;
     const grainSeed2 = (seedInt ^ 0xb5297a4d) | 0;
-    const cloudFreq = 1 / Math.max(28, diag * 0.13);
+    const cloudFreq = 1 / Math.max(28 * R, diag * 0.13);
 
     for (let py = 0; py < h; py++) {
       const fy = Math.min(fh - 1, Math.max(0, Math.round((py + 0.5) * scaleY - 0.5)));
@@ -530,10 +532,11 @@
         //  - low-frequency wash clouds (+-8 % reflectance) + per-stroke ink concentration
         //  - fine xuan-paper grain along fibres
         //  - overlapping strokes (`overlapAmt > 0`) and `起笔` wet press pool noticeably darker (`重墨`)
-        const u = px * ux + py * uy, n = px * nx + py * ny;
+        const spx = px / R, spy = py / R;
+        const u = spx * ux + spy * uy, n = spx * nx + spy * ny;
         const lowCloud = valNoise2(px * cloudFreq, py * cloudFreq, cloudSeed);
         const fiberGrain = 0.62 * valNoise2(u * 0.14, n * 0.34, grainSeed1)
-          + 0.38 * valNoise2(px * 0.42, py * 0.42, grainSeed2);
+          + 0.38 * valNoise2(spx * 0.42, spy * 0.42, grainSeed2);
         const overlapAmt = clamp((smp.secondScore - (tau - 0.12)) / 0.26, 0, 1);
         const bh = smp.bestHit;
         const rimPool = bh ? clamp(1 - Math.abs(bh.av - 0.82) / 0.16, 0, 1) : 0;
@@ -570,13 +573,15 @@
       throw err('T3.mv.brush(ctx, f, opts): ctx must be a 2D canvas rendering context');
     }
     const v = validateOpts(f, opts, 'T3.mv.brush', true);
-    const x = opts.x == null ? 0 : opts.x;
-    const y = opts.y == null ? 0 : opts.y;
-    const w = opts.w == null ? ctx.canvas.width : opts.w;
-    const h = opts.h == null ? ctx.canvas.height : opts.h;
-    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+    const R = rs();
+    const sx = opts.x == null ? 0 : opts.x;
+    const sy = opts.y == null ? 0 : opts.y;
+    const sw = opts.w == null ? ctx.canvas.width / R : opts.w;
+    const sh = opts.h == null ? ctx.canvas.height / R : opts.h;
+    if (![sx, sy, sw, sh].every(Number.isFinite) || sw <= 0 || sh <= 0) {
       throw err('T3.mv.brush: x, y, w (>0), and h (>0) must be finite pixel numbers');
     }
+    const x = sx * R, y = sy * R, w = sw * R, h = sh * R;
 
     if (f <= v.at) {
       ctx.save();
@@ -602,7 +607,7 @@
       ? v.easeFn(clamp(k / v.cutAt, 0, 1))
       : v.easeFn(clamp((k - v.cutAt) / (1 - v.cutAt), 0, 1));
 
-    const model = getCoarseModel(w, h, v);
+    const model = getCoarseModel(w, h, v, R);
     const baked = getFullBake(model, v, ctx);
     const { peakA8, tArr16, imgData, cv, cx } = baked;
     const data = imgData.data;

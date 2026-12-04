@@ -29,8 +29,8 @@
   uniform sampler2D C, D;
   uniform vec2 cam; uniform float dolly, zoom, rot, focus, dof, fog, expo, aspect;
   uniform vec3 fogC;
-  uniform float dlod;
-  float depthAt(vec2 s){ return texture(D, s, dlod).r; }   // lod 0.5–1.5: blurrier depth = softer tears, sharper = fewer ghost outlines
+  uniform float dlod, uRs;
+  float depthAt(vec2 s){ return texture(D, s, dlod + log2(uRs)).r; }   // lod 0.5–1.5: blurrier depth = softer tears, sharper = fewer ghost outlines
   void main(){
     // lens: zoom + roll about the centre (aspect-correct)
     vec2 q = uv - 0.5; q.x *= aspect;
@@ -45,7 +45,7 @@
     }
     float d = depthAt(s);
     float blur = dof * abs(d - focus) * 2.0;
-    vec3 col = texture(C, clamp(s, 0.001, 0.999), blur).rgb * expo;
+    vec3 col = texture(C, clamp(s, 0.001, 0.999), blur + log2(uRs)).rgb * expo;
     col = mix(col, fogC, fog * (1.0 - d));
     o = vec4(col, 1.0);
   }`;
@@ -58,8 +58,10 @@
 
   T3.depth3d = function (layer, opt) {
     const W = opt.width || 1920, H = opt.height || 1080;
+    const rs = (window.T3 && T3.RS) || 1;
     const cv = T3.el('canvas', { position: 'absolute', left: 0, top: 0, width: W + 'px', height: H + 'px' }, layer);
-    cv.width = W; cv.height = H;
+    if (rs === 1) { cv.width = W; cv.height = H; }
+    else { cv.width = Math.max(1, Math.round(W * rs)); cv.height = Math.max(1, Math.round(H * rs)); }
     const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
     if (!gl) { cv.style.background = '#123'; return { canvas: cv, render() {} }; }
     const pr = gl.createProgram();
@@ -68,7 +70,7 @@
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; for (const n of ['C', 'D', 'cam', 'dolly', 'zoom', 'rot', 'focus', 'dof', 'fog', 'expo', 'aspect', 'fogC', 'dlod']) U[n] = gl.getUniformLocation(pr, n);
+    const U = {}; for (const n of ['C', 'D', 'cam', 'dolly', 'zoom', 'rot', 'focus', 'dof', 'fog', 'expo', 'aspect', 'fogC', 'dlod', 'uRs']) U[n] = gl.getUniformLocation(pr, n);
     let ready = 0, last = null;
     function tex(unit, key) {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -89,12 +91,13 @@
     tex(0, opt.color); tex(1, opt.depth);
     gl.uniform1i(U.C, 0); gl.uniform1i(U.D, 1);
     function draw(c) {
-      gl.viewport(0, 0, W, H);
+      gl.viewport(0, 0, rs === 1 ? W : cv.width, rs === 1 ? H : cv.height);
       gl.uniform2f(U.cam, c.x || 0, c.y || 0); gl.uniform1f(U.dolly, c.dolly || 0);
       const fo = c.focus == null ? 0.5 : c.focus, far = Math.max(fo, 1 - fo);
       // auto overscan: enlarge just enough that shifted/dollied content never exposes the frame edge
       const over = c.overscan === false ? 1 : 1 + Math.abs(c.dolly || 0) * far + 2.2 * Math.max(Math.abs(c.x || 0), Math.abs(c.y || 0)) * far;
       gl.uniform1f(U.zoom, (c.zoom || 1) * over); gl.uniform1f(U.dlod, c.depthBlur == null ? 0.6 : c.depthBlur);
+      gl.uniform1f(U.uRs, rs);
       gl.uniform1f(U.rot, c.rot || 0); gl.uniform1f(U.focus, fo); gl.uniform1f(U.dof, c.dof || 0);
       gl.uniform1f(U.fog, c.fog || 0); gl.uniform1f(U.expo, c.exposure == null ? 1 : c.exposure); gl.uniform1f(U.aspect, W / H);
       const f = c.fogColor || [0.02, 0.04, 0.12]; gl.uniform3f(U.fogC, f[0], f[1], f[2]);

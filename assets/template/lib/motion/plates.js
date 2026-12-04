@@ -68,6 +68,8 @@
   const ss = (t) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
   const DEG = Math.PI / 180;
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   function resolveFps(fpsOpt) {
     const v = fpsOpt != null ? +fpsOpt : (typeof T3.FPS === 'number' && T3.FPS > 0 ? T3.FPS : 24);
@@ -146,8 +148,9 @@
   }
 
   function bandSteps(ctx, opts = {}) {
+    const R = rs();
     const x = opts.x == null ? 0 : +opts.x;
-    const w = opts.w == null ? (ctx && ctx.canvas ? ctx.canvas.width - x : 1920) : +opts.w;
+    const w = opts.w == null ? (ctx && ctx.canvas ? ctx.canvas.width / R - x : 1920) : +opts.w;
     const y0 = opts.y0 == null ? 0 : +opts.y0;
     const y1 = opts.y1 == null ? 360 : +opts.y1;
     const n = Math.round(opts.n == null ? 5 : +opts.n);
@@ -312,10 +315,11 @@
     const rev = clamp(+reveal, 0, 1);
     if (rev <= 0) return { drawn: false, ox: 0, oy: 0 };
 
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
     const reg = Array.isArray(opts.reg) && opts.reg.length >= 2 ? [+opts.reg[0], +opts.reg[1]] : [0, 0];
     const shift = Array.isArray(opts.shift) && opts.shift.length >= 2 ? [+opts.shift[0], +opts.shift[1]] : [5, -4];
     const e = rev >= 1 ? 0 : 1 - ss(clamp(rev * 1.6, 0, 1));
@@ -334,14 +338,17 @@
       return { drawn: true, ox, oy };
     }
 
-    const work = getPlateWork(w, h, ctx);
+    const pw = R === 1 ? w : Math.max(1, Math.round(w * R));
+    const ph = R === 1 ? h : Math.max(1, Math.round(h * R));
+    const work = getPlateWork(pw, ph, ctx);
     if (!work) return { drawn: false, ox, oy };
     const wx = work.getContext('2d');
     wx.save();
     wx.setTransform(1, 0, 0, 1, 0, 0);
     wx.globalCompositeOperation = 'source-over';
     wx.globalAlpha = 1;
-    wx.clearRect(0, 0, w, h);
+    wx.clearRect(0, 0, pw, ph);
+    if (R !== 1) setBase(wx);
     wx.translate(ox, oy);
     renderPlateSource(wx, srcOrFn, 0, 0, w, h, opts);
     wx.restore();
@@ -355,7 +362,7 @@
       wx.save();
       wx.setTransform(1, 0, 0, 1, 0, 0);
       wx.globalCompositeOperation = 'destination-in';
-      wx.drawImage(maskCv, 0, 0, w, h);
+      wx.drawImage(maskCv, 0, 0, pw, ph);
       wx.restore();
     }
 
@@ -413,27 +420,30 @@
   const MAX_SEAL_CACHE = 32;
 
   function buildSealCanvas(text, size, opts, refCtx) {
+    const R = rs();
     const white = opts.white !== false;
     const seed = opts.seed == null ? 1 : +opts.seed;
     const col = opts.color || '#b8412f';
     const fontFamily = opts.family || 'serif';
-    const key = `${text}|${size}|${white}|${seed}|${col}|${fontFamily}`;
+    const key = `${text}|${size}|${white}|${seed}|${col}|${fontFamily}|${R}`;
     if (sealCache.has(key)) return sealCache.get(key);
     if (sealCache.size >= MAX_SEAL_CACHE) sealCache.delete(sealCache.keys().next().value);
 
     const pad = 6;
     const dim = Math.round(size + pad * 2);
-    const c = makeCanvas(dim, dim, refCtx);
+    const pDim = R === 1 ? dim : Math.max(1, Math.round(dim * R));
+    const c = makeCanvas(pDim, pDim, refCtx);
     if (!c) return null;
     const x = c.getContext('2d');
-    const R = mulberry(Math.round(seed * 313) + 7);
+    const Rnd = mulberry(Math.round(seed * 313) + 7);
     const q = [
-      [pad + R() * 2, pad + R() * 2],
-      [pad + size - R() * 2, pad + R() * 2.5],
-      [pad + size - R() * 2, pad + size - R() * 2],
-      [pad + R() * 2.5, pad + size - R() * 2],
+      [pad + Rnd() * 2, pad + Rnd() * 2],
+      [pad + size - Rnd() * 2, pad + Rnd() * 2.5],
+      [pad + size - Rnd() * 2, pad + size - Rnd() * 2],
+      [pad + Rnd() * 2.5, pad + size - Rnd() * 2],
     ];
     x.save();
+    if (R !== 1) setBase(x);
     x.fillStyle = col;
     if (white) {
       x.beginPath();
@@ -469,12 +479,12 @@
     x.globalCompositeOperation = 'destination-out';
     const chips = Math.round(size * 1.4);
     for (let i = 0; i < chips; i++) {
-      x.globalAlpha = 0.2 + R() * 0.55;
-      const edge = R() < 0.5;
-      const px = edge ? pad + (R() < 0.5 ? R() * 4 : size - R() * 4) : pad + R() * size;
-      const py = edge ? pad + R() * size : pad + (R() < 0.5 ? R() * 4 : size - R() * 4);
+      x.globalAlpha = 0.2 + Rnd() * 0.55;
+      const edge = Rnd() < 0.5;
+      const px = edge ? pad + (Rnd() < 0.5 ? Rnd() * 4 : size - Rnd() * 4) : pad + Rnd() * size;
+      const py = edge ? pad + Rnd() * size : pad + (Rnd() < 0.5 ? Rnd() * 4 : size - Rnd() * 4);
       x.beginPath();
-      x.arc(px, py, 0.5 + R() * 1.7, 0, TAU);
+      x.arc(px, py, 0.5 + Rnd() * 1.7, 0, TAU);
       x.fill();
     }
     x.restore();
@@ -485,6 +495,7 @@
   function seal(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('plates.seal: ctx must be a 2D canvas context');
     if (!Number.isFinite(f)) throw err('plates.seal: f must be a finite frame number');
+    const R = rs();
     const fps = resolveFps(opts.fps);
     const at = opts.at == null ? 0 : +opts.at;
     const dur = opts.dur == null ? Math.max(3, Math.round(0.20 * fps)) : +opts.dur;
@@ -494,8 +505,8 @@
     const scale = p < 1 ? lerp(1.35, 1.0, ss(clamp(p / 0.75, 0, 1))) : 1.0;
     const alpha = clamp(p / 0.35, 0, 1) * 0.94;
     const size = opts.size == null ? 96 : +opts.size;
-    const cx = opts.x == null ? ctx.canvas.width * 0.5 : +opts.x;
-    const cy = opts.y == null ? ctx.canvas.height * 0.5 : +opts.y;
+    const cx = opts.x == null ? (ctx.canvas.width / R) * 0.5 : +opts.x;
+    const cy = opts.y == null ? (ctx.canvas.height / R) * 0.5 : +opts.y;
     const rotRad = (opts.rot == null ? 0 : +opts.rot) * DEG;
     const shakeAmp = opts.shakeAmp == null ? 8 : +opts.shakeAmp;
     const flashAlpha = clamp(opts.flashAlpha == null ? 0.22 : +opts.flashAlpha, 0, 0.85);
@@ -530,7 +541,12 @@
       ctx.translate(cx + dx, cy + dy);
       ctx.rotate(rotRad);
       ctx.scale(scale, scale);
-      ctx.drawImage(c, -c.width * 0.5, -c.height * 0.5);
+      if (R === 1) {
+        ctx.drawImage(c, -c.width * 0.5, -c.height * 0.5);
+      } else {
+        const dim = Math.round(size + 12);
+        ctx.drawImage(c, -dim * 0.5, -dim * 0.5, dim, dim);
+      }
     }
     ctx.restore();
     return { active: p < 1, landed: p >= 1, scale, dx, dy, flash };
@@ -722,10 +738,11 @@
     if (dir !== 'down' && dir !== 'up' && dir !== 'right' && dir !== 'left') {
       throw err(`squeegee: dir must be 'down', 'up', 'right', or 'left' (got ${JSON.stringify(dir)})`);
     }
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
     const box = [x, y, w, h];
     const tail = opts.tail == null ? 26 : +opts.tail;
     const step = opts.step == null ? 5 : +opts.step;
@@ -774,10 +791,11 @@
     if (!Number.isFinite(at) || !Number.isFinite(dur) || dur <= 0) {
       throw err('reink: at must be finite and dur must be > 0');
     }
+    const R = rs();
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
 
     const pRaw = (f - at) / dur;
     const p = clamp(pRaw, 0, 1);

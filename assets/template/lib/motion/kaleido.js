@@ -19,8 +19,12 @@
  *     cx = W / 2, cy = H / 2, rs = H / 2, sector = 90, axis = 0,
  *     rollU = 0, travel = 0, glow = 0.6, cross = 0, off = [0, 0], turn = 0,
  *   } = {}) -> HTMLCanvasElement
- *       Stateless pure render of one pose onto `inst.canvas` (degrees for `sector`, `axis`, `turn`; screen px for
- *       `cx`, `cy`, `rs`).
+ *       Stateless pure render of one pose onto `inst.canvas` (degrees for `sector`, `axis`, `turn`; stage px for
+ *       `cx`, `cy`, `rs`, `size`). NOTE (RS > 1): `inst.canvas` is allocated at physical pixel dimensions
+ *       `round(W * T3.RS) × round(H * T3.RS)` (CSS `W × H px`). When compositing onto a `T3.stageCanvas` (whose ctx
+ *       carries `T3.baseTransform`), pass stage target size `ctx.drawImage(inst.canvas, 0, 0, W, H)` — never bare
+ *       3-arg `drawImage(inst.canvas, 0, 0)` and never bare `ctx.setTransform(...m)` (which wipes `T3.RS`; use
+ *       `T3.baseTransform(ctx); ctx.transform(...m);` instead).
  *   inst.dispose()
  *       Disposes texture, geometry, material, WebGLRenderer, and releases the underlying WebGL context via
  *       `WEBGL_lose_context`.
@@ -56,6 +60,7 @@
 
   const DEG = Math.PI / 180;
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
 
   function resolveThree() {
     const TH = window.THREE || (window.THREE3 && window.THREE3.THREE);
@@ -140,9 +145,16 @@
       throw err('T3.fx.kaleido.create: fogColor must be [r, g, b] in 0..1');
     }
 
+    const R = rs();
+    const pW = Math.max(1, Math.round(W * R));
+    const pH = Math.max(1, Math.round(H * R));
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = pW;
+    canvas.height = pH;
+    if (canvas.style) {
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+    }
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -153,8 +165,12 @@
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
-    renderer.setPixelRatio(1);
+    renderer.setPixelRatio(R);
     renderer.setSize(W, H, false);
+    if (canvas.width !== pW || canvas.height !== pH) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(pW, pH, false);
+    }
 
     const isCanvas = typeof HTMLCanvasElement !== 'undefined' && o.panel instanceof HTMLCanvasElement;
     const panelTex = isCanvas ? new THREE.CanvasTexture(o.panel) : new THREE.Texture(o.panel);

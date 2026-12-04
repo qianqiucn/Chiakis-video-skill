@@ -7,7 +7,7 @@ Read before any motion is designed or coded: by every craft that moves anything,
 - **id**: `<group>.<slug>`, lower case.
 - **grade**: `A` house-verified standard · `B` proven inside accepted 2D motion templates · `H` house rule · `R` reference idiom · `P` experimental / pending (under «Pending»).
 - **reuse**: `craft` (free in any film) · `signature` (reusable helper only, never copy the visual look).
-- **owner craft**: `edit` (editor/compositor), `design` (graphic designer), `3d` (Blender 3D / depth engineer), `all`.
+- **owner craft**: `edit` (editor/compositor), `design` (graphic designer), `3d` (3D / depth engineer: page 3D, models from Blender), `all`.
 - **code**: `LIB <module> <call>` (`assets/template/lib/motion/`) · `EXISTING <lib file> <call>` (`assets/template/lib/`) · `PROSE` (rule in its reference home).
 
 ## Setup
@@ -150,10 +150,10 @@ Even a short preview sample follows the same workflow: template `lib/motion` loa
   Timing: → `style-grammar.md` §6c.
 - **`cam.insert-push`** · gentle S-curve push or pull on an insert · R · craft · edit · PROSE
   Timing: → `style-grammar.md` §6c.
-- **`cam.orbit-crane`** · Blender 2.5D depth-relief orbit or crane · H · craft · 3d · PROSE
-  Timing: → `3d.md` §3.2 (`scripts/blender/depth_relief.py` + `scripts/vision/depth.py --soften`).
-- **`cam.projection`** · Blender camera projection dolly into an intricate painted space · A · craft · 3d · PROSE
-  Timing: → `3d.md` §3.6, §5c (`scripts/blender/projection/`, quartic ease-out dolly; play frame-for-frame, no `T3.relX`).
+- **`cam.orbit-crane`** · 2.5D depth-relief orbit or crane in the page · H · craft · 3d · PROSE
+  Timing: → `3d.md` §3.2 (`scripts/relief_page.mjs` + `scripts/vision/depth.py --soften`).
+- **`cam.projection`** · camera projection dolly into an intricate painted space · A · craft · 3d · PROSE
+  Timing: → `3d.md` §3.6, §5c (design `scripts/blender/projection/`, dolly `scripts/projection_page/`, quartic ease-out; play frame-for-frame, no `T3.relX`).
 - **`cam.punch`** · crash-zoom punch at the cut · R · craft · edit · PROSE
   Timing: → «shot-recipes: crash-zoom-punch».
 - **`cam.multiplane`** · layered 2D planes at CSS-3D depths · H · craft · edit · EXISTING multiplane.js T3.multiplane
@@ -288,6 +288,15 @@ Even a short preview sample follows the same workflow: template `lib/motion` loa
   Look: patches `MeshStandardMaterial` (`onBeforeCompile`) to sweep a 3D spherical (`origin = [x, y, z]`) or ground-ring (`origin = [x, z]`) wavefront using the exact parameter schema of 2D `fx.color-wave` (`at, dur, origin, maxRadius, radius, feather, rimWidth, rimColor, rimMix, ease`) · Origin: adapted from Lemo-Opuscar (MIT) · Preview: `assets/examples/motion/` page 10 · Approved: house tooling, 2026-11-29; no film has used it yet.
 - **`fx.lineart`** · live 3-weight normal-and-depth line-art pipeline · R · craft · 3d, edit, design · LIB three_post.js T3.fx.lineart
   Look: traces 3D geometry live over paper ground (`#f6f5f0`) in three distinct ink weights — exterior silhouette heaviest (`rSilhouette = 2.5`), inter-layer depth occlusion medium (`rOcclusion = 1.6`), and normal/depth creases finest (`rCrease = 1.05`) — accumulated across sub-pixel camera jitter passes (`jitterPasses = 4`) against line shimmer · Origin: adapted from Lemo-Opuscar (MIT) · Preview: `assets/examples/motion/` page 10 · Approved: house tooling, 2026-11-29; no film has used it yet.
+- **`fx.stage-bloom`** · bloom computed at stage size: the same glow at any render scale · H · craft · 3d, edit · LIB three_post.js T3.fx.stageBloom
+  Look: averages the frame down to 1920×1080 before `UnrealBloomPass`'s bright pass and keeps its mip chain there, so a page
+  drawn at `T3.RS` above 1 keeps the glow's width (a star field at 4/3: worst 16 × 9 cell 1.6, flicker within 1 %).
+  Origin: house tooling; `T3.film3d` uses it.
+- **`fx.soft-knee`** · a soft knee for highlights ahead of the bloom threshold · H · craft · 3d, edit · LIB three_post.js T3.fx.softKnee
+  Look: compresses the brights above a knee (start 0.88, ceiling 1.22, both adjustable) and keeps their hue, so a
+  brightening sky does not pop through the threshold in blocks; as a scalar, an RGB function, a `ShaderPass` or GLSL.
+  Off unless a shot asks for it; kept clear of the threshold itself.
+  Origin: house tooling.
 - **`fx.particle-morph`** · conserved-pool particle morphing with Morton Z-order pairing · R · craft · edit, design · LIB morph.js T3.fx.particleMorph
   Look: samples arbitrary canvases or geometric/typographic shapes into a strictly conserved `count`-particle pool sorted by 2D Morton Z-order keys for tangle-free spatial pairing, flying between states on staggered quintic curves with normal arcs, 180°-shutter velocity streaks, and settled breathing · Origin: adapted from Lemo-Opuscar (MIT) · Preview: `assets/examples/motion/` page 10 · Approved: house tooling, 2026-11-29; no film has used it yet.
 - **`fx.lock-on`** · HUD target lock-on with synchronized snap, rotation, and flash · R · craft · design, edit · LIB morph.js T3.fx.lockOn, T3.fx.lockOnAt, T3.fx.lockOnPlate, T3.fx.lockOnLeader
@@ -298,8 +307,8 @@ Even a short preview sample follows the same workflow: template `lib/motion` loa
 ### time
 - **`time.twos`** · stepped clock (`Posterize Time`) with optional landing re-anchors · A · craft · edit · LIB timing.js T3.twos
   When: deliberate stepped / `Posterize Time` passages or PV remakes (`n = T3.FPS / targetFps`, e.g. `2.5` for 12 fps on 30 fps) · Timing: → `style-grammar.md` §6e.
-- **`time.relief`** · relief sequence playback remapper undoing Blender's SINE ease · B · craft · edit · LIB timing.js T3.relX
-  Look: maps progress `s` via `(n - 1) * acos(1 - 2s) / pi` so Blender `depth_relief.py` sequences play on any `T3.EZ` curve through `T3.sequence({ frac: true })` · Timing: → `3d.md` §6.
+- **`time.relief`** · relief sequence playback remapper undoing the relief's SINE ease · B · craft · edit · LIB timing.js T3.relX
+  Look: maps progress `s` via `(n - 1) * acos(1 - 2s) / pi` so relief sequences (`relief_page.mjs`) play on any `T3.EZ` curve through `T3.sequence({ frac: true })` · Timing: → `3d.md` §6.
 - **`time.cue`** · the film's named moments, and beats counted from them · H · craft · all · LIB cues.js T3.cue, T3.cueSpan, T3.beat
   Look: a frame asked for by name (`T3_CONFIG.cues`) plus beats or frames; an unknown name stops the page with its name · Timing: → `style-grammar.md` §2 «Name the moments once» · Approved: house tooling, 2026-11-28.
 - **`time.freeze`** · dual-clock beat freeze and beat-synced prop breathing · R · craft · edit · LIB clocks.js T3.freeze, T3.breathe

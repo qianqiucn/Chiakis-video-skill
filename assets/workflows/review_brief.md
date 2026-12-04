@@ -24,3 +24,7 @@ Fill in and place at `<project>/work/REVIEW_BRIEF.md` before running `review_fix
   - `<f1 / t1s — Hero title / Chorus drop>`
   - `<f2 / t2s — Act hand-off>`
   - `<f3 / t3s — End card / button>`
+- **Checks beyond the three lenses**:
+  - The physical pass of 3D shots (2K at native size, moving shots every frame or every 2nd at most): clipping, floating, stuck to the camera, a prop not resting on its surface, a wrong model size are «must fix» (`3d.md` §5h; pass line in `quality-bar.md` Gate B1).
+  - Words on screen: only the type sheet's words, no wording stronger than the source; read the runtime capture of drawn strings line by line when there is one (`production.md` §7).
+  - A film that tells an event or a piece of knowledge: could someone who knows nothing of the subject say what happened? Real objects' type is texture and cannot tell the story (`graphic-design.md` §9); a «no» is «must fix».

@@ -67,6 +67,8 @@
   const DEG = Math.PI / 180;
   const PI = Math.PI;
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   const DEFAULT_INKS = Object.freeze({
     r: '#e4232b',
@@ -257,8 +259,9 @@
       ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
       src(ctx, w, h);
     } else {
+      const R = rs();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(src, x, y, w, h);
+      ctx.drawImage(src, Math.round(x * R), Math.round(y * R), Math.round(w * R), Math.round(h * R));
     }
     ctx.restore();
   }
@@ -286,24 +289,31 @@
   // ---- 1a. T3.fx.benDay ----
   function benDay(ctx, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('benDay: ctx must be a 2D canvas context');
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
-    if (!(w > 0 && h > 0)) throw err('benDay: w and h must be > 0');
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? Math.round(ctx.canvas.width / R) - sx0 : Math.round(+opts.w);
+    const sh = opts.h == null ? Math.round(ctx.canvas.height / R) - sy0 : Math.round(+opts.h);
+    if (!(sw > 0 && sh > 0)) throw err('benDay: w and h must be > 0');
+    const x = Math.round(sx0 * R);
+    const y = Math.round(sy0 * R);
+    const w = opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R));
+    const h = opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R));
 
     const zoom = opts.zoom == null ? 1 : +opts.zoom;
     if (!Number.isFinite(zoom) || zoom <= 0) throw err('benDay: zoom must be > 0');
-    const cell = opts.cell == null ? 8 : +opts.cell;
-    if (!Number.isFinite(cell) || cell <= 0) throw err('benDay: cell must be > 0');
-    const cx = opts.cx == null ? w * 0.5 : +opts.cx;
-    const cy = opts.cy == null ? h * 0.5 : +opts.cy;
+    const cellStage = opts.cell == null ? 8 : +opts.cell;
+    if (!Number.isFinite(cellStage) || cellStage <= 0) throw err('benDay: cell must be > 0');
+    const cell = cellStage * R;
+    const cx = opts.cx == null ? w * 0.5 : +opts.cx * R;
+    const cy = opts.cy == null ? h * 0.5 : +opts.cy * R;
     const rotRad = (opts.rot == null ? 0 : +opts.rot) * DEG;
     const gridRad = (opts.angle == null ? 45 : +opts.angle) * DEG;
-    const fadePx = Array.isArray(opts.fadePx) && opts.fadePx.length >= 2 ? [+opts.fadePx[0], +opts.fadePx[1]] : [2.2, 4.5];
-    if (!Number.isFinite(fadePx[0]) || !Number.isFinite(fadePx[1]) || fadePx[1] < fadePx[0]) {
+    const fadePxRaw = Array.isArray(opts.fadePx) && opts.fadePx.length >= 2 ? [+opts.fadePx[0], +opts.fadePx[1]] : [2.2, 4.5];
+    if (!Number.isFinite(fadePxRaw[0]) || !Number.isFinite(fadePxRaw[1]) || fadePxRaw[1] < fadePxRaw[0]) {
       throw err('benDay: fadePx must be [lo, hi] with hi >= lo');
     }
+    const fadePx = [fadePxRaw[0] * R, fadePxRaw[1] * R];
     const screenMix = clamp(opts.screenMix == null ? 1 : +opts.screenMix, 0, 1);
 
     const cPaper = parseHexRgb(opts.paper || '#f8f2e2', 'benDay');
@@ -320,7 +330,9 @@
         const sx = sc.getContext('2d');
         sx.setTransform(1, 0, 0, 1, 0, 0);
         sx.clearRect(0, 0, w, h);
-        srcCanvas(sx, w, h);
+        if (R !== 1) setBase(sx);
+        srcCanvas(sx, sw, sh);
+        if (R !== 1) sx.setTransform(1, 0, 0, 1, 0, 0);
         srcCanvas = sc;
       }
     }
@@ -509,11 +521,12 @@
 
   function dotZoom(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('dotZoom: ctx must be a 2D canvas context');
+    const R = rs();
     const st = dotZoomAt(f, opts);
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
     const anchor = Array.isArray(opts.anchor) && opts.anchor.length >= 2 ? [+opts.anchor[0], +opts.anchor[1]] : [w * 0.5, h * 0.5];
     const unscreenEnd = !!opts.unscreenEnd;
 
@@ -576,11 +589,12 @@
   function halftoneWipe(ctx, f, opts = {}) {
     if (!ctx || !ctx.canvas) throw err('halftoneWipe: ctx must be a 2D canvas context');
     if (!opts.from || !opts.to) throw err('halftoneWipe: both `from` and `to` sources are required');
+    const R = rs();
     const st = halftoneWipeAt(f, opts);
     const x = opts.x == null ? 0 : Math.round(+opts.x);
     const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const w = opts.w == null ? Math.round(ctx.canvas.width / R) - x : Math.round(+opts.w);
+    const h = opts.h == null ? Math.round(ctx.canvas.height / R) - y : Math.round(+opts.h);
     if (!(w > 0 && h > 0)) throw err('halftoneWipe: w and h must be > 0');
 
     const step = opts.step == null ? 80 : +opts.step;

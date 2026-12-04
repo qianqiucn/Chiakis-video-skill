@@ -45,6 +45,7 @@
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const smooth = (t) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEG = Math.PI / 180;
   const TAU = Math.PI * 2;
   const DEFAULT_LASH = Object.freeze({ w: 5, color: '#1a1414', a: 0.85 });
@@ -273,13 +274,15 @@
       throw err('T3.her.eyeOpen(ctx, f, opts): ctx must be a 2D canvas rendering context');
     }
     const v = validateOpts(f, opts, 'T3.her.eyeOpen', true);
-    const x = opts.x == null ? 0 : opts.x;
-    const y = opts.y == null ? 0 : opts.y;
-    const w = opts.w == null ? ctx.canvas.width : opts.w;
-    const h = opts.h == null ? ctx.canvas.height : opts.h;
-    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+    const R = rs();
+    const sx = opts.x == null ? 0 : opts.x;
+    const sy = opts.y == null ? 0 : opts.y;
+    const sw = opts.w == null ? ctx.canvas.width / R : opts.w;
+    const sh = opts.h == null ? ctx.canvas.height / R : opts.h;
+    if (![sx, sy, sw, sh].every(Number.isFinite) || sw <= 0 || sh <= 0) {
       throw err('T3.her.eyeOpen: x, y, w (>0), and h (>0) must be finite pixel numbers');
     }
+    const x = sx * R, y = sy * R, w = sw * R, h = sh * R;
 
     const iw = opts.closed.naturalWidth || opts.closed.videoWidth || opts.closed.width || 0;
     const ih = opts.closed.naturalHeight || opts.closed.videoHeight || opts.closed.height || 0;
@@ -349,7 +352,7 @@
       cx.restore();
 
       // Strictly clip `open`, `leak`, and `lash` inside the padded eye sockets so outer pixels stay 100% `closed`
-      const clipPad = featherStg * 2.5 + (v.lash ? v.lash.w * kAvg * 1.5 : 0) + 2;
+      const clipPad = featherStg * 2.5 + (v.lash ? v.lash.w * kAvg * 1.5 : 0) + 2 * R;
       ctx.save();
       ctx.beginPath();
       for (const e of v.eyes) {
@@ -371,13 +374,13 @@
         ctx.globalCompositeOperation = 'screen';
         for (const e of v.eyes) {
           const ecx = x + e.cx * kx, ecy = y + e.cy * ky;
-          const erx = e.w * 0.44 * kx, ery = Math.max(2, e.h * 0.20 * ky);
+          const erx = e.w * 0.44 * kx, ery = Math.max(2 * R, e.h * 0.20 * ky);
           const ySlit = 0.5 * (uNorm + lNorm) * (e.h * 0.5 * ky);
           ctx.save();
           ctx.translate(ecx, ecy);
           ctx.rotate(e.tilt * DEG);
           ctx.translate(0, ySlit);
-          ctx.scale(1, Math.max(0.2, ery / Math.max(1, erx)));
+          ctx.scale(1, Math.max(0.2, ery / Math.max(R, erx)));
           const g = ctx.createRadialGradient(0, 0, 0, 0, 0, erx);
           g.addColorStop(0, parseRgba(v.leak.color, st.leakA));
           g.addColorStop(0.55, parseRgba(v.leak.color, st.leakA * 0.45));
@@ -413,7 +416,7 @@
     if (st.glintA > 0.001 && v.glint) {
       const gx = x + v.glint.x * kx;
       const gy = y + v.glint.y * ky;
-      const gr = Math.max(1, v.glint.r * kAvg);
+      const gr = Math.max(R, v.glint.r * kAvg);
       ctx.save();
       ctx.beginPath();
       ctx.arc(gx, gy, gr * 2.2, 0, TAU);

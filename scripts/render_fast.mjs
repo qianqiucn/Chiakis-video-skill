@@ -14,6 +14,8 @@
 //     frames, re-renders them, and re-encodes; --encode-only re-encodes existing cached frames without launching Chrome.
 //
 // Page errors: exit 0 = clean, 2 = written but the page threw (NOT deliverable), 1 = failed / stalled.
+// Render scale (&rs=): 审片的缩小图（720p、半尺寸）和成片必须来自同一次 1080p 绘制，因此 scale <= 1 时不改 RS
+//   （页面保持 RS = 1，仅缩小截图）；scale > 1（如 --2k）自动在页面 query 后附 &rs=<7位小数>（用户 --query 已有 rs= 则不重复加）。
 // Output naming: strips trailing _720p / _2k (case-insensitive) before .mp4 -> writes <stem>.mp4 (1080p) and
 //   <stem>_720p.mp4 (or <stem>_2k.mp4 with --2k); passing out/v2_720p.mp4 writes out/v2_720p.mp4, never v2_720p_720p.mp4.
 // Usage:
@@ -21,12 +23,15 @@
 //        [--workers 2] [--fps 24] [--scale 1 | --2k [--max-mb 480]] [--grain] [--cpu] [--disk] [--png] [--keep]
 //        [--patch-frames "120-180"] [--encode-only] [--frame-timeout 30] [--stall-timeout 60] [--retries 2]
 //        [--progress-every 24] [--no-cpu-fallback] [--query "&x=1"] [--errors-json f] [--self-test]
+//   node render_fast.mjs <index.html> --shot <id> <out.mp4> [--shots shots.js] [same options...]
+//        (--shot <id> renders inclusive frames [from, to] = to - from + 1 frames from shots.js; uses shots.js fps unless --fps is given)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { openPage, parseFrames, findFfmpeg, sleep, errorReport, reportLines, failKey, workerCount } from './_cdp.mjs';
+import { openPage, parseFrames, withRsQuery, parseShotsText, resolveShotFromPage, findFfmpeg, sleep, errorReport, reportLines, failKey, workerCount } from './_cdp.mjs';
 
 export function resolveRenderPaths(outPath, { k2 = false } = {}) {
   const rawAbs = path.resolve(outPath);
@@ -36,6 +41,52 @@ export function resolveRenderPaths(outPath, { k2 = false } = {}) {
   const outTmp = stemAbs + '.part.mp4';
   const smallTmp = smallAbs.replace(/\.mp4$/i, '') + '.part.mp4';
   return { stemAbs, outAbs, smallAbs, outTmp, smallTmp };
+}
+
+const FLAG_TAKES_VAL = new Set([
+  '--audio', '--audio-start', '--workers', '--fps', '--scale', '--max-mb',
+  '--patch-frames', '--frame-timeout', '--stall-timeout', '--retries',
+  '--progress-every', '--query', '--errors-json', '--shot', '--shots',
+]);
+
+export function parseRenderCli(argv) {
+  const has = (k) => argv.includes(k);
+  const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+  const pos = [];
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (FLAG_TAKES_VAL.has(tok)) {
+      if (i + 1 >= argv.length) throw new Error(`missing value for ${tok}`);
+      i++;
+      continue;
+    }
+    if (tok.startsWith('--') || tok === '-h') continue;
+    pos.push(tok);
+  }
+  const shotId = has('--shot') ? opt('--shot', '') : null;
+  const shotsFile = opt('--shots', '');
+  let page, startS, endS, out;
+  if (shotId !== null) {
+    if (pos.length !== 2) {
+      return { page: pos[0], startS: undefined, endS: undefined, out: undefined, shotId, shotsFile, conflict: pos.length > 2 };
+    }
+    [page, out] = pos;
+  } else {
+    [page, startS, endS, out] = pos;
+  }
+  return { page, startS, endS, out, shotId, shotsFile, conflict: false };
+}
+
+export function resolveFrameRange({ startS, endS, fps, fpsExplicit = false, shotInfo = null }) {
+  if (shotInfo) {
+    const effFps = fpsExplicit ? fps : shotInfo.fps;
+    const F0 = shotInfo.from;
+    const F1 = shotInfo.to;
+    return { fps: effFps, F0, F1, N: F1 - F0 + 1 };
+  }
+  const F0 = Math.round(+startS * fps);
+  const F1 = Math.round(+endS * fps) - 1;
+  return { fps, F0, F1, N: F1 - F0 + 1 };
 }
 
 function runSelfTest() {
@@ -57,7 +108,109 @@ function runSelfTest() {
     assert.notEqual(r.outTmp, r.smallTmp, `${inp} (k2=${k2Flag}) temp paths must not collide`);
     console.log(`  [PASS] ${inp} (k2=${k2Flag}) -> 1080p=${path.basename(r.outAbs)}, sub=${path.basename(r.smallAbs)}`);
   }
-  console.log('SELF-TEST PASSED (render_fast.mjs resolveRenderPaths)');
+  const rsCases = [
+    ['', 4 / 3, '&rs=1.3333333', '2K empty query appends 7-decimal rs'],
+    ['', 1, '', 'scale=1 keeps query unchanged'],
+    ['', 0.6667, '', 'scale<1 (720p) keeps query unchanged'],
+    ['&beats=1', 0.5, '&beats=1', 'scale<1 with query keeps query unchanged'],
+    ['&beats=1', 1, '&beats=1', 'scale=1 with query keeps query unchanged'],
+    ['&beats=1', 4 / 3, '&beats=1&rs=1.3333333', 'scale>1 appends &rs after existing query'],
+    ['&rs=2', 4 / 3, '&rs=2', 'existing lowercase &rs= not duplicated'],
+    ['&RS=1.5&beats=1', 4 / 3, '&RS=1.5&beats=1&rs=1.3333333', 'case-sensitive: uppercase RS= is not rs=, appends &rs='],
+    ['&Rs=1.5', 4 / 3, '&Rs=1.5&rs=1.3333333', 'case-sensitive: mixed-case Rs= is not rs=, appends &rs='],
+    ['rs=2', 4 / 3, 'rs=2', 'leading rs= not duplicated'],
+    ['?rs=2', 4 / 3, '?rs=2', '?rs= not duplicated'],
+    ['&bars=1', 4 / 3, '&bars=1&rs=1.3333333', 'param ending in rs= (bars=) not misread as rs='],
+    [undefined, 2, '&rs=2.0000000', 'undefined query at scale=2'],
+    ['&beats=1', NaN, '&beats=1', 'NaN scale leaves query unchanged'],
+  ];
+  for (const [q, sc, exp, desc] of rsCases) {
+    const got = withRsQuery(q, sc);
+    assert.equal(got, exp, `withRsQuery(${JSON.stringify(q)}, ${sc}): ${desc}`);
+    console.log(`  [PASS] withRsQuery(${JSON.stringify(q)}, ${sc}) -> ${JSON.stringify(got)}`);
+  }
+
+  // parseShotsText + resolveShotFromPage + parseRenderCli + resolveFrameRange (Task J)
+  const sampleShotsJs = '// header comment mentioning window.T3_SHOTS = fake\nwindow.T3_SHOTS = {\n' +
+    '  "version": 1, "fps": 24,\n' +
+    '  "shots": [\n' +
+    '    { "id": "S01", "from": 0, "to": 11, "customKey": "keep" },\n' +
+    '    { "id": "S02", "from": 12, "to": 23 }\n' +
+    '  ],\n' +
+    '  "cues": { "drop": 12 }\n' +
+    '};\n';
+  const parsedShots = parseShotsText(sampleShotsJs);
+  assert.equal(parsedShots.version, 1);
+  assert.equal(parsedShots.fps, 24);
+  assert.equal(parsedShots.shots.length, 2);
+  assert.equal(parsedShots.shots[0].customKey, 'keep');
+  assert.throws(() => parseShotsText('const x = {};'), /T3_SHOTS/);
+  assert.throws(() => parseShotsText('window.T3_SHOTS = { bad json };'), /JSON/);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qcrv-shots-test-'));
+  try {
+    const subDir = path.join(tmpDir, 'sub');
+    fs.mkdirSync(subDir, { recursive: true });
+    const siblingPage = path.join(tmpDir, 'index.html');
+    const siblingShots = path.join(tmpDir, 'shots.js');
+    const linkedPage = path.join(tmpDir, 'linked.html');
+    const subShots = path.join(subDir, 'shots.js');
+    fs.writeFileSync(siblingPage, '<!doctype html><html><body></body></html>', 'utf8');
+    fs.writeFileSync(siblingShots, sampleShotsJs, 'utf8');
+    fs.writeFileSync(linkedPage, '<!doctype html><script src="sub/shots.js?v=1"></script>', 'utf8');
+    fs.writeFileSync(subShots, 'window.T3_SHOTS = { "version": 1, "fps": 30, "shots": [{ "id": "B22", "from": 728, "to": 760 }] };', 'utf8');
+
+    // Lookup order: (3) sibling shots.js when HTML has no <script src="...shots.js">
+    const rSib = resolveShotFromPage(siblingPage, 'S02');
+    assert.equal(rSib.from, 12);
+    assert.equal(rSib.to, 23);
+    assert.equal(rSib.fps, 24);
+    assert.equal(rSib.shotsPath, siblingShots);
+
+    // Lookup order: (2) <script src="sub/shots.js?v=1">
+    const rLink = resolveShotFromPage(linkedPage, 'B22');
+    assert.equal(rLink.from, 728);
+    assert.equal(rLink.to, 760);
+    assert.equal(rLink.fps, 30);
+    assert.equal(rLink.shotsPath, subShots);
+
+    // Lookup order: (1) explicit --shots overrides script tag
+    const rExp = resolveShotFromPage(linkedPage, 'S01', siblingShots);
+    assert.equal(rExp.from, 0);
+    assert.equal(rExp.to, 11);
+    assert.equal(rExp.shotsPath, siblingShots);
+
+    // Unknown shot & missing file throw
+    assert.throws(() => resolveShotFromPage(siblingPage, 'NO_SUCH'), /NO_SUCH/);
+    assert.throws(() => resolveShotFromPage(siblingPage, 'S01', path.join(tmpDir, 'missing.js')), /shots\.js/);
+
+    // CLI shapes + inclusive frame count
+    const c1 = parseRenderCli(['web/index.html', '--shot', 'S02', 'out/s02.mp4', '--workers', '1']);
+    assert.equal(c1.page, 'web/index.html');
+    assert.equal(c1.out, 'out/s02.mp4');
+    assert.equal(c1.shotId, 'S02');
+    assert.equal(c1.conflict, false);
+    const c2 = parseRenderCli(['web/index.html', 'out/s02.mp4', '--shot', 'S02']);
+    assert.equal(c2.page, 'web/index.html');
+    assert.equal(c2.out, 'out/s02.mp4');
+    assert.equal(c2.shotId, 'S02');
+    const cLegacy = parseRenderCli(['web/index.html', '0', '2.5', 'out/clip.mp4', '--2k']);
+    assert.equal(cLegacy.shotId, null);
+    assert.equal(cLegacy.startS, '0');
+    assert.equal(cLegacy.endS, '2.5');
+    assert.equal(cLegacy.out, 'out/clip.mp4');
+    const cConf = parseRenderCli(['web/index.html', '0', '2', 'out/clip.mp4', '--shot', 'S02']);
+    assert.equal(cConf.conflict, true);
+
+    assert.deepEqual(resolveFrameRange({ fps: 24, fpsExplicit: false, shotInfo: rSib }), { fps: 24, F0: 12, F1: 23, N: 12 });
+    assert.deepEqual(resolveFrameRange({ fps: 24, fpsExplicit: false, shotInfo: rLink }), { fps: 30, F0: 728, F1: 760, N: 33 });
+    assert.deepEqual(resolveFrameRange({ fps: 60, fpsExplicit: true, shotInfo: rLink }), { fps: 60, F0: 728, F1: 760, N: 33 });
+    assert.deepEqual(resolveFrameRange({ startS: '0', endS: '0.5', fps: 24, fpsExplicit: false, shotInfo: null }), { fps: 24, F0: 0, F1: 11, N: 12 });
+    console.log('  [PASS] parseShotsText + resolveShotFromPage (explicit/script/sibling) + --shot CLI & frame range');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+  console.log('SELF-TEST PASSED (render_fast.mjs resolveRenderPaths + withRsQuery + --shot)');
 }
 
 const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -69,25 +222,55 @@ if (has('--self-test')) {
   runSelfTest();
   process.exit(0);
 }
-const [page, startS, endS, out] = a;
-if (!out || has('-h') || has('--help')) {
-  console.log(
-    'usage: node render_fast.mjs <index.html> <start> <end> <out.mp4> [--audio f] [--audio-start s]\n' +
-    '       [--workers 2] [--fps 24] [--scale 1 | --2k [--max-mb 480]] [--grain] [--cpu]\n' +
-    '       [--disk] [--png] [--keep] [--patch-frames "120-180,500-540"] [--encode-only]\n' +
-    '       [--frame-timeout 30] [--stall-timeout 60] [--retries 2] [--progress-every 24]\n' +
-    '       [--no-cpu-fallback] [--query q] [--errors-json f] [--self-test]\n' +
-    '       output naming: strips trailing _720p/_2k before .mp4 -> <stem>.mp4 (1080p) + <stem>_720p.mp4 (--2k -> <stem>_2k.mp4)'
-  );
-  process.exit(has('-h') || has('--help') ? 0 : 1);
+const USAGE =
+  'usage: node render_fast.mjs <index.html> <start> <end> <out.mp4> [--audio f] [--audio-start s]\n' +
+  '   or: node render_fast.mjs <index.html> --shot <id> <out.mp4> [--shots shots.js] [--audio f] [--audio-start s]\n' +
+  '       [--workers 2] [--fps 24] [--scale 1 | --2k [--max-mb 480]] [--grain] [--cpu]\n' +
+  '       [--disk] [--png] [--keep] [--patch-frames "120-180,500-540"] [--encode-only]\n' +
+  '       [--frame-timeout 30] [--stall-timeout 60] [--retries 2] [--progress-every 24]\n' +
+  '       [--no-cpu-fallback] [--query q] [--errors-json f] [--self-test]\n' +
+  '       output naming: strips trailing _720p/_2k before .mp4 -> <stem>.mp4 (1080p) + <stem>_720p.mp4 (--2k -> <stem>_2k.mp4)';
+if (has('-h') || has('--help')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+let cli;
+try {
+  cli = parseRenderCli(a);
+} catch (err) {
+  console.error(`render_fast: ${err.message}`);
+  console.log(USAGE);
+  process.exit(1);
+}
+if (cli.conflict) {
+  console.error('render_fast: cannot pass both <start> <end> and --shot <id>');
+  console.log(USAGE);
+  process.exit(1);
+}
+const { page, startS, endS, out, shotId, shotsFile } = cli;
+if (!page || !out) {
+  console.log(USAGE);
+  process.exit(1);
+}
+
+let shotInfo = null;
+if (shotId !== null) {
+  try {
+    shotInfo = resolveShotFromPage(page, shotId, shotsFile);
+  } catch (err) {
+    console.error(`render_fast: ${err.message}`);
+    process.exit(1);
+  }
 }
 
 const k2 = has('--2k');
 const grain = has('--grain');
-const fps = +opt('--fps', 24);
+const fpsExplicit = has('--fps');
+const rawFps = +opt('--fps', 24);
 const W = workerCount(opt('--workers', 2));
 const scale = k2 ? 4 / 3 : +opt('--scale', 1);
 const query = opt('--query', '');
+const pageQuery = withRsQuery(query, scale);
 const patchSpec = opt('--patch-frames', '');
 const encodeOnly = has('--encode-only');
 const disk = has('--disk') || has('--keep') || has('--png') || !!patchSpec || encodeOnly;
@@ -101,15 +284,19 @@ const progressEvery = Math.max(1, Math.floor(+opt('--progress-every', 24)));
 const allowCpuFallback = !has('--no-cpu-fallback');
 const forceChromeCpu = process.env.CHIAKI_CPU === '1' || process.env.QCRV_CPU === '1';
 
-const F0 = Math.round(+startS * fps);
-const F1 = Math.round(+endS * fps) - 1;
-const N = F1 - F0 + 1;
-if (!Number.isFinite(N) || N <= 0) {
-  console.error(`render_fast: invalid frame range start=${startS} end=${endS} fps=${fps} (N=${N})`);
+const { fps, F0, F1, N } = resolveFrameRange({ startS, endS, fps: rawFps, fpsExplicit, shotInfo });
+if (!Number.isFinite(fps) || fps <= 0 || !Number.isFinite(N) || N <= 0) {
+  console.error(`render_fast: invalid frame range ${shotInfo ? `shot=${shotId} (${F0}..${F1})` : `start=${startS} end=${endS}`} fps=${fps} (N=${N})`);
   process.exit(1);
 }
 
 const ff = findFfmpeg();
+if (spawnSync(ff, ['-version'], { encoding: 'utf8' }).error) {
+  console.error('render_fast: ffmpeg was not found, so no video can be written. Install the skill\'s Python packages '
+    + '(python -X utf8 scripts/setup_env.py --profile 2d --venv <folder> --no-stems, or pip install imageio-ffmpeg), '
+    + 'or put ffmpeg on PATH, or set CHIAKI_FFMPEG. `python -X utf8 scripts/doctor.py` lists what is missing.');
+  process.exit(1);
+}
 const nvenc = !has('--cpu') && /h264_nvenc/.test(spawnSync(ff, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '');
 const { outAbs, smallAbs, outTmp, smallTmp } = resolveRenderPaths(out, { k2 });
 fs.mkdirSync(path.dirname(outAbs), { recursive: true });
@@ -190,7 +377,7 @@ const markProgress = (w, frame) => {
 
 async function openWorkerPage(w, useCpu) {
   w.stage = 'boot'; w.since = Date.now(); w.cpu = useCpu;
-  const pg = await openPage(page, { query, onRenderError, callTimeout: frameTimeoutMs, cpu: useCpu });
+  const pg = await openPage(page, { query: pageQuery, onRenderError, callTimeout: frameTimeoutMs, cpu: useCpu });
   pages.push(pg);
   livePages.add(pg);
   w.pg = pg;

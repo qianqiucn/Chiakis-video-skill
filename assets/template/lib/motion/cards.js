@@ -60,6 +60,7 @@
   if ('monoInvert' in MV) throw err('T3.mv.monoInvert already exists; remove conflicting definition before loading cards.js');
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEFAULT_GLYPHS = '0123456789#%/*+=<>?$&@ABCDEFXZ';
   const DEFAULT_LADDER = [9, 6, 4, 3];
   const TRAIL_ALPHAS = [0.85, 0.30, 0.14];
@@ -343,10 +344,11 @@
     if (!ctx || typeof ctx.save !== 'function') throw err('flashCard: ctx must be a 2D canvas context');
     const st = flashCardAt(f, opts);
     if (!st.active) return st;
+    const R = rs();
     const x = opts.x == null ? 0 : +opts.x;
     const y = opts.y == null ? 0 : +opts.y;
-    const w = opts.w == null ? ctx.canvas.width : +opts.w;
-    const h = opts.h == null ? ctx.canvas.height : +opts.h;
+    const w = opts.w == null ? ctx.canvas.width / R : +opts.w;
+    const h = opts.h == null ? ctx.canvas.height / R : +opts.h;
     const c = st.card;
 
     ctx.save();
@@ -465,10 +467,15 @@
     if (!ctx || !ctx.canvas || typeof ctx.save !== 'function') {
       throw err('monoInvert: ctx must be a 2D canvas context');
     }
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : +opts.x;
+    const sy0 = opts.y == null ? 0 : +opts.y;
+    const sw = opts.w == null ? Math.round(ctx.canvas.width / R) - sx0 : +opts.w;
+    const sh = opts.h == null ? Math.round(ctx.canvas.height / R) - sy0 : +opts.h;
+    const x = Math.round(sx0 * R);
+    const y = Math.round(sy0 * R);
+    const w = Math.round(sw * R);
+    const h = Math.round(sh * R);
     if (!(w > 0 && h > 0)) throw err('monoInvert: w and h must be > 0');
     const contrast = opts.contrast == null ? 5 : +opts.contrast;
     if (!Number.isFinite(contrast) || contrast <= 0) throw err('monoInvert: contrast must be > 0');
@@ -565,13 +572,14 @@
     const st = monoInvertAt(f, opts);
     if (st.active) monoInvert(ctx, opts);
     else if (opts.src) {
-      const x = opts.x == null ? 0 : +opts.x;
-      const y = opts.y == null ? 0 : +opts.y;
-      const w = opts.w == null ? ctx.canvas.width - x : +opts.w;
-      const h = opts.h == null ? ctx.canvas.height - y : +opts.h;
+      const R = rs();
+      const sx0 = opts.x == null ? 0 : +opts.x;
+      const sy0 = opts.y == null ? 0 : +opts.y;
+      const sw = opts.w == null ? ctx.canvas.width / R - sx0 : +opts.w;
+      const sh = opts.h == null ? ctx.canvas.height / R - sy0 : +opts.h;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(opts.src, x, y, w, h);
+      ctx.drawImage(opts.src, sx0 * R, sy0 * R, sw * R, sh * R);
       ctx.restore();
     }
     return st;

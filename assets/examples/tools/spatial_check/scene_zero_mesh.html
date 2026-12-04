@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spatial_check fixture — zero meshes (must exit 1)</title>
+<style>html,body{margin:0;padding:0;background:#111;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../template/lib/three/build/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"><div data-seg="S_zero_mesh"></div></div>
+<script>
+window.T3_CONFIG = { fps: 24, start: 0, end: 3 / 24 };
+(function () {
+  const segs = [];
+  window.T3 = {
+    FPS: 24, T0: 0, T1: 3 / 24,
+    register(s) { segs.push(s); },
+    seek(t) { for (const s of segs) if (s.render) s.render(t); },
+  };
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(1920, 1080, false);
+document.querySelector('[data-seg]').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.name = 'S_zero_mesh';
+
+const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
+camera.position.set(0, 1, 3);
+camera.lookAt(0, 0, 0);
+
+function renderFrame() {
+  renderer.render(scene, camera);
+}
+
+window.T3.register({ id: 'S_zero_mesh', start: 0, end: 3 / 24, render: renderFrame });
+renderFrame(0);
+window.T3_READY = true;
+</script>
+</body>
+</html>

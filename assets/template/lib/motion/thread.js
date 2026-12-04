@@ -49,6 +49,7 @@
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const rs = () => (window.T3 && T3.RS) || 1;
   const DEG2RAD = Math.PI / 180;
   const RAD2DEG = 180 / Math.PI;
   const DEFAULT_STEP = 0.6;
@@ -589,7 +590,8 @@
     const frac = head - n;
     const mapFn = typeof opts.map === 'function' ? opts.map : null;
     const zoom = opts.zoom == null ? 1 : +opts.zoom;
-    const cvH = ctx.canvas && ctx.canvas.height > 0 ? ctx.canvas.height : path.refHeight;
+    const R = rs();
+    const cvH = ctx.canvas && ctx.canvas.height > 0 ? (ctx.canvas.height / R) : path.refHeight;
     const hRatio = opts.scaleByHeight === false ? 1 : (cvH / path.refHeight);
     const bwRatio = opts.baseWidth != null ? (+opts.baseWidth / path.baseWidth) : 1;
     const widthScale = (opts.widthScale == null ? 1 : +opts.widthScale) * hRatio * bwRatio * Math.max(zoom, 0.75);
@@ -623,7 +625,7 @@
       ny[i] = dx / l;
     }
 
-    const Wd = ctx.canvas.width, Ht = ctx.canvas.height, mg = 80;
+    const Wd = ctx.canvas.width / R, Ht = ctx.canvas.height / R, mg = 80;
     const vis = new Uint8Array(m + 1);
     for (let i = 0; i <= m; i++) {
       vis[i] = (sx[i] > -mg && sx[i] < Wd + mg && sy[i] > -mg && sy[i] < Ht + mg) ? 1 : 0;

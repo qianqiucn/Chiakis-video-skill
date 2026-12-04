@@ -51,6 +51,8 @@
   }
 
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const DEFAULT_BANDS = Object.freeze([Object.freeze({ at: 0, w: 1, color: '#fff', a: 0.55 })]);
   const DEFAULT_EDGE = Object.freeze({ w: 0.05, color: '#000', a: 0.35 });
   const DEFAULT_WATER = Object.freeze({ w: 6, color: '#0b0b10', a: 0.6 });
@@ -213,7 +215,7 @@
 
   function getContentBounds(ctx, key) {
     if (key != null) {
-      const k = String(key);
+      const k = `${String(key)}@${ctx.canvas.width}x${ctx.canvas.height}`;
       const hit = sheenKeyBounds.get(k);
       if (hit) return hit;
       const b = scanAlphaBounds(ctx);
@@ -304,12 +306,20 @@
     }
     const v = validateSheenOpts(f, opts, 'T3.mv.sheen');
     if (f < v.at || f > v.at + v.dur) return;
+    const R = rs();
     const W = ctx.canvas.width, H = ctx.canvas.height;
     if (W <= 0 || H <= 0) return;
+    const sW = W / R, sH = H / R;
 
-    const box = (v.from === 'auto' || v.to === 'auto') ? getContentBounds(ctx, opts.key) : [0, 0, W, H];
+    let box;
+    if (v.from === 'auto' || v.to === 'auto') {
+      const b = getContentBounds(ctx, opts.key);
+      box = R === 1 ? b : [b[0] / R, b[1] / R, b[2] / R, b[3] / R];
+    } else {
+      box = [0, 0, sW, sH];
+    }
     const g = computeSheenGeom(f, v, box);
-    const span = Math.hypot(W, H) + v.width * 4;
+    const span = Math.hypot(sW, sH) + v.width * 4;
     const nx = -g.uy, ny = g.ux;
 
     const sc = getScratch('sheen', W, H, ctx), sctx = sc.getContext('2d');
@@ -318,6 +328,7 @@
     sctx.globalAlpha = 1;
     sctx.globalCompositeOperation = 'source-over';
     sctx.clearRect(0, 0, W, H);
+    if (R !== 1) setBase(sctx);
 
     const STOPS = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
     for (let i = 0; i < v.bands.length; i++) {
@@ -346,6 +357,7 @@
       sctx.fill();
     }
 
+    if (R !== 1) sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.globalCompositeOperation = 'destination-in';
     sctx.drawImage(ctx.canvas, 0, 0);
     sctx.restore();
@@ -633,25 +645,29 @@
     }
 
     // Read full-resolution source RGBA
-    const srcCv = getScratch('revSrc', W, H, ctx), sctx = srcCv.getContext('2d');
+    const R = rs();
+    const pW = R === 1 ? W : Math.max(1, Math.round(W * R));
+    const pH = R === 1 ? H : Math.max(1, Math.round(H * R));
+    const invR = 1 / R;
+    const srcCv = getScratch('revSrc', pW, pH, ctx), sctx = srcCv.getContext('2d');
     sctx.save();
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.globalAlpha = 1;
     sctx.globalCompositeOperation = 'source-over';
-    sctx.clearRect(0, 0, W, H);
-    sctx.drawImage(o.src, 0, 0, W, H);
+    sctx.clearRect(0, 0, pW, pH);
+    sctx.drawImage(o.src, 0, 0, pW, pH);
     sctx.restore();
-    const srcImg = sctx.getImageData(0, 0, W, H), sd = srcImg.data;
-    const src32 = new Uint32Array(sd.buffer, sd.byteOffset, W * H);
+    const srcImg = sctx.getImageData(0, 0, pW, pH), sd = srcImg.data;
+    const src32 = new Uint32Array(sd.buffer, sd.byteOffset, pW * pH);
 
-    const outCv = getScratch('revOut', W, H, ctx), octx = outCv.getContext('2d');
-    const outImg = octx.createImageData(W, H), od = outImg.data;
-    const out32 = new Uint32Array(od.buffer, od.byteOffset, W * H);
+    const outCv = getScratch('revOut', pW, pH, ctx), octx = outCv.getContext('2d');
+    const outImg = octx.createImageData(pW, pH), od = outImg.data;
+    const out32 = new Uint32Array(od.buffer, od.byteOffset, pW * pH);
 
     const fw = fld.fw, fh = fld.fh, times = fld.times, cov = fld.cov || null;
     const isBloom = fld.__t3field === 'bloom' && (fld.wobble == null || fld.wobble > 0);
     const fineSeed = hash32((Math.round((fld.seed == null ? 1 : fld.seed) * 7919) ^ 0x6c8e9cf5) | 0);
-    const grainRgba = o.grain ? extractFullGrainData(o.grain, W, H, ctx) : null;
+    const grainRgba = o.grain ? extractFullGrainData(o.grain, pW, pH, ctx) : null;
 
     const softEff = Math.max(1e-4, soft), softHalf = softEff * 0.5, invSoft = 1 / softEff;
     const hasEdge = !!(edge && edge.a > 0.002 && edge.w > 1e-4);
@@ -660,20 +676,21 @@
     const erNorm = er / 255, egNorm = eg / 255, ebNorm = eb / 255;
     const edgeFadeEnd = hasEdge ? edge.a * (1 - 0.85 * Math.pow(k, 4)) : 0;
 
-    const axX = getAxisInterp(W, fw), axY = getAxisInterp(H, fh);
+    const axX = getAxisInterp(pW, fw), axY = getAxisInterp(pH, fh);
     const x0Arr = axX.x0, x1Arr = axX.x1, fxArr = axX.fx;
     const fineAmp = isBloom ? softEff * 0.48 : 0;
     const grainAmp = grainRgba ? softEff * 0.55 : 0;
     const cullMargin = softHalf + fineAmp + grainAmp + 1e-3;
     const doneMargin = softHalf + edgeW + fineAmp + grainAmp + 1e-3;
 
-    for (let py = 0; py < H; py++) {
+    for (let py = 0; py < pH; py++) {
       const y0 = axY.x0[py], y1 = axY.x1[py], fy = axY.fx[py];
       const r0 = y0 * fw, r1 = y1 * fw;
-      const rowPix = py * W;
+      const rowPix = py * pW;
+      const spy = py * invR;
 
-      for (let bx = 0; bx < W; bx += 8) {
-        const bxEnd = Math.min(W - 1, bx + 7);
+      for (let bx = 0; bx < pW; bx += 8) {
+        const bxEnd = Math.min(pW - 1, bx + 7);
         const spanLen = bxEnd - bx + 1;
 
         if (!cov) {
@@ -725,7 +742,7 @@
 
           if (fineAmp > 0) {
             const atten = tau < 0.08 ? clamp(tau / 0.08) : 1;
-            tau += fineAmp * atten * fineCapillaryNoise(px, py, fineSeed);
+            tau += fineAmp * atten * fineCapillaryNoise(px * invR, spy, fineSeed);
           }
           if (grainRgba) {
             const gLuma = (0.299 * grainRgba[q] + 0.587 * grainRgba[q + 1] + 0.114 * grainRgba[q + 2]) / 255 - 0.5;
@@ -796,7 +813,27 @@
     const easeName = o.ease == null ? 'snap' : o.ease;
     easeOf(easeName, 'T3.mv.ink');
 
-    const W = o.from.width || ctx.canvas.width, H = o.from.height || ctx.canvas.height;
+    const R = rs();
+    const cssPx = (el, k) => {
+      const v = el && el.style && el.style[k];
+      if (typeof v !== 'string' || !v.endsWith('px')) return 0;
+      const n = parseFloat(v);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const isCanvasLike = (el) => !!(el && (typeof el.getContext === 'function' || (typeof HTMLCanvasElement !== 'undefined' && el instanceof HTMLCanvasElement)));
+    const stageDim = (el, dimKey, fallback) => {
+      const raw = el && el[dimKey];
+      if (!raw) return fallback;
+      const css = cssPx(el, dimKey);
+      if (css > 0) return css;
+      return isCanvasLike(el) ? Math.max(1, Math.round(raw / R)) : raw;
+    };
+    const W = R === 1
+      ? (o.from.width || ctx.canvas.width)
+      : stageDim(o.from, 'width', Math.max(1, Math.round(ctx.canvas.width / R)));
+    const H = R === 1
+      ? (o.from.height || ctx.canvas.height)
+      : stageDim(o.from, 'height', Math.max(1, Math.round(ctx.canvas.height / R)));
     if (f <= o.at) {
       ctx.save();
       ctx.drawImage(o.from, 0, 0, W, H);

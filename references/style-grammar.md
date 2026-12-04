@@ -23,10 +23,17 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
   framing of it, its action reaching a new phase), and the long holds are only the ones the table names. Holding a static picture for 1.5–2.5 s while only text moves reads sluggish; fast-cut hype sections typically refresh visual composition every ~0.5–1.0 s.
 - **Neighbours differ**: two adjacent shots are opposed in at least one of screen direction, value (light ↔ dark) and
   geometry (scale, shape, axis). A match cut keeps one of them on purpose and changes another; two neighbours alike in
-  all three read as one shot repeated.
+  all three read as one shot repeated. The camera's momentum is the exception: inside a camera sentence its speed and
+  direction of travel carry across the cut (§6b).
 - **Fit the grid to measured hits:** `onsets.py` downbeats at every drop plus 4–6 strong bars, then a least-squares
   t = t0 + n·T. Residuals ≤ ½ f: the grid holds; a trend: fix `bpm`; a step: a tempo change or a splice, fit per
   section. Half- or double-time is decided by data: the right grid puts the kicks on whole beats.
+- **The picture's energy follows the music's, section by section.** Measure the track by the bar (loudness and onset
+  density, `onsets.py`), then plan each plateau of energy so the picture keeps stepping up while the music holds: cuts
+  every bar, then every half bar, then every quarter bar; the camera from the middle speed class to the fast one; an
+  event on every strong beat; colour released at the highest point. A flat stretch of picture under a rising or
+  held track reads as the film losing its nerve. A chorus is never filled by revisiting earlier worlds: returns go
+  at section hand-offs only, and a world's appearances are capped (calibration: `script-writing.md` §2).
 - **What drives what** (calibration): kick (< 150 Hz) → impacts, shakes; snare or clap (150–500 Hz + a 1–3 kHz crack)
   → swaps (cuts, card swaps); hats (6–14 kHz) → the density of micro-motion, dense where the hats run, sparse where
   they stop (never frozen: house-style §6). The hit list is a pool to choose from, never a trigger list.
@@ -34,6 +41,10 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
   measured transient, each on the frame that contains it (floor); start an arrival ~2 f early so the end of its fast
   head is the beat frame, its settle running on past the beat (§6b). On high-energy whip/zoom sequences, a hard cut
   itself may lead the beat by 2–4 f so the incoming motion blur or rack focus finishes sharp on the downbeat (fast-cut PV timing). The last hold lands on the last real transient where the RMS falls silent, not on a reverb tail.
+  - **A beat is made by a local event** (a point of light, an object arriving, a push), not by a jump of the whole
+    frame's brightness: a plan never asks for "the whole picture brighter by X in one frame". A whole-frame luma jump
+    is the section's one big hit (§3e), kept for it. Why: a global jump on every beat strobes, and a local event reads
+    as the music while the picture around it stays calm.
   Clips and samples align by their own peak: start = cut frame − the clip's peak frame (`measure.py` on the clip).
 - **Name the moments once; the code reads the names** (Motion Canvas's time events work this way). The director
   writes the film's measured moments as named film frames in `T3_CONFIG.cues` (index.html), beside the fitted grid
@@ -88,6 +99,11 @@ A strong fast-cut 2D film balances tension and release across acts (typically 8�
 | idol PV / hype / fast-cut | spotlights switching on in pairs (one pair per frame, centre outward), overexposure flash cuts, letterbox close, glitch montage, ink-shadow sweep to black, line → dot → star, star-mask reveal into the drop | punchy, light- and glitch-driven |
 | mechanical / graphic chronicle (ASCII, HUD, print) | every scene swapped within a frame through 1–3 f of glyph noise; the logo fades in inside a glyph ring; the ASCII layer fades out over the drop | never leaves the medium; no plain crossfades |
 | literary MAD / atmospheric | 2-f fade-up, tumbling letters, white flash + defocus-in, whip push + 1 black, ink dissolve, petal wipe, fade 4 + 4, overexposure into the drop | soft, object-based (focus, ink, petals from her world); no glitch |
+- **A big transition has something that crosses the cut.** One continuous thing runs through both sides: the same
+  motion, the same line, an event already under way, so the cut changes the world and not the action. Do not let the
+  energy fall away before the cut (a line of lights dimming to nothing before the hand-off reads as the film stopping).
+  A climax is one unbroken movement plus a match cut, not a back-and-forth between two worlds. Watching the
+  transition frame by frame is a review job (`quality-bar.md` Gate B1).
 - **Every transition has a material**: light, footage, glyph noise, an object of her world, the medium itself. A flat
   colour pattern wiped across the frame (solid diamonds, plain bars) reads as a presentation template, not an edit
   (avoid slide-deck wipes).
@@ -282,7 +298,7 @@ Measured on the source at 30 fps, frames given at the replica's 24 fps. **Study,
 
 **Colour, flash and grain**
 - **Colour from the far side, the protagonist last** (S15 into the next panel). The line art colours in place. Colour spreads first from the upper left of the centre, through 16-px Bayer cells modulated by the 12-petal star, and takes a big step 3 f before the hand-off. The protagonist is coloured in the last frames, and the panel follows at once. Colouring the protagonist first spends the reveal early (the replica's first cut did, from a misread origin).
-- **Impact is a luma jump, not a white frame.**
+- **Impact is a luma jump, not a white frame** (the film's one big hit; smaller beats take a local event, §2).
   - The source's drop raised the mean luma from 53 to 83. Our first cut's 163 read as a white flash.
   - Its S12 ending is one hard flash, 64 → 137, into an overexposure.
   - Take a flash's strength from the source's jump: about +30 is a lift, about +80 a hard flash. Full white is a choice, not the default.
@@ -339,6 +355,49 @@ numbers below are in that unit.
   monotone cubic, so it passes every key, never swings past one, holds where two neighbouring keys are equal and keeps
   its speed continuous through the inner keys. Chaining `move.arrive` calls instead stops dead at every key. For a
   camera it serves flight and fall shots; a change of place is still told by the cut.
+- **The 3D camera carries momentum: one camera that keeps flying, every shot fast – slow – fast** (3D, relief and
+  projected shots; original films and PV-like edits; calibrated on a ranking-film opening and an ink-wash PV chorus,
+  numbers and the section scales in `benchmark-quality.md` §9 «Camera momentum»). Speed is in %W/s, the share of the
+  frame width the picture travels per second (1 %W/s ≈ 1.07 px a frame at 2560 wide, 24 fps). A camera that restarts
+  at every cut reads as reset, and a camera at one even speed reads as a conveyor; the rules below fix both.
+  - **Momentum crosses the cut.** At a cut inside a camera sentence the speed after is near the speed before (ratio of
+    3-frame means near 1; the calm calibration's median 1.14) and the direction of travel turns by 15–30° at most.
+    Momentum changes only between sentences, on a bar line or an accent, and a transition or a push covers it (§3).
+    Breaks are designed and few, each named in the plan (an original short had two: a white flash, a line splitting the
+    frame). Braking before a cut (over 20 %W/s straight to under 6) is a break too: slow down inside the shot, then cut.
+  - **Write the camera in sentences, not shot by shot.** Neighbouring shots that share a move are one camera sentence:
+    one motion and one direction of travel, set once across their cuts (the shots still differ in material, value
+    and geometry, §2). Changing the kind of move at a cut (push to orbit to roll) needs a carrier that takes the
+    speed across: a whip blur, a foreground object sweeping by, ink, white (2–5 frames). The same kind repeating is not
+    the fault; restarting is.
+  - **Each shot is fast – slow – fast.** In: it takes the previous shot's exit speed in the same direction and is
+    fastest in its first frames. Fall: an exponential decay, not a straight ramp; the main axis is critically damped
+    with no overshoot (a small sideways settle wobble is optional on a slam or a landing). Slow: low, never zero (a
+    moving hold of 1–2 %W/s; the last 3 frames stay at 1 or more). Rush: the last few frames accelerate
+    exponentially, in the direction of the next shot. A still-to-rush start (last 3 frames under 6, first 3 after
+    over 20) is only for a planned accent: the drop, the chorus entry, a hit. Anywhere else a slow-to-slow start is a
+    weak restart. Every other cut exits at 20 or more and at no less than half the next shot's entry speed.
+  - **The depth of the U follows the music's energy.** Calm passages (before the drop, a character's shots, breaths,
+    the coda) use the ranking-film opening's numbers: a gentle U, entry 15–30, slow part 3–8. Emotional passages (after
+    the drop, chorus, climax) use the ink-wash chorus's: entry 40–100, falling to 1–3 within about a beat, rush to 20 or
+    more, and at least a third of the cuts fast on both sides. Same shape, different depth.
+  - **The Bezier must be visible.** Never a flat speed, and no cap on peak ÷ mean speed: the calm calibration's shots
+    run 2.5 or more, the chorus's 4.6–9.9, and a ceiling flattens the curve. What is limited is the jump: the speed
+    ratio of adjacent frames at most 1.6 (1.25 on steady and falling parts; emotional entries up to 2.0 in the 3
+    frames after a cut and the 5 before it), no ×4 step, no reversal in one frame, and jitter (the speed minus its
+    0.2 s smoothing, RMS, over the mean) at most 0.03 on continuous moves. "Smooth" means no shake, no jump and no
+    stateful smoothing (`damp`, a per-frame lerp: every value is a closed form of t), not even speed.
+  - **Build it as the library does.** Take path points by arc length; one ease over the whole move, never each key
+    easing in and out (that stops the camera at every key; `move.track` above); springs in closed form; a hand-held
+    feel shakes the rotation only. A moving shot reads as fast when something near passes at 5–10 times the subject's
+    speed in its first and last 3–5 frames; a push is paired with a turn of 5–20° a second. Blur trails 0.2–0.5 of a
+    frame's displacement; where one frame moves more than 50 px at 2560 wide, lower the speed before adding blur.
+  - **A note that the camera "repeats"** is first asked which it means: the kind of move, or a fresh start at each
+    cut. The fixes are opposite; say it back in one line, then fix that one.
+  - **Measuring.** `cam_track.py` gives a shot's camera as similarity keys (translate, rotate, scale) per frame;
+    `film_metrics.py` gives the flow 2 frames either side of each cut (px/f at 1080p; ×1.25 is %W/s at 24 fps). The
+    speed-curve checks (jitter, peak ÷ rest, share of fast-to-fast cuts, the still-to-rush list) have no tool in
+    `scripts/` yet.
 - **No per-frame value tables** outside drawn states (a blink, a flicker) and mechanisms: hand-keyed values play as
   jumps; values come from a named curve, and an exception is declared in the code (motion-library «How to use»).
 - **The curve sheet decides, not the thumbnail** (motion-library «Curve sheet»): the probed moves are plotted before a

@@ -247,6 +247,32 @@ def check_py_pkgs():
         warn("Vocal/Drum Stem Sync", "missing audio-separator/demucs — recommended for song/lyric PV Stage-1 vocal+drum split (`setup_env.py` installs it by default, or set CHIAKI_STEM_PYTHON)", tier="optional")
 
 
+def check_studio():
+    """The Studio (the player and timeline the client opens from a project folder) and the project mailbox the
+    review notes travel by. Both run on Node alone: no Python package, no ffmpeg, no agent-specific plugin."""
+    label = "Studio player + mailbox"
+    server = ROOT / "scripts" / "studio" / "server.mjs"
+    mailbox = ROOT / "scripts" / "studio" / "mailbox.mjs"
+    if not (server.exists() and mailbox.exists()):
+        warn(label, "scripts/studio/ is not in this copy of the skill", tier="optional")
+        return
+    node = shutil.which("node")
+    if not node:
+        warn(label, "needs Node.js (see the Node.js line above)", tier="optional")
+        return
+    try:
+        r = subprocess.run([node, str(mailbox), "self-test"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=30)
+        lines = (r.stdout or "").strip().splitlines()
+        last = lines[-1] if lines else ""
+        if r.returncode == 0:
+            ok(label, f"ready with Node alone ({last}); `node scripts/new_project.mjs <folder>` puts its launcher in a project", tier="optional")
+        else:
+            warn(label, f"the mailbox self-test failed: {last or (r.stderr or '').strip()[-120:]}", tier="optional")
+    except Exception as exc:
+        warn(label, f"could not run the mailbox self-test ({exc})", tier="optional")
+
+
 def check_bundled():
     cat = ROOT / "assets" / "fonts" / "catalog.json"
     if cat.exists():
@@ -265,7 +291,7 @@ def check_bundled():
         fail("2D Motion + GSAP", "missing template motion libraries", tier="required")
         req_missing.append("assets/template/lib/motion")
     if three.exists() and three_kit.exists():
-        ok("Three.js Graphic-3D", "bundled Three.js r160 (MIT) + lib/three_kit.js ready (zero install)", tier="required")
+        ok("Three.js Graphic-3D", "bundled Three.js r187 (MIT) + lib/three_kit.js ready (zero install)", tier="required")
     else:
         fail("Three.js Graphic-3D", "missing assets/template/lib/three/three.min.js or lib/three_kit.js", tier="required")
         req_missing.append("assets/template/lib/three_kit.js")
@@ -314,6 +340,22 @@ def main() -> int:
     args = ap.parse_args()
     JSON_MODE = args.json
 
+    # The packages may live in another Python than the one that started this check: setup_env.py records the one
+    # it installed into. A Python that has none of them hands the check to that one, and says so.
+    rec = ""
+    try:
+        rec = json.loads((Path.home() / ".chiaki-studio" / "env.json").read_text(encoding="utf-8")).get("python") or ""
+    except Exception:
+        rec = ""
+    if (rec and os.path.exists(rec) and os.environ.get("CHIAKI_DOCTOR_VIA") != "1"
+            and os.path.normcase(os.path.realpath(rec)) != os.path.normcase(os.path.realpath(sys.executable))
+            and importlib.util.find_spec("numpy") is None):
+        if not JSON_MODE:
+            print(f"[INFO] this Python has none of the skill's packages; setup_env.py installed them into {rec}.")
+            print("       Checking with that one: run the skill's Python tools with it as well.")
+        r = subprocess.run([rec, "-X", "utf8", str(Path(__file__).resolve()), *sys.argv[1:]], env={**os.environ, "CHIAKI_DOCTOR_VIA": "1"})
+        return r.returncode
+
     if not JSON_MODE:
         print(f"=== Chiaki's-video-skill Doctor ({ROOT}) ===")
     check_python()
@@ -323,6 +365,7 @@ def main() -> int:
     check_blender()
     check_py_pkgs()
     check_bundled()
+    check_studio()
 
     if JSON_MODE:
         mem_dir = Path(os.environ.get("CHIAKI_MEMORY_DIR", "") or (Path.home() / ".chiaki-studio")).expanduser().resolve()

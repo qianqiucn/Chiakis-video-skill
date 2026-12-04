@@ -50,6 +50,8 @@
   }
 
   const TAU = Math.PI * 2;
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const smoothstep = (e0, e1, x) => {
@@ -170,15 +172,23 @@
   }
 
   function createRig(w = 1920, h = 1080, refCtx = null) {
+    const R = rs();
     const W = Math.max(1, Math.round(+w));
     const H = Math.max(1, Math.round(+h));
-    const wet = makeCanvas(W, H, refCtx);
-    const dry = makeCanvas(W, H, refCtx);
-    const col = makeCanvas(W, H, refCtx);
+    const pW = R === 1 ? W : Math.max(1, Math.round(W * R));
+    const pH = R === 1 ? H : Math.max(1, Math.round(H * R));
+    const wet = makeCanvas(pW, pH, refCtx);
+    const dry = makeCanvas(pW, pH, refCtx);
+    const col = makeCanvas(pW, pH, refCtx);
     if (!wet || !dry || !col) throw err('inkLayers.createRig: unable to allocate 2D canvases (pass refCtx in Node)');
     const wetCtx = wet.getContext('2d');
     const dryCtx = dry.getContext('2d');
     const colCtx = col.getContext('2d');
+    if (R !== 1) {
+      setBase(wetCtx);
+      setBase(dryCtx);
+      setBase(colCtx);
+    }
     return {
       w: W,
       h: H,
@@ -193,7 +203,8 @@
           x.setTransform(1, 0, 0, 1, 0, 0);
           x.globalCompositeOperation = 'source-over';
           x.globalAlpha = 1;
-          x.clearRect(0, 0, W, H);
+          x.clearRect(0, 0, pW, pH);
+          if (R !== 1) setBase(x);
         }
       },
     };
@@ -478,6 +489,7 @@
     'varying vec2 vUv;',
     'uniform sampler2D uWet, uDry, uCol;',
     'uniform vec2 uRes;',
+    'uniform float uRs;',
     'uniform vec3 uPaperX;',
     'uniform vec3 uPaperCol;',
     'uniform float uBleed, uRim, uVig, uWarm;',
@@ -507,7 +519,8 @@
     '  if (i == 10) return vec2(-0.322, -0.933); return vec2(-0.792, -0.598);',
     '}',
     'void main(){',
-    '  vec2 fc = vUv * uRes;',
+    '  vec2 sRes = uRes / uRs;',
+    '  vec2 fc = vUv * sRes;',
     '  vec2 p = (fc + uPaperX.xy) / max(0.05, uPaperX.z);',
     '  vec2 disp = vec2(fbm(p * 0.012), fbm(p * 0.012 + 31.0)) - 0.5;',
     '  vec2 feather = vec2(vn(p * 0.21), vn(p * 0.21 + 7.0)) - 0.5;',
@@ -515,16 +528,16 @@
     '  float a = 0.0, b = 0.0;',
     '  for (int i = 0; i < 12; i++) {',
     '    vec2 d = pd(i);',
-    '    a += texture2D(uWet, clamp((q + d * uBleed * 0.50) / uRes, 0.0, 1.0)).a;',
-    '    b += texture2D(uWet, clamp((q + d * uBleed * 1.35) / uRes, 0.0, 1.0)).a;',
+    '    a += texture2D(uWet, clamp((q + d * uBleed * 0.50) / sRes, 0.0, 1.0)).a;',
+    '    b += texture2D(uWet, clamp((q + d * uBleed * 1.35) / sRes, 0.0, 1.0)).a;',
     '  }',
     '  a /= 12.0; b /= 12.0;',
-    '  float s0 = texture2D(uWet, clamp(q / uRes, 0.0, 1.0)).a;',
+    '  float s0 = texture2D(uWet, clamp(q / sRes, 0.0, 1.0)).a;',
     '  float edge = max(0.0, a - b);',
     '  float g1 = vn(p * 0.35), g2 = fbm(p * 0.06);',
     '  float wet = mix(s0, a, 0.72) * (0.86 + 0.22 * g2) + edge * uRim * (0.8 + 0.5 * g1) + b * 0.10;',
     '  vec2 j = vec2(vn(p * 0.7), vn(p * 0.7 + 5.0)) - 0.5;',
-    '  float dry = texture2D(uDry, clamp((fc + j * 1.6) / uRes, 0.0, 1.0)).a;',
+    '  float dry = texture2D(uDry, clamp((fc + j * 1.6) / sRes, 0.0, 1.0)).a;',
     '  float tooth = smoothstep(0.62, 0.90, vn(p * 0.55 + 3.0)) * 0.45;',
     '  dry *= 1.0 - tooth * (1.0 - dry * 0.5);',
     '  float D = clamp(1.0 - (1.0 - clamp(wet, 0.0, 1.0)) * (1.0 - clamp(dry, 0.0, 1.0)), 0.0, 1.0);',
@@ -603,6 +616,7 @@
           uDry: gl.getUniformLocation(pr, 'uDry'),
           uCol: gl.getUniformLocation(pr, 'uCol'),
           uRes: gl.getUniformLocation(pr, 'uRes'),
+          uRs: gl.getUniformLocation(pr, 'uRs'),
           uPaperX: gl.getUniformLocation(pr, 'uPaperX'),
           uPaperCol: gl.getUniformLocation(pr, 'uPaperCol'),
           uBleed: gl.getUniformLocation(pr, 'uBleed'),
@@ -629,10 +643,16 @@
     if (!rig || !rig.wet || !rig.dry || !rig.col) {
       throw err('inkLayers.composite: rig with { wet, dry, col } canvases is required');
     }
-    const x = opts.x == null ? 0 : Math.round(+opts.x);
-    const y = opts.y == null ? 0 : Math.round(+opts.y);
-    const w = opts.w == null ? ctx.canvas.width - x : Math.round(+opts.w);
-    const h = opts.h == null ? ctx.canvas.height - y : Math.round(+opts.h);
+    const R = rs();
+    const sx0 = opts.x == null ? 0 : Math.round(+opts.x);
+    const sy0 = opts.y == null ? 0 : Math.round(+opts.y);
+    const sw = opts.w == null ? (R === 1 ? ctx.canvas.width - sx0 : Math.round(ctx.canvas.width / R) - sx0) : Math.round(+opts.w);
+    const sh = opts.h == null ? (R === 1 ? ctx.canvas.height - sy0 : Math.round(ctx.canvas.height / R) - sy0) : Math.round(+opts.h);
+    if (!(sw > 0 && sh > 0)) throw err('inkLayers.composite: width and height must be > 0');
+    const x = R === 1 ? sx0 : Math.round(sx0 * R);
+    const y = R === 1 ? sy0 : Math.round(sy0 * R);
+    const w = R === 1 ? sw : (opts.w == null ? Math.max(1, ctx.canvas.width - x) : Math.max(1, Math.round(sw * R)));
+    const h = R === 1 ? sh : (opts.h == null ? Math.max(1, ctx.canvas.height - y) : Math.max(1, Math.round(sh * R)));
     const bleed = opts.bleed == null ? 5.2 : +opts.bleed;
     const rim = opts.rim == null ? 0.82 : +opts.rim;
     const pRgb = parseRgb255(opts.paper || '#f3ece0', 'inkLayers.composite').map((v) => v / 255);
@@ -663,6 +683,7 @@
       gl.uniform1i(st.u.uDry, 1);
       gl.uniform1i(st.u.uCol, 2);
       gl.uniform2f(st.u.uRes, w, h);
+      gl.uniform1f(st.u.uRs, R);
       gl.uniform3f(st.u.uPaperX, pOff[0], pOff[1], pScale);
       gl.uniform3f(st.u.uPaperCol, pRgb[0], pRgb[1], pRgb[2]);
       gl.uniform1f(st.u.uBleed, bleed);
@@ -672,6 +693,7 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       ctx.save();
+      if (R !== 1) ctx.scale(1 / R, 1 / R);
       ctx.drawImage(st.canvas, 0, 0, w, h, x, y, w, h);
       ctx.restore();
       return { backend: 'webgl' };
@@ -684,14 +706,17 @@
     const cData = rig.col.getContext('2d').getImageData(0, 0, rw, rh).data;
     const outImg = ctx.createImageData(w, h);
     const od = outImg.data;
-    const sx = rw / w, sy = rh / h;
+    const invR = 1 / R;
+    const sx = rw / sw, sy = rh / sh;
 
     for (let py = 0; py < h; py++) {
+      const spy = py * invR;
       for (let px = 0; px < w; px++) {
-        const ppx = (px + pOff[0]) / pScale, ppy = (py + pOff[1]) / pScale;
+        const spx = px * invR;
+        const ppx = (spx + pOff[0]) / pScale, ppy = (spy + pOff[1]) / pScale;
         const dx = (fbm2(ppx * 0.012, ppy * 0.012, 3) - 0.5) * bleed * 1.1 + (vn2(ppx * 0.21, ppy * 0.21) - 0.5) * bleed * 0.35;
         const dy = (fbm2(ppx * 0.012 + 31, ppy * 0.012 + 31, 3) - 0.5) * bleed * 1.1 + (vn2(ppx * 0.21 + 7, ppy * 0.21 + 7) - 0.5) * bleed * 0.35;
-        const qx = (px + dx) * sx, qy = (py + dy) * sy;
+        const qx = (spx + dx) * sx, qy = (spy + dy) * sy;
 
         let a = 0, b = 0;
         for (let i = 0; i < 12; i++) {
@@ -707,7 +732,7 @@
 
         const jx = (vn2(ppx * 0.7, ppy * 0.7) - 0.5) * 1.6;
         const jy = (vn2(ppx * 0.7 + 5, ppy * 0.7 + 5) - 0.5) * 1.6;
-        let dry = sampleAlpha(dData, rw, rh, (px + jx) * sx, (py + jy) * sy);
+        let dry = sampleAlpha(dData, rw, rh, (spx + jx) * sx, (spy + jy) * sy);
         const tooth = smoothstep(0.62, 0.90, vn2(ppx * 0.55 + 3, ppy * 0.55 + 3)) * 0.45;
         dry *= 1 - tooth * (1 - dry * 0.5);
 
@@ -724,7 +749,7 @@
         let cg = pg * lerp(1, ikG, dMix);
         let cb = pb * lerp(1, ikB, dMix);
 
-        const ci = (clamp(Math.round(py * sy), 0, rh - 1) * rw + clamp(Math.round(px * sx), 0, rw - 1)) * 4;
+        const ci = (clamp(Math.round(spy * sy), 0, rh - 1) * rw + clamp(Math.round(spx * sx), 0, rw - 1)) * 4;
         const colA = cData[ci + 3] / 255;
         if (colA > 0.002) {
           const sp = smoothstep(0.20, 0.45, vn2(ppx * 0.8 + 11, ppy * 0.8 + 11)) * 0.25 + 0.75;

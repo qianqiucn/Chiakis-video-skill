@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spatial_check fixture — clean scene + 3d.md §5h exempt classes</title>
+<style>html,body{margin:0;padding:0;background:#111;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../template/lib/three/build/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"><div data-seg="S_clean"></div></div>
+<script>
+window.T3_CONFIG = { fps: 24, start: 0, end: 12 / 24 };
+(function () {
+  const segs = [];
+  window.T3 = {
+    FPS: 24, T0: 0, T1: 12 / 24,
+    register(s) { segs.push(s); },
+    seek(t) { for (const s of segs) if (s.render) s.render(t); },
+  };
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(1920, 1080, false);
+document.querySelector('[data-seg]').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.name = 'S_clean';
+
+const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
+camera.name = 'main_camera';
+
+const mat = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+
+// Support floor (no name-based exemption needed — lowest surface)
+const floor = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 4), mat(0x2d3340));
+floor.name = 'stage_slab';
+floor.position.set(0, -0.05, 0);
+scene.add(floor);
+
+// Grounded prop flush on slab
+const prop = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), mat(0x3ba86b));
+prop.name = 'grounded_cube';
+prop.position.set(0, 0.2, 0);
+scene.add(prop);
+
+// Three 3d.md §5h default-exempt classes (must appear in exempt_objects list)
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: 0x101828, side: THREE.BackSide }));
+skyDome.name = 'sky_dome';
+scene.add(skyDome);
+
+const fogHaze = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.1), new THREE.MeshBasicMaterial({ color: 0x667788, transparent: true, opacity: 0.2 }));
+fogHaze.name = 'fog_haze_plane';
+fogHaze.position.set(-1.2, 0.5, 0);
+scene.add(fogHaze);
+
+const hudFrame = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.02), mat(0xeeeeee));
+hudFrame.name = 'hud_layout_frame';
+scene.add(hudFrame);
+
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, 0.5, 0.8, 0.2], 3));
+const dustPts = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.04 }));
+dustPts.name = 'dust_particles';
+scene.add(dustPts);
+
+function renderFrame(t) {
+  const f = Math.floor(t * 24 + 1e-6);
+  // Slow camera move (0.5 mm/frame): must NOT trigger glued false positive on world-static prop
+  camera.position.set(0, 1.0, 4.0 - f * 0.0005);
+  camera.lookAt(0, 0.2, 0);
+  camera.updateMatrixWorld(true);
+
+  skyDome.position.copy(camera.position);
+  hudFrame.position.copy(camera.position);
+  hudFrame.quaternion.copy(camera.quaternion);
+  hudFrame.translateZ(-1.5);
+
+  renderer.render(scene, camera);
+}
+
+window.T3.register({ id: 'S_clean', start: 0, end: 12 / 24, render: renderFrame });
+renderFrame(0);
+window.T3_READY = true;
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
  *
  * Portions adapted from Lemo-Opuscar (https://github.com/lemomo-ai/lemo-opuscar), Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab, MIT License.
  *
- * Library ids: fx.env-sweep, fx.dof3d, fx.ao3d, fx.color-wave3d, fx.lineart
+ * Library ids: fx.env-sweep, fx.dof3d, fx.ao3d, fx.color-wave3d, fx.lineart, fx.stage-bloom, fx.soft-knee
  *   Index: references/motion-library.md; classic script using `window.THREE` (`assets/template/lib/three/three.min.js`, zero `examples/jsm` imports).
  *   Loads cleanly without Three.js present; throws `T3MotionError` naming `lib/three/three.min.js` only when a 3D factory is invoked.
  *
@@ -41,8 +41,20 @@
  *       fx.lineart (`styles/hardcore-info/demo/main.js` `edgeMat` + `renderView`): live normal + linear-depth 3-weight
  *       line-art pipeline (silhouette heaviest, layer occlusion medium, normal/depth creases finest) with sub-pixel
  *       jitter accumulation for anti-flicker lines.
+ *   T3.fx.stageBloom.lock(bloomPass, { stageW = 1920, stageH = 1080 } = {})
+ *   T3.fx.stageBloom.create(UnrealBloomPassCtor, { stageW = 1920, stageH = 1080, strength = 0.42, radius = 0.36, threshold = 0.86 } = {})
+ *       Fixes an UnrealBloomPass internal bright/mip pyramid to stage dimensions (default 1920 x 1080) and locks its
+ *       setSize to a no-op so EffectComposer.setSize / setPixelRatio under T3.RS > 1 never narrows halo width in stage
+ *       units. Preserves `_stageBloomSetStageSize(w, h)` for explicit stage-size updates and writes `userData`.
+ *   T3.fx.softKnee.{ scalar, rgb, shader, createPass, glsl }  (defaults: start = 0.88, cap = 1.22)
+ *       C1 rational highlight soft knee (`start + span * (ex / (ex + span))` above `start`, asymptotic cap `cap`,
+ *       clamped to `start` when `cap <= start`) preserving RGB hue via luminance ratio (`0.299, 0.587, 0.114`).
+ *       `shader(opts)` returns a ShaderPass descriptor (`tDiffuse, uStart, uCap, uEnabled`; pass-through at `uEnabled = 0`);
+ *       `createPass(ShaderPassCtor, opts)` constructs a configured ShaderPass; `glsl()` returns inline GLSL helpers.
  *
- * Units: f/at/dur in frames, width/height/maxCoc/rSilhouette in px, focus/radius/thickness in world units.
+ * Resolution scale (T3.RS): dof3d, ao3d (colour RT only; half-res AO buffers stay at stage scale), and lineart read
+ * `opts.rs ?? T3.RS ?? 1` so physical RTs and stage-unit radii (maxCoc, rSilhouette/rOcclusion/rCrease) stay invariant.
+ * Units: f/at/dur in frames, width/height/maxCoc/rSilhouette in stage px, focus/radius/thickness in world units.
  * Load order: engine.js, ez.js, moves.js, cuts.js (optional shared colorWaveAt), then this module; load `lib/three/three.min.js` before calling 3D factories.
  * Cost per frame at 1920 x 1080 (GPU): envSweep ~0.9 ms; dof3d ~2.8 ms; ao3d ~2.1 ms; colorWave3d ~0.2 ms; lineart ~3.6 ms (4x jitter).
  * Source / approval: adapted from Lemo-Opuscar (MIT), house tooling, 2026-11-29; no film has used it yet.
@@ -60,12 +72,23 @@
     throw err('module "three_post" is already registered; load lib/motion/three_post.js only once');
   }
   const prevFx = T3.fx || {};
-  for (const k of ['envSweep', 'dof3d', 'ao3d', 'colorWave3d', 'lineart']) {
+  for (const k of ['envSweep', 'dof3d', 'ao3d', 'colorWave3d', 'lineart', 'stageBloom', 'softKnee']) {
     if (k in prevFx) throw err(`T3.fx.${k} already exists; remove conflicting definition before loading three_post.js`);
   }
 
   const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
+
+  function resolveRs(rsOpt) {
+    const v = rsOpt != null ? +rsOpt : ((window.T3 && window.T3.RS) || 1);
+    return Number.isFinite(v) && v > 0 ? v : 1;
+  }
+
+  function resolveStageDim(val, fallback, api, name) {
+    const v = val == null ? fallback : +val;
+    if (!Number.isFinite(v) || v < 2) throw err(`${api}: ${name} must be a finite number >= 2`);
+    return Math.round(v);
+  }
 
   function resolveFps(fpsOpt) {
     const v = fpsOpt != null ? +fpsOpt : (typeof T3.FPS === 'number' && T3.FPS > 0 ? T3.FPS : 24);
@@ -277,7 +300,7 @@
     'varying vec2 vUv;',
     'uniform sampler2D tColor, tDepth, tAO;',
     'uniform vec2 srcRes;',
-    'uniform float focus, aper, maxCoc, near, far, isOrtho, aoAmt, hasAO;',
+    'uniform float focus, aper, maxCoc, near, far, isOrtho, aoAmt, hasAO, uRs;',
     'uniform float bandY, bandW, bandAmp, bandMix, bandTilt, bandPow;',
     'float viewZFromDepth(float d){',
     '  if (isOrtho > 0.5) return mix(near, far, d);',
@@ -287,7 +310,7 @@
     'float cocAt(vec2 q){',
     '  float d = texture2D(tDepth, q).x;',
     '  float z = viewZFromDepth(d);',
-    '  return aper * (1.0 / max(1e-4, focus) - 1.0 / max(1e-4, z));',
+    '  return (aper * uRs) * (1.0 / max(1e-4, focus) - 1.0 / max(1e-4, z));',
     '}',
     'void main(){',
     '  vec2 h = 0.5 / srcRes;',
@@ -296,13 +319,14 @@
     '  float y = vUv.y + bandTilt * (vUv.x - 0.5);',
     '  float dy = y - bandY;',
     '  float sgn = dy < 0.0 ? -1.0 : 1.0;',
-    '  float cb = sgn * bandAmp * pow(max(0.0, abs(dy) - bandW) / 0.5, bandPow);',
-    '  float c = clamp(mix(cp, cb, bandMix), -maxCoc, maxCoc);',
+    '  float cb = sgn * (bandAmp * uRs) * pow(max(0.0, abs(dy) - bandW) / 0.5, bandPow);',
+    '  float effMaxCoc = maxCoc * uRs;',
+    '  float c = clamp(mix(cp, cb, bandMix), -effMaxCoc, effMaxCoc);',
     '  vec3 col = texture2D(tColor, vUv).rgb;',
     '  if (hasAO > 0.5 && aoAmt > 0.0) {',
     '    col *= mix(1.0, pow(clamp(texture2D(tAO, vUv).r, 0.0, 1.0), 1.5), aoAmt);',
     '  }',
-    '  float packed = 0.5 + 0.5 * (c / max(0.5, maxCoc));',
+    '  float packed = 0.5 + 0.5 * (c / max(0.5, effMaxCoc));',
     '  gl_FragColor = vec4(col, clamp(packed, 0.0, 1.0));',
     '}',
   ].join('\n');
@@ -311,13 +335,14 @@
     'varying vec2 vUv;',
     'uniform sampler2D tIn;',
     'uniform vec2 res;',
-    'uniform float maxCoc;',
+    'uniform float maxCoc, uRs;',
     'uniform int uSamples;',
     'float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
-    'float unpackCoc(float a){ return (a * 2.0 - 1.0) * maxCoc; }',
+    'float unpackCoc(float a){ return (a * 2.0 - 1.0) * (maxCoc * uRs); }',
     'void main(){',
     '  vec4 s0 = texture2D(tIn, vUv);',
-    '  if (maxCoc < 0.5) { gl_FragColor = vec4(s0.rgb, 1.0); return; }',
+    '  float effMaxCoc = maxCoc * uRs;',
+    '  if (effMaxCoc < 0.5) { gl_FragColor = vec4(s0.rgb, 1.0); return; }',
     '  float c0 = unpackCoc(s0.a);',
     '  float a0 = abs(c0);',
     '  vec3 acc = s0.rgb / (a0 * a0 + 1.0);',
@@ -326,7 +351,7 @@
     '  float fN = float(uSamples);',
     '  for (int i = 0; i < 128; i++) {',
     '    if (i >= uSamples) break;',
-    '    float r = maxCoc * sqrt((float(i) + 0.5) / fN);',
+    '    float r = effMaxCoc * sqrt((float(i) + 0.5) / fN);',
     '    float th = float(i) * 2.3999632 + rot;',
     '    vec2 off = vec2(cos(th), sin(th)) * r / res;',
     '    vec4 smp = texture2D(tIn, clamp(vUv + off, 0.0, 1.0));',
@@ -348,8 +373,11 @@
     const THREE = requireTHREE('dof3d.create');
     if (!renderer || !scene || !camera) throw err('dof3d.create: renderer, scene, and camera are required');
 
-    const w = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
-    const h = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const rs = resolveRs(opts.rs);
+    const stageW = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
+    const stageH = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const w = Math.max(2, Math.round(stageW * rs));
+    const h = Math.max(2, Math.round(stageH * rs));
     const ssaa = Math.max(1, opts.ssaa == null ? 1 : +opts.ssaa);
     const W = Math.round(w * ssaa), H = Math.round(h * ssaa);
     const fType = rtFloatType(THREE, renderer);
@@ -392,6 +420,7 @@
         isOrtho: { value: camera.isOrthographicCamera ? 1 : 0 },
         aoAmt: { value: opts.aoAmt == null ? 0 : +opts.aoAmt },
         hasAO: { value: 0 },
+        uRs: { value: rs },
         bandY: { value: opts.bandY == null ? 0.5 : +opts.bandY },
         bandW: { value: opts.bandW == null ? 0.08 : +opts.bandW },
         bandAmp: { value: opts.bandAmp == null ? 24 : +opts.bandAmp },
@@ -410,6 +439,7 @@
         tIn: { value: rtCoc.texture },
         res: { value: new THREE.Vector2(w, h) },
         maxCoc: { value: opts.maxCoc == null ? 18 : +opts.maxCoc },
+        uRs: { value: rs },
         uSamples: { value: clamp(Math.round(opts.samples == null ? 96 : +opts.samples), 8, 128) },
       },
       vertexShader: DOF_VS,
@@ -638,10 +668,14 @@
     const THREE = requireTHREE('ao3d.create');
     if (!renderer || !scene || !camera) throw err('ao3d.create: renderer, scene, and camera are required');
 
-    const w = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
-    const h = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const rs = resolveRs(opts.rs);
+    const stageW = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
+    const stageH = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const w = Math.max(2, Math.round(stageW * rs));
+    const h = Math.max(2, Math.round(stageH * rs));
     const sc = clamp(opts.scale == null ? 0.5 : +opts.scale, 0.25, 1.0);
-    const aw = Math.max(2, Math.round(w * sc)), ah = Math.max(2, Math.round(h * sc));
+    // Half-res AO buffers are soft masks: keep at stage scale so bilateral blur width stays invariant under T3.RS > 1
+    const aw = Math.max(2, Math.round(stageW * sc)), ah = Math.max(2, Math.round(stageH * sc));
     const fType = rtFloatType(THREE, renderer);
 
     const rtColor = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -967,8 +1001,11 @@
     const THREE = requireTHREE('lineart.create');
     if (!renderer || !scene || !camera) throw err('lineart.create: renderer, scene, and camera are required');
 
-    const w = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
-    const h = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const rs = resolveRs(opts.rs);
+    const stageW = Math.max(2, Math.round(opts.width == null ? 1920 : +opts.width));
+    const stageH = Math.max(2, Math.round(opts.height == null ? 1080 : +opts.height));
+    const w = Math.max(2, Math.round(stageW * rs));
+    const h = Math.max(2, Math.round(stageH * rs));
     const ss = clamp(opts.ssaa == null ? 2 : +opts.ssaa, 1, 2);
     const W = Math.round(w * ss), H = Math.round(h * ss);
     const fType = rtFloatType(THREE, renderer);
@@ -991,9 +1028,9 @@
         tC: { value: rtC.texture },
         tN: { value: rtN.texture },
         px: { value: new THREE.Vector2(1 / W, 1 / H) },
-        rS: { value: (opts.rSilhouette == null ? 2.5 : +opts.rSilhouette) * (ss / 2) * 2 },
-        rO: { value: (opts.rOcclusion == null ? 1.6 : +opts.rOcclusion) * (ss / 2) * 2 },
-        rC: { value: (opts.rCrease == null ? 1.05 : +opts.rCrease) * (ss / 2) * 2 },
+        rS: { value: (opts.rSilhouette == null ? 2.5 : +opts.rSilhouette) * (ss / 2) * 2 * rs },
+        rO: { value: (opts.rOcclusion == null ? 1.6 : +opts.rOcclusion) * (ss / 2) * 2 * rs },
+        rC: { value: (opts.rCrease == null ? 1.05 : +opts.rCrease) * (ss / 2) * 2 * rs },
         thD: { value: opts.thDepth == null ? 0.0022 : +opts.thDepth },
         thO: { value: opts.thOcclusion == null ? 0.014 : +opts.thOcclusion },
         thN: { value: opts.thNormal == null ? 0.14 : +opts.thNormal },
@@ -1090,12 +1127,439 @@
     return { render, dispose, edgeMat };
   }
 
+  // ============================================================================
+  // 6. T3.fx.stageBloom — stage-resolution locked UnrealBloomPass wrapper (D.4)
+  // ============================================================================
+  const STAGE_BLOOM_DEFAULTS = Object.freeze({
+    stageW: 1920,
+    stageH: 1080,
+    strength: 0.42,
+    radius: 0.36,
+    threshold: 0.86,
+  });
+
+  const STAGE_BLOOM_AREA_VS = [
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vUv = uv;',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}',
+  ].join('\n');
+
+  const STAGE_BLOOM_AREA_FS = [
+    'uniform sampler2D tSrc;',
+    'uniform vec2 uSrcSize;',
+    'uniform vec2 uDstSize;',
+    'void main() {',
+    '  vec2 dstCoord = clamp(floor(gl_FragCoord.xy), vec2(0.0), uDstSize - 1.0);',
+    '  vec2 scale = uSrcSize / uDstSize;',
+    '  vec2 s0 = dstCoord * scale;',
+    '  vec2 s1 = (dstCoord + 1.0) * scale;',
+    '  vec2 iMin = max(vec2(0.0), floor(s0));',
+    '  vec2 iMax = min(uSrcSize - 1.0, ceil(s1) - 1.0);',
+    '  vec4 acc = vec4(0.0);',
+    '  float wSum = 0.0;',
+    '  for (int oy = 0; oy < 6; oy++) {',
+    '    float iy = iMin.y + float(oy);',
+    '    if (iy > iMax.y) break;',
+    '    float wy = max(0.0, min(iy + 1.0, s1.y) - max(iy, s0.y));',
+    '    if (wy <= 0.0) continue;',
+    '    float uvY = (iy + 0.5) / uSrcSize.y;',
+    '    for (int ox = 0; ox < 6; ox++) {',
+    '      float ix = iMin.x + float(ox);',
+    '      if (ix > iMax.x) break;',
+    '      float wx = max(0.0, min(ix + 1.0, s1.x) - max(ix, s0.x));',
+    '      if (wx <= 0.0) continue;',
+    '      float uvX = (ix + 0.5) / uSrcSize.x;',
+    '      float w = wx * wy;',
+    '      acc += texture2D(tSrc, vec2(uvX, uvY)) * w;',
+    '      wSum += w;',
+    '    }',
+    '  }',
+    '  gl_FragColor = acc / max(wSum, 1e-6);',
+    '}',
+  ].join('\n');
+
+  function resolveAnyTHREE() {
+    return window.THREE ||
+      (window.THREE3 && window.THREE3.THREE) ||
+      (window.THREE_FILM3D && window.THREE_FILM3D.THREE) ||
+      (window.THREE_ADDONS && window.THREE_ADDONS.THREE) ||
+      null;
+  }
+
+  function lockStageBloom(bloomPass, opts = {}) {
+    if (!bloomPass || typeof bloomPass.setSize !== 'function') {
+      throw err('stageBloom.lock: valid UnrealBloomPass instance with setSize() is required');
+    }
+    const stageW = resolveStageDim(opts.stageW, STAGE_BLOOM_DEFAULTS.stageW, 'stageBloom.lock', 'stageW');
+    const stageH = resolveStageDim(opts.stageH, STAGE_BLOOM_DEFAULTS.stageH, 'stageBloom.lock', 'stageH');
+    const origSetSize = typeof bloomPass._stageBloomOrigSetSize === 'function'
+      ? bloomPass._stageBloomOrigSetSize
+      : bloomPass.setSize.bind(bloomPass);
+    bloomPass._stageBloomOrigSetSize = origSetSize;
+
+    const state = bloomPass._stageBloomAreaState || (bloomPass._stageBloomAreaState = {
+      stageW,
+      stageH,
+      areaRT: null,
+      areaMat: null,
+      dirX: null,
+      dirY: null,
+    });
+
+    function ensureAreaResources(THREE, renderer, w, h) {
+      if (!state.areaMat) {
+        state.areaMat = new THREE.ShaderMaterial({
+          uniforms: {
+            tSrc: { value: null },
+            uSrcSize: { value: new THREE.Vector2(w, h) },
+            uDstSize: { value: new THREE.Vector2(w, h) },
+          },
+          vertexShader: STAGE_BLOOM_AREA_VS,
+          fragmentShader: STAGE_BLOOM_AREA_FS,
+          depthTest: false,
+          depthWrite: false,
+          transparent: false,
+          blending: THREE.NoBlending,
+          toneMapped: false,
+        });
+        state.dirX = new THREE.Vector2(1.0, 0.0);
+        state.dirY = new THREE.Vector2(0.0, 1.0);
+      }
+      if (!state.areaRT) {
+        state.areaRT = new THREE.WebGLRenderTarget(w, h, {
+          type: rtFloatType(THREE, renderer),
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          depthBuffer: false,
+          stencilBuffer: false,
+        });
+        state.areaRT.texture.name = 'T3StageBloom.areaStage';
+        state.areaRT.texture.generateMipmaps = false;
+      } else if (state.areaRT.width !== w || state.areaRT.height !== h) {
+        state.areaRT.setSize(w, h);
+      }
+      return state;
+    }
+
+    function applyStageSize(w, h) {
+      const nw = resolveStageDim(w, stageW, 'stageBloom._stageBloomSetStageSize', 'stageW');
+      const nh = resolveStageDim(h, stageH, 'stageBloom._stageBloomSetStageSize', 'stageH');
+      state.stageW = nw;
+      state.stageH = nh;
+      if (state.areaRT && (state.areaRT.width !== nw || state.areaRT.height !== nh)) {
+        state.areaRT.setSize(nw, nh);
+      }
+      if (bloomPass.resolution && typeof bloomPass.resolution.set === 'function') {
+        bloomPass.resolution.set(nw, nh);
+      }
+      origSetSize(nw, nh);
+      bloomPass.userData = Object.assign(bloomPass.userData || {}, {
+        stageLocked: true,
+        stageW: nw,
+        stageH: nh,
+        areaPrepass: true,
+      });
+      return bloomPass;
+    }
+
+    if (typeof bloomPass.render === 'function' && !bloomPass._stageBloomOrigRender) {
+      const origRender = bloomPass.render;
+      bloomPass._stageBloomOrigRender = origRender;
+      bloomPass.render = function stageBloomAreaRender(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+        const curW = state.stageW;
+        const curH = state.stageH;
+        const srcW = readBuffer && readBuffer.width ? Math.floor(readBuffer.width) : curW;
+        const srcH = readBuffer && readBuffer.height ? Math.floor(readBuffer.height) : curH;
+        // Bypass completely at RS <= 1 (bit-identical to stock UnrealBloomPass)
+        if (!readBuffer || !readBuffer.texture || (srcW <= curW && srcH <= curH)) {
+          return origRender.call(this, renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        }
+        const THREE = resolveAnyTHREE();
+        if (!THREE || !this.renderTargetBright || !this.highPassUniforms || !this.materialHighPassFilter ||
+            !this.separableBlurMaterials || !this.renderTargetsHorizontal || !this.renderTargetsVertical ||
+            !this.compositeMaterial || !this.blendMaterial || !this._fsQuad) {
+          return origRender.call(this, renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        }
+
+        ensureAreaResources(THREE, renderer, curW, curH);
+
+        renderer.getClearColor(this._oldClearColor);
+        this._oldClearAlpha = renderer.getClearAlpha();
+        const oldAutoClear = renderer.autoClear;
+        renderer.autoClear = false;
+
+        renderer.setClearColor(this.clearColor, 0);
+        if (maskActive) renderer.state.buffers.stencil.setTest(false);
+
+        // Preserve original high-resolution readBuffer when rendering direct to screen
+        if (this.renderToScreen) {
+          this._fsQuad.material = this._basic;
+          this._basic.map = readBuffer.texture;
+          renderer.setRenderTarget(null);
+          renderer.clear();
+          this._fsQuad.render(renderer);
+        }
+
+        // 0. Exact box-area downsample from physical readBuffer (srcW x srcH) to stage (curW x curH)
+        state.areaMat.uniforms.tSrc.value = readBuffer.texture;
+        state.areaMat.uniforms.uSrcSize.value.set(srcW, srcH);
+        state.areaMat.uniforms.uDstSize.value.set(curW, curH);
+        this._fsQuad.material = state.areaMat;
+        renderer.setRenderTarget(state.areaRT);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+
+        // 1. Extract Bright Areas from stage-area texture (exact 2x bilinear -> 100% area coverage)
+        this.highPassUniforms['tDiffuse'].value = state.areaRT.texture;
+        this.highPassUniforms['luminosityThreshold'].value = this.threshold;
+        this._fsQuad.material = this.materialHighPassFilter;
+        renderer.setRenderTarget(this.renderTargetBright);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+
+        // 2. Blur All the mips progressively
+        let inputRenderTarget = this.renderTargetBright;
+        for (let i = 0; i < this.nMips; i++) {
+          const blurMat = this.separableBlurMaterials[i];
+          this._fsQuad.material = blurMat;
+
+          blurMat.uniforms['colorTexture'].value = inputRenderTarget.texture;
+          blurMat.uniforms['direction'].value = state.dirX;
+          renderer.setRenderTarget(this.renderTargetsHorizontal[i]);
+          renderer.clear();
+          this._fsQuad.render(renderer);
+
+          blurMat.uniforms['colorTexture'].value = this.renderTargetsHorizontal[i].texture;
+          blurMat.uniforms['direction'].value = state.dirY;
+          renderer.setRenderTarget(this.renderTargetsVertical[i]);
+          renderer.clear();
+          this._fsQuad.render(renderer);
+
+          inputRenderTarget = this.renderTargetsVertical[i];
+        }
+
+        // 3. Composite All the mips
+        this._fsQuad.material = this.compositeMaterial;
+        this.compositeMaterial.uniforms['bloomStrength'].value = this.strength;
+        this.compositeMaterial.uniforms['bloomRadius'].value = this.radius;
+        this.compositeMaterial.uniforms['bloomTintColors'].value = this.bloomTintColors;
+        renderer.setRenderTarget(this.renderTargetsHorizontal[0]);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+
+        // 4. Blend bloom additively back onto original high-resolution readBuffer (or screen)
+        this._fsQuad.material = this.blendMaterial;
+        this.copyUniforms['tDiffuse'].value = this.renderTargetsHorizontal[0].texture;
+        if (maskActive) renderer.state.buffers.stencil.setTest(true);
+        if (this.renderToScreen) {
+          renderer.setRenderTarget(null);
+          this._fsQuad.render(renderer);
+        } else {
+          renderer.setRenderTarget(readBuffer);
+          this._fsQuad.render(renderer);
+        }
+
+        renderer.setClearColor(this._oldClearColor, this._oldClearAlpha);
+        renderer.autoClear = oldAutoClear;
+      };
+    }
+
+    if (typeof bloomPass.dispose === 'function' && !bloomPass._stageBloomOrigDispose) {
+      const origDispose = bloomPass.dispose;
+      bloomPass._stageBloomOrigDispose = origDispose;
+      bloomPass.dispose = function stageBloomAreaDispose() {
+        if (state.areaRT) { state.areaRT.dispose(); state.areaRT = null; }
+        if (state.areaMat) { state.areaMat.dispose(); state.areaMat = null; }
+        return origDispose.call(this);
+      };
+    }
+
+    applyStageSize(stageW, stageH);
+    bloomPass._stageBloomSetStageSize = applyStageSize;
+    const lockedSetSize = function stageBloomLockedSetSize() {};
+    lockedSetSize._stageLocked = true;
+    bloomPass.setSize = lockedSetSize;
+    return bloomPass;
+  }
+
+  function createStageBloom(UnrealBloomPassCtor, opts = {}) {
+    const Ctor = typeof UnrealBloomPassCtor === 'function'
+      ? UnrealBloomPassCtor
+      : (UnrealBloomPassCtor == null
+        ? ((window.THREE3 && typeof window.THREE3.UnrealBloomPass === 'function' && window.THREE3.UnrealBloomPass) ||
+           (window.THREE_FILM3D && typeof window.THREE_FILM3D.UnrealBloomPass === 'function' && window.THREE_FILM3D.UnrealBloomPass) ||
+           (window.THREE_ADDONS && typeof window.THREE_ADDONS.UnrealBloomPass === 'function' && window.THREE_ADDONS.UnrealBloomPass) ||
+           null)
+        : null);
+    if (!Ctor) {
+      throw err('stageBloom.create: UnrealBloomPass constructor is required (import from three/addons/postprocessing/UnrealBloomPass.js or load lib/three_boot.mjs)');
+    }
+    const stageW = resolveStageDim(opts.stageW, STAGE_BLOOM_DEFAULTS.stageW, 'stageBloom.create', 'stageW');
+    const stageH = resolveStageDim(opts.stageH, STAGE_BLOOM_DEFAULTS.stageH, 'stageBloom.create', 'stageH');
+    const strength = opts.strength == null ? STAGE_BLOOM_DEFAULTS.strength : +opts.strength;
+    const radius = opts.radius == null ? STAGE_BLOOM_DEFAULTS.radius : +opts.radius;
+    const threshold = opts.threshold == null ? STAGE_BLOOM_DEFAULTS.threshold : +opts.threshold;
+    if (!Number.isFinite(strength) || !Number.isFinite(radius) || !Number.isFinite(threshold)) {
+      throw err('stageBloom.create: strength, radius, and threshold must be finite numbers');
+    }
+    const THREE = resolveAnyTHREE();
+    const res = (THREE && typeof THREE.Vector2 === 'function')
+      ? new THREE.Vector2(stageW, stageH)
+      : { x: stageW, y: stageH };
+    const bloomPass = new Ctor(res, strength, radius, threshold);
+    return lockStageBloom(bloomPass, { stageW, stageH });
+  }
+
+  // ============================================================================
+  // 7. T3.fx.softKnee — C1 rational highlight soft knee (D.4, calibrated b10_pier)
+  // ============================================================================
+  const SOFT_KNEE_DEFAULTS = Object.freeze({
+    start: 0.88,
+    cap: 1.22,
+  });
+
+  function resolveSoftKneeOpts(opts, api) {
+    const o = opts || {};
+    const start = o.start == null ? SOFT_KNEE_DEFAULTS.start : +o.start;
+    const cap = o.cap == null ? SOFT_KNEE_DEFAULTS.cap : +o.cap;
+    if (!Number.isFinite(start) || !Number.isFinite(cap)) {
+      throw err(`${api}: start and cap must be finite numbers`);
+    }
+    return { start, cap, enabled: o.enabled == null ? true : !!o.enabled };
+  }
+
+  function softKneeScalar(x, opts = {}) {
+    const v = +x;
+    if (!Number.isFinite(v)) throw err('softKnee.scalar: x must be a finite number');
+    const { start, cap } = resolveSoftKneeOpts(opts, 'softKnee.scalar');
+    if (v <= start) return v;
+    const span = cap - start;
+    if (span <= 0) return start;
+    const ex = v - start;
+    return start + span * (ex / (ex + span));
+  }
+
+  function softKneeRgb(r, g, b, opts = {}) {
+    const rr = +r, gg = +g, bb = +b;
+    if (!Number.isFinite(rr) || !Number.isFinite(gg) || !Number.isFinite(bb)) {
+      throw err('softKnee.rgb: r, g, b must be finite numbers');
+    }
+    const { start, cap } = resolveSoftKneeOpts(opts, 'softKnee.rgb');
+    const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+    if (lum <= start) return [rr, gg, bb];
+    const compL = softKneeScalar(lum, { start, cap });
+    const s = compL / Math.max(lum, 1e-4);
+    return [rr * s, gg * s, bb * s];
+  }
+
+  const SOFT_KNEE_GLSL = [
+    'float t3SoftKneeScalar(float x, float kneeStart, float kneeCap) {',
+    '  if (x <= kneeStart) return x;',
+    '  float span = kneeCap - kneeStart;',
+    '  if (span <= 0.0) return kneeStart;',
+    '  float ex = x - kneeStart;',
+    '  return kneeStart + span * (ex / (ex + span));',
+    '}',
+    'vec3 t3SoftKneeRgb(vec3 col, float kneeStart, float kneeCap) {',
+    '  float lum = dot(col, vec3(0.299, 0.587, 0.114));',
+    '  if (lum <= kneeStart) return col;',
+    '  float compL = t3SoftKneeScalar(lum, kneeStart, kneeCap);',
+    '  return col * (compL / max(lum, 1e-4));',
+    '}',
+    'vec3 t3SoftKneeRgbMasked(vec3 col, float kneeStart, float kneeCap, float mask) {',
+    '  if (mask <= 0.0001) return col;',
+    '  float lum = dot(col, vec3(0.299, 0.587, 0.114));',
+    '  if (lum <= kneeStart) return col;',
+    '  float compL = t3SoftKneeScalar(lum, kneeStart, kneeCap);',
+    '  return col * mix(1.0, compL / max(lum, 1e-4), clamp(mask, 0.0, 1.0));',
+    '}',
+  ].join('\n');
+
+  const SOFT_KNEE_VS = [
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vUv = uv;',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}',
+  ].join('\n');
+
+  const SOFT_KNEE_FS = [
+    'varying vec2 vUv;',
+    'uniform sampler2D tDiffuse;',
+    'uniform float uStart;',
+    'uniform float uCap;',
+    'uniform float uEnabled;',
+    SOFT_KNEE_GLSL,
+    'void main() {',
+    '  vec4 texel = texture2D(tDiffuse, vUv);',
+    '  if (uEnabled < 0.5) {',
+    '    gl_FragColor = texel;',
+    '    return;',
+    '  }',
+    '  gl_FragColor = vec4(t3SoftKneeRgb(texel.rgb, uStart, uCap), texel.a);',
+    '}',
+  ].join('\n');
+
+  function softKneeGlsl() {
+    return SOFT_KNEE_GLSL;
+  }
+
+  function softKneeShader(opts = {}) {
+    const { start, cap, enabled } = resolveSoftKneeOpts(opts, 'softKnee.shader');
+    return {
+      name: 'T3SoftKneeShader',
+      uniforms: {
+        tDiffuse: { value: null },
+        uStart: { value: start },
+        uCap: { value: cap },
+        uEnabled: { value: enabled ? 1.0 : 0.0 },
+      },
+      vertexShader: SOFT_KNEE_VS,
+      fragmentShader: SOFT_KNEE_FS,
+    };
+  }
+
+  function createSoftKneePass(ShaderPassCtor, opts = {}) {
+    const Ctor = typeof ShaderPassCtor === 'function'
+      ? ShaderPassCtor
+      : (ShaderPassCtor == null && window.THREE3 && typeof window.THREE3.ShaderPass === 'function'
+        ? window.THREE3.ShaderPass
+        : null);
+    if (!Ctor) {
+      throw err('softKnee.createPass: ShaderPass constructor is required (import from three/addons/postprocessing/ShaderPass.js)');
+    }
+    const desc = softKneeShader(opts);
+    const pass = new Ctor(desc);
+    pass.userData = Object.assign(pass.userData || {}, {
+      softKnee: true,
+      start: desc.uniforms.uStart.value,
+      cap: desc.uniforms.uCap.value,
+      enabled: desc.uniforms.uEnabled.value > 0.5,
+    });
+    return pass;
+  }
+
   T3.fx = Object.freeze(Object.assign({}, prevFx, {
     envSweep: Object.freeze({ at: envSweepAt, create: createEnvSweep }),
     dof3d: Object.freeze({ create: createDof3d }),
     ao3d: Object.freeze({ create: createAo3d }),
     colorWave3d: Object.freeze({ at: colorWave3dAt, material: createColorWaveMaterial, update: updateColorWave3d }),
     lineart: Object.freeze({ create: createLineart }),
+    stageBloom: Object.freeze({
+      create: createStageBloom,
+      lock: lockStageBloom,
+      DEFAULTS: STAGE_BLOOM_DEFAULTS,
+    }),
+    softKnee: Object.freeze({
+      scalar: softKneeScalar,
+      rgb: softKneeRgb,
+      shader: softKneeShader,
+      createPass: createSoftKneePass,
+      glsl: softKneeGlsl,
+      DEFAULTS: SOFT_KNEE_DEFAULTS,
+    }),
   }));
 
   if (registry && Array.isArray(registry.modules)) {

@@ -28,10 +28,14 @@
   }
   T3.sequence = function (layer, o) {
     o = Object.assign({ ext: 'jpg', pad: 3, blend: 'screen', opacity: 1, loop: 'none', filter: '', x: 0, y: 0, width: 1920, height: 1080 }, o || {});
+    const rs = (window.T3 && T3.RS) || 1;
+    const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs, 0, 0, rs, 0, 0));
     const cv = T3.el('canvas', { position: 'absolute', left: o.x + 'px', top: o.y + 'px', width: o.width + 'px', height: o.height + 'px',
       mixBlendMode: o.blend, opacity: o.opacity, filter: o.filter || 'none', pointerEvents: 'none' }, layer);
-    cv.width = o.width; cv.height = o.height;
+    if (rs === 1) { cv.width = o.width; cv.height = o.height; }
+    else { cv.width = Math.max(1, Math.round(o.width * rs)); cv.height = Math.max(1, Math.round(o.height * rs)); }
     const ctx = cv.getContext('2d');
+    if (rs !== 1) setBase(ctx);
     const hold = T3.el('div', { display: 'none' }, layer);
     const frames = [], masks = [];
     const load = (dir, ext, arr) => {
@@ -54,23 +58,28 @@
     const need = (ia, ib) => (o.mask ? [frames[ia], frames[ib], masks[ia], masks[ib]] : [frames[ia], frames[ib]]);
     function cut(ia, ib, fr) {                            // keep only where the mask is white, blended like the frames
       if (!o.mask) return;
+      const w = rs === 1 ? cv.width : o.width, h = rs === 1 ? cv.height : o.height;
       let src = masks[ia];
       if (fr > 0) {
-        if (!mc) { mc = document.createElement('canvas'); mc.width = cv.width; mc.height = cv.height; }
+        if (!mc) { mc = document.createElement('canvas'); mc.width = w; mc.height = h; }
         const m = mc.getContext('2d');
         m.globalAlpha = 1; m.drawImage(masks[ia], 0, 0, mc.width, mc.height);
         m.globalAlpha = fr; m.drawImage(masks[ib], 0, 0, mc.width, mc.height); m.globalAlpha = 1;
         src = mc;
       }
       ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.filter = 'url(#t3-l2a)';
-      ctx.drawImage(src, 0, 0, cv.width, cv.height); ctx.restore();
+      ctx.drawImage(src, 0, 0, w, h); ctx.restore();
     }
     function draw(ia, ib, fr, key) {
-      ctx.clearRect(0, 0, cv.width, cv.height); last = -1;
+      if (rs !== 1) ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (rs !== 1) setBase(ctx);
+      last = -1;
       const all = need(ia, ib);
       if (!all.every(ok)) { all.forEach((im) => { if (!ok(im)) im.addEventListener('load', () => { if (last === -1 && all.every(ok)) draw(ia, ib, fr, key); }, { once: true }); }); return; }
-      ctx.globalAlpha = 1; ctx.drawImage(frames[ia], 0, 0, cv.width, cv.height);
-      if (fr > 0) { ctx.globalAlpha = fr; ctx.drawImage(frames[ib], 0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+      const w = rs === 1 ? cv.width : o.width, h = rs === 1 ? cv.height : o.height;
+      ctx.globalAlpha = 1; ctx.drawImage(frames[ia], 0, 0, w, h);
+      if (fr > 0) { ctx.globalAlpha = fr; ctx.drawImage(frames[ib], 0, 0, w, h); ctx.globalAlpha = 1; }
       cut(ia, ib, fr);
       last = key;
     }

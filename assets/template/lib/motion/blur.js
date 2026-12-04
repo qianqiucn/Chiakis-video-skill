@@ -62,6 +62,8 @@
   const T3 = window.T3;
   if (!T3) throw err('engine.js is not loaded: load it first (motion-library «Setup»)');
   const def = (v, d) => (v == null ? d : v);
+  const rs = () => (window.T3 && T3.RS) || 1;
+  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   // ---- numbers -----------------------------------------------------------------------------------------------------
   function conf(o) {
@@ -130,18 +132,19 @@
     o = o || {};
     if (typeof draw !== 'function') throw err('T3.blur.shutter(ctx, f, draw, …): draw(c, fs, dt) must be a function');
     const [W, H] = sizeOf(ctx), ts = times(f, o), n = ts.length, op = def(o.op, 'source-over'), alpha = def(o.alpha, 1);
+    const R = rs();
     const lvl = depth++;
     try {
       const sub = scratch('sub', lvl, W, H), S = sub.getContext('2d');
       if (n <= 1) {
-        reset(S); S.clearRect(0, 0, W, H); draw(S, ts[0].f, ts[0].dt); reset(S);
+        reset(S); S.clearRect(0, 0, W, H); if (R !== 1) setBase(S); draw(S, ts[0].f, ts[0].dt); reset(S);
         put(ctx, sub, op, alpha);
         return sub;
       }
       const acc = scratch('acc', lvl, W, H), A = acc.getContext('2d');
       reset(A); A.clearRect(0, 0, W, H);
       for (const s of ts) {
-        reset(S); S.clearRect(0, 0, W, H); draw(S, s.f, s.dt); reset(S);
+        reset(S); S.clearRect(0, 0, W, H); if (R !== 1) setBase(S); draw(S, s.f, s.dt); reset(S);
         A.globalCompositeOperation = 'lighter'; A.globalAlpha = 1 / n; A.drawImage(sub, 0, 0);
       }
       if (o.opaque) { reset(A); A.globalCompositeOperation = 'destination-over'; A.drawImage(sub, 0, 0); }
@@ -162,7 +165,8 @@
       reset(s); s.globalCompositeOperation = 'copy'; s.drawImage(ctx.canvas, 0, 0); s.globalCompositeOperation = 'source-over';
       img = snap;
     }
-    const cx = def(o.cx, W / 2), cy = def(o.cy, H / 2);
+    const R = rs();
+    const cx = o.cx == null ? W / 2 : o.cx * R, cy = o.cy == null ? H / 2 : o.cy * R;
     for (const L of radialLayers(sp, o.copies)) {
       const sc = L.s;
       ctx.save(); ctx.globalAlpha = L.a; ctx.setTransform(sc, 0, 0, sc, cx - sc * cx, cy - sc * cy); ctx.drawImage(img, 0, 0); ctx.restore();
