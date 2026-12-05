@@ -5,7 +5,7 @@
 // 16x9 luma re-render spot-check, then writes delivery_report.md and delivery_report.json.
 //
 // Run through scripts/run_queue.py web --lane delivery:
-//   python -I -B -X utf8 scripts/run_queue.py web --lane delivery -- node scripts/deliver.mjs <deliver.json> [--dry] [--force]
+//   python -I -B -X utf8 scripts/run_queue.py web --lane delivery -- node scripts/deliver.mjs <deliver.json> [--dry] [--force] [--cpu]
 //
 // Task JSON format (relative paths resolved against deliver.json's directory):
 //   {
@@ -20,6 +20,8 @@
 //   - Refuses to overwrite existing <name>_2K.mp4 / <name>_投稿版.mp4 / <name>_720p.mp4 unless --force.
 //   - Never deletes any previous version's deliverables (only cleans its own _deliver_tmp/ folder).
 //   - Uses ffmpeg -i only (no ffprobe dependency).
+//   - Encoders: NVENC (hevc_nvenc, h264_nvenc) where a one-frame test encode on it succeeds, else libx265 (two passes,
+//     to land on the upload bitrate) and libx264; --cpu forces the software encoders and renders the parts with --cpu.
 //   - Never falls back to AAC if ffmpeg refuses FLAC in MP4.
 //   - --dry prints the exact command sequence matching real execution without writing any file (exit 0).
 //
@@ -32,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { findFfmpeg } from './_cdp.mjs';
+import { findFfmpeg, encoderWorks } from './_cdp.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const NODE_BIN = process.execPath.replace(/\\/g, '/');
@@ -47,9 +49,10 @@ const DEFAULT_FLAC_MBPS = 1.81;
 
 const USAGE = [
   'usage: python -I -B -X utf8 scripts/run_queue.py web --lane delivery -- \\',
-  '         node scripts/deliver.mjs <deliver.json> [--dry] [--force] [--expect-frames N] [--self-test]',
+  '         node scripts/deliver.mjs <deliver.json> [--dry] [--force] [--cpu] [--expect-frames N] [--self-test]',
   '  --dry             print the exact commands that would execute; write no files; exit 0',
   '  --force           allow overwriting existing <name>_2K.mp4 / <name>_投稿版.mp4 / <name>_720p.mp4',
+  '  --cpu             encode in software (libx265 / libx264) even where NVENC works; the parts render with --cpu',
   '  --expect-frames N optional total expected frame count assertion (hard check)',
   '  --self-test       run pure unit checks (no Chrome / no media written)',
   '  exit:             0 = all hard checks pass; 2 = files written but hard check failed; 1 = fatal error',
@@ -84,6 +87,37 @@ export function computeUploadBitrateMbps(totalSec, flacMbps = DEFAULT_FLAC_MBPS)
   const flac = Number.isFinite(flacMbps) && flacMbps > 0 ? flacMbps : DEFAULT_FLAC_MBPS;
   const raw = (199 * 8.39) / totalSec - flac - 0.1;
   return Math.min(6.7, Math.max(0.5, raw));
+}
+
+// Encoder choice. Each NVENC probe carries the options its real encode uses, so an older driver that lacks a preset
+// fails the probe rather than the delivery.
+export const NVENC_PROBE = {
+  upload: ['-c:v', 'hevc_nvenc', '-preset', 'p7', '-tune', 'hq', '-rc', 'vbr', '-multipass', 'fullres', '-profile:v', 'main'],
+  phone: ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-pix_fmt', 'yuv420p'],
+};
+export function pickEncoders(works, { cpu = false } = {}) {
+  return {
+    upload: !cpu && works(NVENC_PROBE.upload) ? 'hevc_nvenc' : 'libx265',
+    phone: !cpu && works(NVENC_PROBE.phone) ? 'h264_nvenc' : 'libx264',
+  };
+}
+
+// The upload copy's video options. NVENC holds the bitrate in one multipass run; libx265 takes two passes to land on
+// it, and both passes must carry the same rate and GOP options (x265 refuses a second pass whose keyint differs).
+export function uploadVideoArgs(encoder, bvMbps) {
+  const rate = ['-b:v', `${bvMbps.toFixed(2)}M`, '-maxrate', '10M', '-bufsize', '14M'];
+  if (encoder === 'hevc_nvenc') {
+    return ['-c:v', 'hevc_nvenc', '-preset', 'p7', '-tune', 'hq', '-rc', 'vbr', '-multipass', 'fullres', ...rate,
+      '-spatial-aq', '1', '-temporal-aq', '1', '-profile:v', 'main', '-tag:v', 'hvc1', '-g', '120'];
+  }
+  return ['-c:v', 'libx265', '-preset', 'medium', ...rate, '-profile:v', 'main', '-pix_fmt', 'yuv420p',
+    '-tag:v', 'hvc1', '-g', '120', '-x265-params', 'log-level=error'];
+}
+
+export function phoneVideoArgs(encoder) {
+  return encoder === 'h264_nvenc'
+    ? ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '24', '-b:v', '0', '-maxrate', '2.5M', '-bufsize', '5M', '-pix_fmt', 'yuv420p']
+    : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-maxrate', '2.5M', '-bufsize', '5M', '-pix_fmt', 'yuv420p'];
 }
 
 export function sampleFramesEvery2s(start, end, fps) {
@@ -382,6 +416,7 @@ function buildPaths(cfg) {
   const joinedPart = path.join(tmpDir, 'joined.part.mp4');
   const joinedVideo = multiPart ? path.join(tmpDir, 'joined.mp4') : partPaths[0].rendered2k;
   const tmpFlac = path.join(tmpDir, 'master.flac');
+  const x265Log = path.join(tmpDir, 'x265_upload');
 
   const masterOut = path.join(cfg.outDir, `${cfg.name}_2K.mp4`);
   const masterPart = path.join(cfg.outDir, `${cfg.name}_2K.part.mp4`);
@@ -404,6 +439,7 @@ function buildPaths(cfg) {
     joinedPart,
     joinedVideo,
     tmpFlac,
+    x265Log,
     masterOut,
     masterPart,
     uploadOut,
@@ -419,7 +455,7 @@ function buildPaths(cfg) {
   };
 }
 
-function buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps = DEFAULT_FLAC_MBPS }) {
+function buildCommands(cfg, paths, ff, { encoders, cpu = false, flacMbps = DEFAULT_FLAC_MBPS }) {
   const cmds = [];
   const add = (id, argv, meta = {}) => cmds.push({ id, argv, cmd: formatCmd(argv), ...meta });
 
@@ -439,6 +475,7 @@ function buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps = DEFAULT_FLAC_M
       '--max-mb', String(partMaxMb),
     ];
     if (cfg.grain) argv.push('--grain');
+    if (cpu) argv.push('--cpu');
     if (p.query) argv.push('--query', p.query);
     add(`step1_render_${p.tag}`, argv, { step: 1, partIndex: p.index, partMaxMb });
   }
@@ -493,16 +530,21 @@ function buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps = DEFAULT_FLAC_M
     ff, '-hide_banner', '-loglevel', 'error', '-i', toPosix(paths.masterOut), '-map', '0:a', '-f', 'md5', '-',
   ], { step: 5 });
 
-  // Step 6: Bilibili upload copy (HEVC NVENC + copied FLAC, -g 120) + inspect + PSNR
+  // Step 6: Bilibili upload copy (HEVC: NVENC, or libx265 in two passes; copied FLAC, -g 120) + inspect + PSNR
   const bvMbps = computeUploadBitrateMbps(cfg.totalDurSec, flacMbps);
+  const vUpload = uploadVideoArgs(encoders.upload, bvMbps);
+  const twoPass = encoders.upload === 'libx265' ? ['-passlogfile', toPosix(paths.x265Log)] : null;
+  if (twoPass) {
+    add('step6a0_upload_pass1', [
+      ff, '-hide_banner', '-y', '-i', toPosix(paths.masterOut),
+      '-map', '0:v', '-an', ...vUpload, '-pass', '1', ...twoPass, '-f', 'null', '-',
+    ], { step: 6, bvMbps });
+  }
   add('step6a_encode_upload', [
     ff, '-hide_banner', '-y', '-i', toPosix(paths.masterOut),
     '-map', '0:v', '-map', '0:a',
-    '-c:v', 'hevc_nvenc', '-preset', 'p7', '-tune', 'hq',
-    '-rc', 'vbr', '-multipass', 'fullres',
-    '-b:v', `${bvMbps.toFixed(2)}M`, '-maxrate', '10M', '-bufsize', '14M',
-    '-spatial-aq', '1', '-temporal-aq', '1',
-    '-profile:v', 'main', '-tag:v', 'hvc1', '-g', '120',
+    ...vUpload,
+    ...(twoPass ? ['-pass', '2', ...twoPass] : []),
     '-c:a', 'copy', '-movflags', '+faststart',
     toPosix(paths.uploadPart),
   ], { step: 6, bvMbps });
@@ -515,9 +557,7 @@ function buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps = DEFAULT_FLAC_M
   ], { step: 6 });
 
   // Step 7: 720p phone copy (AAC 192k, BT.709; > 30 MB report-only)
-  const v720 = hasH264Nvenc
-    ? ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '24', '-b:v', '0', '-maxrate', '2.5M', '-bufsize', '5M', '-pix_fmt', 'yuv420p']
-    : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-maxrate', '2.5M', '-bufsize', '5M', '-pix_fmt', 'yuv420p'];
+  const v720 = phoneVideoArgs(encoders.phone);
   add('step7a_encode_phone', [
     ff, '-hide_banner', '-y', '-i', toPosix(paths.masterOut),
     '-map', '0:v', '-map', '0:a',
@@ -685,6 +725,7 @@ function renderMarkdownReport(rep) {
 
   lines.push('## 5. 投稿版与手机版指标（步骤 6–7）');
   lines.push('');
+  lines.push(`- 编码器：投稿版 \`${rep.upload.encoder}\`，手机版 \`${rep.phone.encoder}\`（NVENC 试编一帧成功才用；否则或加了 --cpu 时用软件编码，libx265 两遍）`);
   lines.push(`- 投稿版码率计算：FLAC 实测 ${fmtOpt(rep.upload.flacMbps, 3, ' Mbps')} → 视频目标码率 \`${rep.upload.targetVideoMbps.toFixed(2)}M\``);
   lines.push(`- 投稿版大小：${fmtBytes(rep.upload.sizeBytes)}（硬线 ≤ 199 MiB：${rep.upload.under199MiB ? 'PASS' : 'FAIL'}）`);
   lines.push(`- 投稿版对 2K 母版 PSNR（只报数）：${rep.upload.psnr ? `average=${fmtOpt(rep.upload.psnr.average, 4, ' dB')} (y=${fmtOpt(rep.upload.psnr.y, 2)}, u=${fmtOpt(rep.upload.psnr.u, 2)}, v=${fmtOpt(rep.upload.psnr.v, 2)}, min=${fmtOpt(rep.upload.psnr.min, 2)}, max=${fmtOpt(rep.upload.psnr.max, 2)})` : 'N/A'}`);
@@ -750,13 +791,14 @@ function renderMarkdownReport(rep) {
 }
 
 function parseCli(argv) {
-  const opts = { config: null, dry: false, force: false, expectFrames: null, help: false, selfTest: false };
+  const opts = { config: null, dry: false, force: false, cpu: false, expectFrames: null, help: false, selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') opts.help = true;
     else if (a === '--self-test') opts.selfTest = true;
     else if (a === '--dry') opts.dry = true;
     else if (a === '--force') opts.force = true;
+    else if (a === '--cpu') opts.cpu = true;
     else if (a === '--expect-frames') {
       if (i + 1 >= argv.length) throw new Error('missing value for --expect-frames');
       opts.expectFrames = Number(argv[++i]);
@@ -830,7 +872,22 @@ function runSelfTest() {
   assert.equal(cmp.maxCell, 12);
   assert.deepEqual(cmp.worstCell, [2, 5]);
 
-  console.log('SELF-TEST PASSED (deliver.mjs: frame/bitrate/grid math, ffmpeg parsers, 16x9 cell diff)');
+  // 6. Encoder choice: NVENC only where its probe encodes; --cpu always takes the software path; the two x265 passes
+  //    share every option (x265 refuses a second pass whose keyint differs from the first)
+  assert.deepEqual(pickEncoders(() => true), { upload: 'hevc_nvenc', phone: 'h264_nvenc' });
+  assert.deepEqual(pickEncoders(() => false), { upload: 'libx265', phone: 'libx264' });
+  assert.deepEqual(pickEncoders(() => true, { cpu: true }), { upload: 'libx265', phone: 'libx264' });
+  assert.deepEqual(pickEncoders((a) => a.includes('h264_nvenc')), { upload: 'libx265', phone: 'h264_nvenc' });
+  const x265 = uploadVideoArgs('libx265', 4.5865);
+  assert.equal(x265[x265.indexOf('-b:v') + 1], '4.59M');
+  assert.equal(x265[x265.indexOf('-g') + 1], '120');
+  assert.ok(!x265.some((a) => /nvenc/.test(a)));
+  const nv = uploadVideoArgs('hevc_nvenc', 6.7);
+  assert.deepEqual(nv.slice(0, 2), ['-c:v', 'hevc_nvenc']);
+  assert.equal(nv[nv.indexOf('-b:v') + 1], '6.70M');
+  assert.deepEqual(phoneVideoArgs('libx264').slice(0, 2), ['-c:v', 'libx264']);
+
+  console.log('SELF-TEST PASSED (deliver.mjs: frame/bitrate/grid math, ffmpeg parsers, 16x9 cell diff, encoder choice)');
 }
 
 async function main() {
@@ -901,14 +958,13 @@ async function main() {
   }
 
   const ff = toPosix(findFfmpeg());
-  const encProbe = execCmd([ff, '-hide_banner', '-encoders']);
-  const hasH264Nvenc = /h264_nvenc/.test(encProbe.stdout || '');
+  const encoders = pickEncoders((args) => encoderWorks(ff, args), { cpu: cli.cpu });
 
   // Build deterministic dry plan
-  const dryPlan = buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps: DEFAULT_FLAC_MBPS });
+  const dryPlan = buildCommands(cfg, paths, ff, { encoders, cpu: cli.cpu, flacMbps: DEFAULT_FLAC_MBPS });
 
   if (cli.dry) {
-    console.log(`# deliver.mjs --dry (${dryPlan.length} commands, no files written)`);
+    console.log(`# deliver.mjs --dry (${dryPlan.length} commands, no files written; encoders: upload ${encoders.upload}, 720p ${encoders.phone})`);
     for (let i = 0; i < dryPlan.length; i++) {
       const c = dryPlan[i];
       console.log(`[${i + 1}/${dryPlan.length}] ${c.id}: ${c.cmd}`);
@@ -1074,9 +1130,16 @@ async function main() {
       ? masterInfo.audio.bitrateKbps / 1000
       : (videoDurSec > 0 ? (flacSizeBytes * 8) / 1e6 / videoDurSec : DEFAULT_FLAC_MBPS);
     const realBvMbps = computeUploadBitrateMbps(videoDurSec || cfg.totalDurSec, measuredFlacMbps);
-    const livePlan = buildCommands(cfg, paths, ff, { hasH264Nvenc, flacMbps: measuredFlacMbps });
+    const livePlan = buildCommands(cfg, paths, ff, { encoders, cpu: cli.cpu, flacMbps: measuredFlacMbps });
     const step6a = livePlan.find((x) => x.id === 'step6a_encode_upload');
+    const step6pass1 = livePlan.find((x) => x.id === 'step6a0_upload_pass1');
 
+    if (step6pass1) {
+      const rPass1 = runLogged(step6pass1);
+      if (rPass1.status !== 0) {
+        throw new Error(`step6a0 upload first pass (libx265) failed (exit ${rPass1.status}): ${(rPass1.stderr || '').trim()}`);
+      }
+    }
     createdParts.push(paths.uploadPart);
     const rUpload = runLogged(step6a);
     if (rUpload.status !== 0 || !fs.existsSync(paths.uploadPart) || fs.statSync(paths.uploadPart).size === 0) {
@@ -1331,6 +1394,7 @@ async function main() {
         sizeBytes: uploadSizeBytes,
         maxBytes: UPLOAD_MAX_BYTES,
         under199MiB: uploadUnder199MiB,
+        encoder: encoders.upload,
         flacMbps: +measuredFlacMbps.toFixed(4),
         targetVideoMbps: +realBvMbps.toFixed(2),
         psnr: uploadPsnr ? {
@@ -1345,6 +1409,7 @@ async function main() {
       },
       phone: {
         path: toPosix(paths.phoneOut),
+        encoder: encoders.phone,
         sizeBytes: phoneSizeBytes,
         warnBytes: PHONE_WARN_BYTES,
         over30MiB: phoneOver30MiB,
@@ -1387,8 +1452,8 @@ async function main() {
     console.log('');
     console.log(`deliver: ${cfg.name} -> ${cfg.outDir} (${elapsedSec.toFixed(1)} s)`);
     console.log(`  2K master : ${paths.masterOut} (${fmtBytes(masterSizeBytes)}, ${masterFrames} f)`);
-    console.log(`  upload    : ${paths.uploadOut} (${fmtBytes(uploadSizeBytes)}, PSNR=${fmtOpt(uploadPsnr?.average, 2, ' dB')})`);
-    console.log(`  phone 720p: ${paths.phoneOut} (${fmtBytes(phoneSizeBytes)})`);
+    console.log(`  upload    : ${paths.uploadOut} (${fmtBytes(uploadSizeBytes)}, PSNR=${fmtOpt(uploadPsnr?.average, 2, ' dB')}, ${encoders.upload})`);
+    console.log(`  phone 720p: ${paths.phoneOut} (${fmtBytes(phoneSizeBytes)}, ${encoders.phone})`);
     console.log(`  sheet     : ${paths.sheetOut} (${fmtBytes(sheetSizeBytes)})`);
     console.log(`  reports   : ${paths.reportMdOut} | ${paths.reportJsonOut}`);
     console.log(`  hardChecks: ${hardChecks.filter((c) => c.passed).length}/${hardChecks.length} PASS -> exit ${exitCode}`);

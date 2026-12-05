@@ -422,7 +422,8 @@ function startRender(p, body) {
   } else {
     from = clampN(int(body.from, 0), 0, c.n - 1); to = clampN(int(body.to, c.n - 1), from, c.n - 1);
     const at = clampN(int(body.at, from), from, to);
-    const part = (a, b) => ranges(b - a + 1, (i) => need(a + i)).map(([x, y]) => [a + x, a + y]);
+    const want = body.stale ? (f) => c.mt[f] > 0 && c.mt[f] < t : need;      // stale: only the frames rendered before the last edit (「改了就自动重渲」)
+    const part = (a, b) => ranges(b - a + 1, (i) => want(a + i)).map(([x, y]) => [a + x, a + y]);
     order = [...part(at, to), ...(at > from ? part(from, at - 1) : [])];
   }
   const total = order.reduce((s, [a, b]) => s + b - a + 1, 0);

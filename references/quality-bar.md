@@ -49,8 +49,8 @@ Every item must pass before dispatching the 3-lens final review:
 - **Default pre-export visual spot-check (`snap.mjs --sheet`)**: inspect every transition frame pair (`cut-1, cut, cut+1`) and every subtitle/caption hold midpoint BEFORE rendering the full film — catches black wipe corners, text-over-foreground collisions, weak emblem contrast, and over-exposed first frames early.
 
 ## Gate B2 — On Mastered Final Delivery (After Re-Render & Re-Score)
-1. **Video spec**: exact duration, exact target FPS (`24` or `30`), `yuv420p` BT.709 color tags, clean `+faststart` MP4 (pass `--grain` for textured/35mm films; 720p review → 1080p web + 2K `2560x1440` master).
-2. **Audio spec**: 48 kHz stereo (FLAC on 2K archival master / 192–320k AAC on web MP4), integrated loudness **−14.0 ± 1.0 LUFS**, true peak **≤ −1.0 dBTP**, mono correlation **> 0.3**, zero clipping or boundary pops.
+1. **Video spec**: exact duration, exact target FPS (`24` or `30`), `yuv420p` BT.709 color tags, clean `+faststart` MP4 (pass `--grain` for textured/35mm films; 720p review → the `deliver.mjs` set: 2K `2560x1440` master, upload copy, 720p phone copy).
+2. **Audio spec**: 48 kHz stereo (FLAC on the 2K master and the upload copy / 192k AAC on the 720p copy), integrated loudness **−14.0 ± 1.0 LUFS**, true peak **≤ −1.0 dBTP**, mono correlation **> 0.3**, zero clipping or boundary pops.
 3. **Stepped-cadence & 3D parallax verification**: `cadence.py` MAD scan confirms zero leaked full-rate noise inside `Posterize Time` zones (`style-grammar.md` §6e), and `parallax.py` confirms spatial 3D shots pass (`>= 20 px`, `>= 15%`).
 4. **Independent score & polish sign-off**: every dimension on the independent 7-dim scorecard is **≥ 8 / 10** (`status: COMPLETE` with `<!-- SCORE_COMPLETE -->`, never `INCOMPLETE_REVIEW`, after the Stage 12 polish round + QC + Stage 13 re-render if V1 had deductions), plus full-res & phone-scale contact sheet check.
 5. **A replica closes with numbers**: `scripts/replica_audit.py score` on the final side-by-side, beside the previous replica's (`benchmark-quality.md` §9); shots below their look-spec line named in the report.

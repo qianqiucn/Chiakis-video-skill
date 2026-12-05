@@ -98,7 +98,7 @@ try {
       const gl = await gridOf(await grab());
       const row = { f, same: gv ? +corr(gl, gv).toFixed(3) : null, far: gfar ? +corr(gl, gfar).toFixed(3) : null, tag: await ev(`return document.getElementById('src-tag').textContent`), ms: Date.now() - t0 };
       out.live.frames.push(row);
-      if (!(row.same >= 0.9 && row.same > row.far && row.tag === '网页现算 · 成片画质')) code = 2;
+      if (!(row.same >= 0.9 && row.same > row.far && row.tag === '当场算出 · 成片画质')) code = 2;
     }
     await ev(`__studioTest.setLive(false); return 1`);
   }

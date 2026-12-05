@@ -141,7 +141,8 @@ if (!fs.existsSync(readme)) {
 }
 
 // The launcher. The project folder is the launcher's own location (%~dp0), read at run time; the trailing dot keeps
-// the closing quote from being escaped by the backslash. It checks for Node first: without it `start` would only
+// the closing quote from being escaped by the backslash. It checks for Node 22 or later first (the preview renderer
+// needs Node 22's built-in WebSocket): without it `start` would only
 // flash a window, or Windows would show its own error box. Its own lines are ASCII, with no labels and no blocks: a
 // batch file that mixes UTF-8 text with `goto` is read at the wrong offset by cmd (it ran half a line as a command).
 // The words for the client are in a text file beside the server, shown with `type`.
@@ -151,7 +152,7 @@ const cmd = ['@echo off', 'chcp 65001 >nul',
   'rem Opens this project in the Studio (player and timeline). The minimised window is its server; close it to stop.',
   'set "T3NODE=1"',
   'where node >nul 2>nul || set "T3NODE="',
-  'if defined T3NODE node -e "process.exit(+process.versions.node.split(\'.\')[0] < 18 ? 1 : 0)" || set "T3NODE="',
+  'if defined T3NODE node -e "process.exit(+process.versions.node.split(\'.\')[0] < 22 ? 1 : 0)" || set "T3NODE="',
   `if defined T3NODE start "T3 Studio" /min node "${server}" --project "%~dp0." --open %*`,
   'if defined T3NODE exit /b 0',
   `type "${noNode}"`,

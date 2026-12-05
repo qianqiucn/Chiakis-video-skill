@@ -9,10 +9,13 @@
 <body>
 <header id="top">
   <div class="brand">剪辑台</div>
+  <span class="vr"></span>
   <select id="proj" title="换一部片"></select>
-  <div id="pv-info" class="dim"></div>
+  <div id="pv-info"></div>
   <div class="spacer"></div>
-  <div id="stale" class="badge" hidden></div>
+  <button id="stale" type="button" hidden title="点一下就渲染（回车）"><span class="mb" aria-hidden="true"><i class="g"></i><i class="y"></i><i class="r"></i></span><span class="txt"></span><span class="go"></span></button>
+  <button id="b-details" class="tbtn" type="button" title="这个镜头的信息、渲染情况、自动重渲和文件位置"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7"/><path d="M10 9v4.6"/><circle cx="10" cy="6.6" r=".6" fill="currentColor"/></svg>详情<i class="dot" aria-hidden="true"></i></button>
+  <button id="b-keys" class="tbtn round" type="button" title="快捷键（?）">?</button>
 </header>
 
 <main id="work">
@@ -22,76 +25,131 @@
         <iframe id="live" title="网页当场算的画面"></iframe>
         <canvas id="cv" width="1280" height="720"></canvas>
         <svg id="marks" viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
-        <input id="note-in" type="text" hidden maxlength="120" placeholder="写一句（可以不写），回车保存，Esc 取消">
-        <div id="src-tag"></div>
+        <input id="note-in" type="text" hidden maxlength="120" placeholder="写一句，回车保存；Esc 不要了">
+        <div class="pic-chips"><span id="r-drop" class="chip"></span><span id="src-tag" class="chip"></span></div>
+        <div id="pic-hint" class="chip" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>已暂停 · 点画面落一个点，按住拖画一个圈</div>
       </div>
       <div id="novideo" hidden>这部片还没有页面</div>
       <audio id="au" preload="auto"></audio>
     </div>
-    <div id="readout">
-      <span id="r-frame" class="big">帧 0</span>
-      <span id="r-time">0:00.00</span>
-      <span id="r-shot" class="chip"></span>
-      <span id="r-beat" class="dim"></span>
-      <span id="r-io" class="dim" title="入点和出点：循环和渲染都只管这一段"></span>
-      <span class="spacer"></span>
-      <span id="r-drop" class="dim" title="播放时画面实际每秒出了几帧：渲过的地方走缓存，没渲的地方由网页当场算（3D 画面这时用预览画质，停下来才按成片画质重画）"></span>
-    </div>
-    <div id="transport">
-      <button id="b-prevcue" title="上一个镜头（↑）">⏮</button>
-      <button id="b-back" title="后退 1 帧（←）">◀</button>
-      <button id="b-play" class="primary" title="播放 / 暂停（空格）">播放</button>
-      <button id="b-fwd" title="前进 1 帧（→）">▶</button>
-      <button id="b-nextcue" title="下一个镜头（↓）">⏭</button>
-      <span class="sep"></span>
-      <button id="b-loop" title="循环：打了入点出点就循环那一段，否则循环当前镜头（Ctrl+L，或 Shift+L）">循环</button>
-      <select id="speed" title="播放速度">
-        <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
-      </select>
-      <span class="sep"></span>
-      <button id="b-render" title="把还没渲的帧渲出来，渲过的地方播放不卡（回车）。循环着一个镜头时只渲那个镜头">渲染</button>
-      <button id="b-live" title="暂停时一律让网页按成片画质现算这一帧（G）。不开的话，渲过而且没过期的帧直接用缓存">现算这一帧</button>
-      <span class="sep"></span>
-      <label class="vol">音量 <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+
+    <div id="bar">
+      <div id="readout">
+        <span id="r-time">0:00.00</span>
+        <span class="ro-sub"><b id="r-frame">第 0 帧</b><span class="ro-shot"> · 镜头 <b id="r-shot"></b> <span id="r-what"></span></span><span id="r-beat"></span></span>
+      </div>
+      <div id="transport">
+        <div class="t-main">
+          <button id="b-prevcue" class="tb" type="button" title="上一个镜头（↑）"><svg viewBox="0 0 20 20"><path d="M5 4.5v11" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 4.5 7.5 10l8 5.5z" fill="currentColor"/></svg><span>上一镜</span></button>
+          <button id="b-back" class="tb" type="button" title="退一帧（←，按住 Shift 是 5 帧）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12.5 5 7.5 10l5 5"/></svg><span>退一帧</span></button>
+          <button id="b-play" class="tb play" type="button" title="播放 / 暂停（空格）"><span class="disc"><svg class="i-play" viewBox="0 0 20 20"><path d="M6 4.2v11.6L16 10z" fill="currentColor"/></svg><svg class="i-pause" viewBox="0 0 20 20"><path d="M5.5 4.5h3v11h-3zM11.5 4.5h3v11h-3z" fill="currentColor"/></svg></span><span class="lab">播放</span></button>
+          <button id="b-fwd" class="tb" type="button" title="进一帧（→，按住 Shift 是 5 帧）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7.5 5l5 5-5 5"/></svg><span>进一帧</span></button>
+          <button id="b-nextcue" class="tb" type="button" title="下一个镜头（↓）"><svg viewBox="0 0 20 20"><path d="M15 4.5v11" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 4.5 12.5 10l-8 5.5z" fill="currentColor"/></svg><span>下一镜</span></button>
+        </div>
+        <div class="t-tools">
+          <button id="b-in" class="tb" type="button" title="把这一帧设成入点（I）；Shift+I 跳到入点"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8.5 4.5h-3v11h3"/><path d="M11 7.5 14.5 10 11 12.5z" fill="currentColor" stroke="none"/></svg><span>入点</span></button>
+          <button id="b-out" class="tb" type="button" title="把这一帧设成出点（O）；Shift+O 跳到出点"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11.5 4.5h3v11h-3"/><path d="M9 7.5 5.5 10 9 12.5z" fill="currentColor" stroke="none"/></svg><span>出点</span></button>
+          <span class="sepv"></span>
+          <button id="b-loop" class="tb" type="button" title="循环：有入点出点就循环那一段，否则循环这个镜头（Ctrl+L 或 Shift+L）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.6 9A5.5 5.5 0 0 1 14.6 6.4"/><path d="M15.4 11A5.5 5.5 0 0 1 5.4 13.6"/><path d="M15 3.4v3.3h-3.3"/><path d="M5 16.6v-3.3h3.3"/></svg><span class="lab">循环</span></button>
+          <label class="tb speed" title="播放速度"><select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><span>速度</span></label>
+          <span class="sepv"></span>
+          <button id="b-render" class="tb" type="button" title="把没渲好的帧渲出来，渲好的地方播放不卡（回车）。有入点出点就只渲那一段，循环着一个镜头时只渲那个镜头"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.8" y="5" width="14.4" height="10" rx="2"/><rect x="5.4" y="8.6" width="5.6" height="2.8" rx=".8" fill="currentColor" stroke="none"/></svg><span class="lab">渲染全片</span></button>
+          <span class="sepv"></span>
+          <label class="vol" title="音量"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.8 8h2.9L10.5 5v10L6.7 12H3.8z" fill="currentColor" stroke="none"/><path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2"/><path d="M15.4 5.4a6.4 6.4 0 0 1 0 9.2"/></svg><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+        </div>
+      </div>
     </div>
   </section>
 
   <aside id="side">
-    <h3>当前镜头</h3>
-    <dl id="shot-info"><dt>—</dt></dl>
-    <h3>批注 <span id="note-count" class="dim"></span></h3>
-    <div id="agent-state"></div>
-    <div class="hint">暂停后点画面落一个点，按住拖是画一个圈。</div>
-    <ol id="notes"></ol>
-    <div class="row"><button id="b-send" class="send" disabled title="批注都写完以后，一次发给做片的 Agent（会先让你确认）">发送给 Agent</button><span id="sent"></span></div>
-    <div class="row"><button id="b-copy">复制修改单</button><button id="b-clear" class="ghost">清空</button><span id="copied" class="dim"></span></div>
-    <h3>渲染</h3>
-    <div class="legend"><span><i class="fresh"></i>渲过，是最新的</span><span><i class="stale"></i>渲过，之后文件改过</span><span><i class="none"></i>没渲，播放时当场算</span></div>
-    <dl id="pv-detail"></dl>
-    <div id="render-note"></div>
-    <div id="changed"></div>
-    <h3>快捷键</h3>
-    <dl class="keys">
-      <dt>空格</dt><dd>播放 / 暂停</dd>
-      <dt>J K L</dt><dd>倒放 / 停 / 正放；同一个键再按一次加速（2×、4×）；按住 K 点 J 或 L 走一帧。倒放没有声音</dd>
-      <dt>← →</dt><dd>前后 1 帧（按住 Shift 是 5 帧）</dd>
-      <dt>↑ ↓</dt><dd>上一个 / 下一个镜头</dd>
-      <dt>Home End</dt><dd>片头 / 片尾</dd>
-      <dt>I O</dt><dd>打入点 / 出点；Shift+I、Shift+O 跳到那里</dd>
-      <dt>X</dt><dd>把当前镜头设成入点出点；Alt+X 清掉入点出点</dd>
-      <dt>回车</dt><dd>渲染 / 停止渲染（打了入点出点就只渲那一段）</dd>
-      <dt>Ctrl+L</dt><dd>循环（浏览器占了这个键就按 Shift+L）</dd>
-      <dt>= − \</dt><dd>时间轴放大 / 缩小 / 显示全片（再按回到刚才）</dd>
-      <dt>G</dt><dd>暂停时一律现算（成片画质）</dd>
-      <dt>滚轮</dt><dd>缩放时间轴（按住 Shift 是左右移动）</dd>
-    </dl>
+    <div class="side-head"><h2>批注</h2><span id="note-count"></span></div>
+    <div class="thread">
+      <ol id="notes"></ol>
+      <button id="b-compose" class="compose hint" type="button" title="停在要改的那一帧，在画面上点一下或拖一个圈">
+        <span class="ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg></span>
+        <span><b>在这一帧写一条</b><small>在画面上点一下落一个点，按住拖画一个圈，写完按回车</small></span>
+      </button>
+    </div>
+    <div class="side-foot">
+      <div id="agent-state"></div>
+      <button id="b-send" type="button" disabled title="批注都写完以后，一次发给做片的 Agent（发之前会让你再看一眼）">发送给 Agent<small id="send-n"></small></button>
+      <div class="foot-row"><button id="b-copy" type="button" title="把批注复制成文字，可以粘贴给任何 Agent">复制修改单</button><button id="b-clear" type="button" title="删掉全部批注">清空</button><span id="copied"></span><span id="sent"></span></div>
+    </div>
   </aside>
 </main>
 
 <section id="timeline">
-  <canvas id="tl"></canvas>
-  <div id="tip" hidden></div>
+  <div class="tl-head">
+    <div class="io">
+      <span id="r-io"></span>
+      <button class="lnk" id="b-xshot" type="button" title="把现在这个镜头设成入点到出点">设成这个镜头<kbd>X</kbd></button>
+      <button class="lnk" id="b-clrio" type="button" title="清掉入点和出点">清除<kbd>Alt+X</kbd></button>
+    </div>
+    <div class="spacer"></div>
+    <div class="legend"><span><i class="g"></i>已渲好</span><span><i class="y"></i>改过，要重渲</span><span><i class="r"></i>没渲</span></div>
+    <div class="zoom" title="也可以用滚轮缩放，按住 Shift 左右移动">
+      <button id="b-zout" type="button" title="缩小（−）">−</button><button id="b-zin" type="button" title="放大（=）">+</button><button id="b-zfit" type="button" title="看全片，再按回到刚才（\）">全片</button>
+    </div>
+  </div>
+  <div class="tl-body">
+    <div class="gutter" id="gutter"><span data-lane="band">渲染</span><span data-lane="shot">镜头</span><span data-lane="word">文字</span><span data-lane="wave">声音</span><span data-lane="over">全片</span></div>
+    <div class="tl-wrap"><canvas id="tl"></canvas><div id="tip" hidden></div></div>
+  </div>
 </section>
+
+<aside id="details" class="drawer" hidden aria-label="详情">
+  <div class="dr-head"><h2>详情</h2><button class="close" id="dr-close" type="button">关闭 <kbd>Esc</kbd></button></div>
+  <h3>这个镜头</h3>
+  <dl id="shot-info"><dt>—</dt></dl>
+  <h3>渲染</h3>
+  <div class="legend"><span><i class="g"></i>已渲好，是最新的</span><span><i class="y"></i>渲过，之后文件改过</span><span><i class="r"></i>没渲，播放时当场算</span></div>
+  <button id="b-auto" class="switch" type="button"><span class="k"></span><span>改了就自动重渲<small>Agent 一改片子，改过的那几段在后台自动重渲，渲好一段换一段</small></span></button>
+  <button id="b-live" class="switch" type="button" title="G"><span class="k"></span><span>停下时一律用成片画质<small>不开时，渲好的帧直接显示（快）；开了每次停下都由网页重画一遍（G）</small></span></button>
+  <dl id="pv-detail"></dl>
+  <div id="render-note"></div>
+  <div id="changed"></div>
+</aside>
+
+<div id="keys" class="overlay" hidden role="dialog" aria-label="快捷键">
+  <div class="keys-sheet">
+    <div class="dr-head"><h2>快捷键</h2><button class="close" id="keys-close" type="button">关闭 <kbd>Esc</kbd></button></div>
+    <div class="keys-cols">
+      <div>
+        <h3>播放</h3>
+        <dl class="keys">
+          <dt><kbd>空格</kbd></dt><dd>播放 / 暂停</dd>
+          <dt><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></dt><dd>倒放 / 停 / 正放；同一个键再按一次加速（2×、4×）</dd>
+          <dt><kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></dt><dd>按住 K 点 J 或 L，走一帧（倒放没有声音）</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>L</kbd></dt><dd>循环（浏览器占了这个键就按 Shift+L）</dd>
+        </dl>
+        <h3>找位置</h3>
+        <dl class="keys">
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>前后 1 帧（按住 Shift 是 5 帧）</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>上一个 / 下一个镜头</dd>
+          <dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>片头 / 片尾</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>入点和出点</h3>
+        <dl class="keys">
+          <dt><kbd>I</kbd> <kbd>O</kbd></dt><dd>打入点 / 出点（也可以拖时间轴上的「入」「出」）</dd>
+          <dt><kbd>Shift</kbd>+<kbd>I</kbd> / <kbd>O</kbd></dt><dd>跳到入点 / 出点</dd>
+          <dt><kbd>X</kbd></dt><dd>把这个镜头设成入点到出点</dd>
+          <dt><kbd>Alt</kbd>+<kbd>X</kbd></dt><dd>清掉入点和出点</dd>
+        </dl>
+        <h3>渲染、画质、时间轴</h3>
+        <dl class="keys">
+          <dt><kbd>回车</kbd></dt><dd>渲染 / 停止渲染（有入点出点就只渲那一段）</dd>
+          <dt><kbd>G</kbd></dt><dd>停下时一律用成片画质</dd>
+          <dt><kbd>=</kbd> <kbd>−</kbd> <kbd>\</kbd></dt><dd>时间轴放大 / 缩小 / 全片（再按回到刚才）</dd>
+          <dt>滚轮</dt><dd>缩放时间轴（按住 Shift 左右移动）</dd>
+          <dt><kbd>?</kbd></dt><dd>打开或关上这一页</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="modal" hidden>
   <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <h2 id="dlg-title">把批注发送给 Agent</h2>
@@ -101,14 +159,15 @@
       <select id="dlg-select" hidden aria-label="发给哪个 Agent"></select>
       <div id="dlg-state" class="dlg-note"></div>
       <div class="dlg-label">要发的内容 <span id="dlg-count" class="dim"></span></div>
-      <pre id="dlg-list"></pre>
+      <div id="dlg-cards" class="dlg-cards"></div>
+      <details class="raw"><summary>看发出去的原文</summary><pre id="dlg-list"></pre></details>
       <div id="dlg-file" class="dlg-note"></div>
       <div id="dlg-warn" class="dlg-note warn" hidden></div>
     </div>
     <div id="dlg-result" hidden></div>
     <div class="dlg-row">
-      <button id="dlg-cancel">取消</button>
-      <button id="dlg-ok" class="primary" disabled>确认发送</button>
+      <button id="dlg-cancel" type="button">取消</button>
+      <button id="dlg-ok" class="primary" type="button" disabled>确认发送</button>
     </div>
   </div>
 </div>

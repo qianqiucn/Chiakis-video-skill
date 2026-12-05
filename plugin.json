@@ -1,7 +1,7 @@
 {
   "name": "chiakis-video-skill",
   "displayName": "Chiaki's-video-skill (Flagship 2D + Three.js 3D Video Studio)",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Flagship deterministic HTML/JS/Canvas 2D + Three.js 3D (models from Blender) motion graphics, fast-cut PV/MV, and kinetic typography studio skill with offline 3D CJK/JP/Latin extruded typography, 59 open-source fonts, GSAP 3.15.1, mgaudio SFX engine, page relief/projection/card tools, Blender modelling helpers, and multi-agent craft guardrails.",
   "license": "MIT",
   "skills": ["."],

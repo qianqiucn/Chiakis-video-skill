@@ -81,7 +81,7 @@ node scripts/studio/mailbox.mjs check --project <project>
 - 首次安装的模拟只在 Windows 上做过。macOS 和 Linux 的代码都写了，仓库里没有它们的运行记录。
 - 剪辑台在 macOS 和 Linux 上的入口（`open-studio.command`、`open-studio.sh`）写好了，还没有在这两个系统上运行过；剪辑台自己的测试跑在无界面的 Chrome 里。
 - 安装器覆盖 Claude Code、Codex 和 Antigravity 三个应用；在真实对话里收到过剪辑台批注的只有 Claude Code；别的 Agent 没有实测。
-- `scripts/deliver.mjs` 的投稿版，脚本里写定用 `hevc_nvenc` 编码，没有软件编码的后备，也就是需要 NVIDIA 显卡；编码失败时工具就此退出，后面的 720p 版、拼图和交付报告不会写出。这一条是读代码得出的，没有在别的显卡上试过。
+- 渲染（`render_fast.mjs`）和交付（`scripts/deliver.mjs`）先用 NVIDIA 显卡试编一帧，能用就用显卡编码；不能用就自动改用 FFmpeg 自带的软件编码（投稿版用 libx265 编两遍），出的文件一样，只是慢一些。`deliver.mjs --cpu` 可以强制走软件编码，报告里写着用了哪种。没有 N 卡的情况是在有 N 卡的电脑上把显卡藏起来模拟的，没有在真正没有 N 卡的电脑上试过；软件编码只试过短片，长片的投稿版能不能压在 199 MiB 以内还没测。
 
 ## 旧工程 Older projects
 

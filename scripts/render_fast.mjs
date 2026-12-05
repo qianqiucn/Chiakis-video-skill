@@ -31,7 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { openPage, parseFrames, withRsQuery, parseShotsText, resolveShotFromPage, findFfmpeg, sleep, errorReport, reportLines, failKey, workerCount } from './_cdp.mjs';
+import { openPage, parseFrames, withRsQuery, parseShotsText, resolveShotFromPage, findFfmpeg, encoderWorks, sleep, errorReport, reportLines, failKey, workerCount } from './_cdp.mjs';
 
 export function resolveRenderPaths(outPath, { k2 = false } = {}) {
   const rawAbs = path.resolve(outPath);
@@ -297,7 +297,8 @@ if (spawnSync(ff, ['-version'], { encoding: 'utf8' }).error) {
     + 'or put ffmpeg on PATH, or set CHIAKI_FFMPEG. `python -X utf8 scripts/doctor.py` lists what is missing.');
   process.exit(1);
 }
-const nvenc = !has('--cpu') && /h264_nvenc/.test(spawnSync(ff, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '');
+// NVENC only where a one-frame test encode on it succeeds (the encoder list names it on machines without the card)
+const nvenc = !has('--cpu') && encoderWorks(ff, ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-pix_fmt', 'yuv420p']);
 const { outAbs, smallAbs, outTmp, smallTmp } = resolveRenderPaths(out, { k2 });
 fs.mkdirSync(path.dirname(outAbs), { recursive: true });
 const audio = opt('--audio', '');

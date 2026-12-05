@@ -1,6 +1,8 @@
 // polish_rerender.js — Stages 11–12 Closed Loop (and unified post-V1 review+score loop for `lite` / `pro` tiers).
 // Validates truncation-safe structured scorecard JSON + `<!-- SCORE_COMPLETE -->` sentinel; flags INCOMPLETE_REVIEW if missing.
 // Args: { project, skill, scoreBrief, renderVideo, filesByOwner: [{ owner, files }], taskId = "v1", tier = "pro", skipQc, skipFixIfPass = true }
+// Writes no file: the director saves the returned scorecard as work/score_<taskId>.md (its scorecard-json block as
+// work/score_<taskId>.json), the names polish_rerender.py writes.
 const { project, skill, scoreBrief, renderVideo, filesByOwner = [], taskId = "v1", tier: rawTier = "pro", skipFixIfPass = true } = args;
 const tier = ["lite", "pro", "ultra"].includes(String(rawTier).toLowerCase()) ? String(rawTier).toLowerCase() : "pro";
 const skipQc = args.skipQc !== undefined ? Boolean(args.skipQc) : tier === "lite";

@@ -3,7 +3,8 @@
 Called by the agent AFTER running `scripts/doctor.py` and asking the user:
   1. Which profile they want:
        - `2d`   : core 2D motion, bundled fonts, mgaudio, MP4 render & vocal/drum stem separation (`audio-separator` + `faster-whisper`; pass `--no-stems` for ultra-slim ~180 MB core only)
-       - `3d`   : `2d` + Blender path (`CHIAKI_BLENDER`), 3D asset cache (`CHIAKI_ASSETS3D`), optional Blender MCP bridge wiring
+       - `3d`   : the same packages as `2d`; the agent then also asks for the Blender path, the 3D asset cache folder
+                  and Blender MCP wiring, the options `--blender`, `--assets3d` and `--wire-mcp` (every profile takes them)
        - `full` : `3d` + PyTorch/Vision stack for `vision/cutout.py`, `vision/part_cutout.py` & `vision/depth.py` (+1.5-3 GB)
   2. Where they want virtual environments / caches installed (so nothing fills up C: uninvited).
 

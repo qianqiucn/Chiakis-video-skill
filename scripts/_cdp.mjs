@@ -84,6 +84,21 @@ export function findFfmpeg() {
   return (_ffCache = 'ffmpeg');
 }
 
+// Whether this ffmpeg can really encode with these video options on this computer. `ffmpeg -encoders` lists what the
+// build contains, not what the hardware runs: the ffmpeg that comes with imageio-ffmpeg lists h264_nvenc and
+// hevc_nvenc on a computer with no NVIDIA card, and every encode with them then fails. One black frame encoded to
+// null answers it (a fraction of a second); the answer is kept for the run.
+const _encCache = new Map();
+export function encoderWorks(ff, videoArgs) {
+  const key = [ff, ...videoArgs].join('\u0000');
+  if (!_encCache.has(key)) {
+    const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=24',
+      '-frames:v', '1', ...videoArgs, '-f', 'null', '-'], { encoding: 'utf8', timeout: 30000 });
+    _encCache.set(key, !r.error && r.status === 0);
+  }
+  return _encCache.get(key);
+}
+
 /** frames spec "0-100:2,410-434,600" → [0,2,…,100,410,…,434,600] */
 export function parseFrames(spec) {
   const out = [];

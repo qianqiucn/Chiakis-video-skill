@@ -162,13 +162,14 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: base + '/' });
   await until('window.__studio && __studio.proj && window.__studioTest && __studioTest.cache().n');
+  await ev(`__studioTest.setAuto(false); return 1`);           // the manual render first; 「改了就自动重渲」 has its own steps (7b)
 
   // ---- 1. nothing rendered: the page's own frame
   let c = await cache();
   check('a page with nothing rendered: every frame reads as not rendered', c.n === N && c.none === N && c.fresh === 0 && c.stale === 0, { n: c.n, none: c.none });
-  check('it says so, and play and render are both there', /还没渲过/.test(await badge()) && !(await T(`document.getElementById('b-play').disabled`)) && (await T(`document.getElementById('b-render').textContent`)) === '渲染', await badge());
+  check('it says so, and play and render are both there', /还没渲过/.test(await badge()) && !(await T(`document.getElementById('b-play').disabled`)) && (await T(`document.getElementById('b-render').textContent`)) === '渲染全片', await badge());
   check("the film's own page loads under the other local name", await until(`__studioTest.liveState() === 'ready'`, 40000) && /^http:\/\/127\.0\.0\.1:/.test(await T(`document.getElementById('live').src`)), await T(`document.getElementById('live').src`));
-  check('paused on a frame that is not rendered, the page draws it', await goto(37, 'live') && brightest(await screenGrid()) === 37 && (await tag()) === '网页现算 · 成片画质', { tag: await tag(), cell: brightest(await screenGrid()) });
+  check('paused on a frame that is not rendered, the page draws it', await goto(37, 'live') && brightest(await screenGrid()) === 37 && (await tag()) === '当场算出 · 成片画质', { tag: await tag(), cell: brightest(await screenGrid()) });
   for (let i = 0; i < 3; i++) { await key('ArrowRight', 'ArrowRight', 39); await sleep(60); }
   await until(`__studioTest.onScreen().f === 40 && __studioTest.onScreen().src === 'live'`, 8000, 60);
   const pageTime = await T('__studioTest.liveTime()');
@@ -203,11 +204,11 @@ try {
   const okL = await goto(20, 'live'); let lm = await T('__studioTest.liveMode()'), gL = await screenGrid();
   check('a page with a preview mode: paused, its frame is drawn in final', okL && lm && lm.lite === true && lm.mode === 'final' && gL[20] > 150 && gL[142] < 60, { lm, frame: gL[20], mark: gL[142] });
   const midL = await ev(`const Tt = __studioTest; Tt.play(); await new Promise((r) => setTimeout(r, 1200)); const tag = document.getElementById('src-tag').textContent, m = await Tt.liveMode(); Tt.pause(); return { tag, m, cur: __studio.cur }`);
-  check('playing, the page draws in its preview mode and the tag says so', midL.tag === '网页当场算 · 预览画质' && midL.m && midL.m.mode === 'preview', midL);
+  check('playing, the page draws in its preview mode and the tag says so', midL.tag === '当场算 · 预览画质' && midL.m && midL.m.mode === 'preview', midL);
   const okP = await until(`(() => { const s = __studioTest.onScreen(), m = __studioTest.liveNow(); return s.f === __studio.cur && s.src === 'live' && m.at === __studio.cur && !m.atLite; })()`, 15000, 60);
   await sleep(200); lm = await T('__studioTest.liveMode()'); gL = await screenGrid();
   const curL = await T('__studio.cur');
-  check('paused again, the frame it stopped on is drawn again in final', okP && lm && lm.mode === 'final' && lm.at === curL && gL[curL % 144] > 150 && gL[142] < 60 && (await tag()) === '网页现算 · 成片画质', { lm, curL, frame: gL[curL % 144], mark: gL[142], tag: await tag() });
+  check('paused again, the frame it stopped on is drawn again in final', okP && lm && lm.mode === 'final' && lm.at === curL && gL[curL % 144] > 150 && gL[142] < 60 && (await tag()) === '当场算出 · 成片画质', { lm, curL, frame: gL[curL % 144], mark: gL[142], tag: await tag() });
   const pageUrl = await T('__studio.proj.liveUrl');
   const asFrame = await raw(srv.port, { pathName: pageUrl + '?studio=1', headers: own }), asFile = await raw(srv.port, { pathName: pageUrl, headers: own });
   check("only the Studio's own frame gets the bridge script", asFrame.status === 200 && /\/ui\/bridge\.js/.test(asFrame.body) && asFile.status === 200 && !/bridge\.js/.test(asFile.body), { frame: asFrame.status, file: asFile.status });
@@ -236,17 +237,17 @@ try {
   const wrong = [];
   for (const f of [96, 100, 123, 143]) { if (!(await goto(f, 'cache')) || brightest(await T('__studioTest.grid()')) !== f % 144) wrong.push(f); }
   check('each cached frame is the frame it says', wrong.length === 0, wrong);
-  check('a rendered frame is shown from the cache, and says so', (await tag()) === '渲染缓存 · 720', await tag());
+  check('a rendered frame is shown from the cache, and says so', (await tag()) === '已渲好 · 720p', await tag());
   await shot('一个镜头渲完');
 
   // ---- 5. playing across rendered and unrendered frames
   // ---- 4b. in and out points: what Enter renders
   await key('L', 'KeyL', 76, SHIFT);
-  check('Shift+L turns the loop off again', (await T('__studio.loop')) === false && (await T(`document.getElementById('b-render').textContent`)) === '渲染', await T('__studio.loop'));
+  check('Shift+L turns the loop off again', (await T('__studio.loop')) === false && (await T(`document.getElementById('b-render').textContent`)) === '渲染全片', await T('__studio.loop'));
   await ev(`await __studioTest.seekAndWait(150); return 1`); await key('i', 'KeyI', 73);
   await ev(`await __studioTest.seekAndWait(161); return 1`); await key('o', 'KeyO', 79);
   let io = await ev(`return { a: __studio.in, b: __studio.out, button: document.getElementById('b-render').textContent, text: document.getElementById('r-io').textContent }`);
-  check('I and O set the in and out points', io.a === 150 && io.b === 161 && io.button === '渲染入点到出点' && io.text === '入 150 · 出 161（12 帧）', io);
+  check('I and O set the in and out points', io.a === 150 && io.b === 161 && io.button === '渲染这一段' && /^入0:06\.25 → 出0:06\.71 · 这一段 0\.5 秒，12 帧$/.test(io.text), io);
   await shot('入点出点');
   await key('Enter', 'Enter', 13);
   await until(`(() => { const r = __studioTest.cache().render; return r && r.running; })()`, 10000, 60);
@@ -257,7 +258,7 @@ try {
   check('Shift+I goes to the in point', (await T('__studio.cur')) === 150, await T('__studio.cur'));
   await key('x', 'KeyX', 88, ALT);
   io = await ev(`return { a: __studio.in, b: __studio.out, button: document.getElementById('b-render').textContent, text: document.getElementById('r-io').textContent }`);
-  check('Alt+X clears both', io.a === null && io.b === null && io.button === '渲染' && io.text === '', io);
+  check('Alt+X clears both', io.a === null && io.b === null && io.button === '渲染全片' && /^没有入点出点/.test(io.text), io);
   p = await playFrom(84, 4200);
   const inShot = p.log.filter((x) => x.f >= 96 && x.f <= 143), before = p.log.filter((x) => x.f < 96), after = p.log.filter((x) => x.f > 143);
   check('before the rendered shot the page draws, inside it the cache plays, after it the page again',
@@ -308,7 +309,7 @@ try {
   fs.writeFileSync(path.join(web, 'cost.js'), costJs(0, 200));
   check('an edit turns every frame out of date', await until(`__studioTest.cache().stale === ${N}`, 10000, 100), { stale: (await cache()).stale });
   await until(`__studioTest.liveState() === 'ready'`, 40000);
-  check('the line says so', /文件改动之前渲的/.test(await badge()), await badge());
+  check('the line says so', /没渲好（文件改过）/.test(await badge()), await badge());
   const ok7 = await goto(50, 'live'); const g7 = await screenGrid();
   check("paused, the page's own frame shows the new state", ok7 && brightest(g7) === 50 && g7[143] > 120, { cell: brightest(g7), shade: g7[143] });
   await shot('文件改过_变黄');
@@ -318,6 +319,20 @@ try {
   check('Enter again stops the render', await until(`(() => { const r = __studioTest.cache().render; return r && !r.running; })()`, 12000, 100) && (await cache()).render.state === 'stopped', (await cache()).render);
   c = await cache();
   check('what it had rendered stays', c.fresh >= 20 && c.fresh < N && c.stale === N - c.fresh, { fresh: c.fresh, stale: c.stale });
+
+  // ---- 7b. 「改了就自动重渲」: what was rendered before the edit renders again with no key; a stop by hand holds it until the next edit
+  await ev(`__studioTest.setAuto(true); return 1`);
+  check('with it on, the frames rendered before the edit render again by themselves', await until(`(() => { const r = __studioTest.cache().render; return r && r.running && r.done >= 10 && __studioTest.autoRendering(); })()`, 30000, 100), await cache().then((k) => k.render));
+  check('the line says the changed parts are rendering again', /自动重渲/.test(await badge()), await badge());
+  await key('Enter', 'Enter', 13);
+  await until(`(() => { const r = __studioTest.cache().render; return r && !r.running; })()`, 12000, 100);
+  await sleep(6000);
+  check('stopped by hand, it does not start again before the next edit', !((await cache()).render || {}).running, (await cache()).render);
+  fs.writeFileSync(path.join(web, 'cost.js'), costJs(0, 200) + '\n// touched\n');
+  check('the next edit starts it again, once the files rest', await until(`(() => { const r = __studioTest.cache().render; return r && r.running && __studioTest.autoRendering(); })()`, 30000, 100), await cache().then((k) => k.render));
+  await key('Enter', 'Enter', 13);
+  await until(`(() => { const r = __studioTest.cache().render; return r && !r.running; })()`, 12000, 100);
+  await ev(`__studioTest.setAuto(false); return 1`);
 
   // ---- 8. a preview video is unpacked into the cache
   const pv = spawnSync(process.execPath, [PREVIEW, path.join(web, 'index.html'), path.join(project, 'out', 'preview', 'index.mp4'), '--force'], { encoding: 'utf8', timeout: 240000 });

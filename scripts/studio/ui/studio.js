@@ -7,7 +7,10 @@
 //    is shown as it lands, and the render bar on the timeline turns green: green = rendered and up to date,
 //    yellow = rendered before the last edit of the page's files, red = not rendered;
 //  - paused, a fresh cached frame is shown as it is; a missing or out-of-date one is drawn by the page at final
-//    quality. 「现算这一帧」 (G) has the page draw every paused frame.
+//    quality. 「停下时一律用成片画质」 (G) has the page draw every paused frame.
+//  - 「改了就自动重渲」 (on unless the client turns it off in 详情): once the film's files have rested for a moment
+//    after an edit, the frames rendered before it are rendered again in the background, so the cache, and with it
+//    what plays, follows the agent's work without a key being pressed.
 // The film's page runs in a frame under the server's other local name, so a heavy page has a process of its own (see
 // ui/bridge.js); the Studio's clock is the film's sound.
 //  - The timeline reads the film's shot table (shots.js) when it has one, else derives shots from the page's cues.
@@ -17,15 +20,17 @@
   const $ = (id) => document.getElementById(id);
   const cv = $('cv'), cx = cv.getContext('2d'), au = $('au'), tl = $('tl'), g = tl.getContext('2d'), pic = $('pic'), live = $('live'), marks = $('marks'), noteIn = $('note-in');
   const S = { proj: null, fps: 24, frames: 0, shots: [], texts: [], accents: [], wave: null, cur: 0, ppf: 1, scroll: 0, sel: -1, loop: false, hover: -1, drag: false,
-    cssW: 0, cssH: 0, fromTable: false, live: false, notes: [], pending: null, in: null, out: null };
+    cssW: 0, cssH: 0, fromTable: false, live: false, notes: [], pending: null, in: null, out: null,
+    editing: -1, dragIO: null, ovDrag: null, hIn: null, hOut: null, noteHits: [], auto: true };
+  try { S.auto = localStorage.getItem('t3studio.auto') !== '0'; } catch { /* private mode: on */ }
   window.__studio = S;
   const C = { playing: false, rate: 1, sh: 1, f0: 0, t0: 0, audio: false };          // the clock; rate is the speed box, sh the shuttle (J K L): -4 … 4
   const rateNow = () => C.rate * C.sh;                                               // frames of film per frame of time, backward when negative
-  const K = { n: 0, ver: 0, st: new Uint8Array(0), lastChange: 0, render: null, unpack: null, busy: null, where: '', inProject: false, none: 0, stale: 0, fresh: 0, timer: 0, polling: false };   // the cache, as the server reports it
+  const K = { n: 0, ver: 0, st: new Uint8Array(0), lastChange: 0, render: null, unpack: null, busy: null, where: '', inProject: false, none: 0, stale: 0, fresh: 0, timer: 0, polling: false, autoAt: 0, autoHold: -1 };   // the cache, as the server reports it
   const B = new Map(), Q = new Set();                                                // decoded frames in memory, and the ones on their way
   const L = { origin: '', state: 'off', busy: false, cur: null, want: null, id: 0, at: -1, t0: 0, ms: 0, late: false, lite: false, atLite: false };   // the film's own page; lite: it has a lighter mode for playing (bridge.js), atLite: the frame it holds was drawn in it
   const V = { f: -1, src: '', canvas: -1 };                                          // what is on screen: frame, and 'cache' or 'live'; the frame painted on the canvas
-  const R = { follow: false, flash: '', flashAt: 0 };                                // the render as this page drives it
+  const R = { follow: false, flash: '', flashAt: 0, auto: false, autoStarting: false };   // the render as this page drives it; auto: the running one was started by 「改了就自动重渲」
   const meter = { at: [], live: false, log: null };
   const AHEAD = 24, KEEP = 56, BAR = ['#b5443c', '#d7a928', '#39b86b'];   // frames decoded ahead of the playhead; decoded frames kept (3.7 MB each)
 
@@ -34,6 +39,9 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtT = (s) => { const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(2).padStart(5, '0'); };
+  /** a length in plain words: 0.8 秒, 4 秒, 1 分 10 秒 */
+  const fmtLen = (sec) => (sec < 10 ? `${(Math.round(sec * 10) / 10)} 秒` : sec < 60 ? `${Math.round(sec)} 秒` : `${Math.floor(sec / 60)} 分 ${Math.round(sec % 60)} 秒`);
+  const fmtDay = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const fmtDate = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const PALETTE = ['#39608f', '#3f7d6c', '#7a5a96', '#8f6d3a', '#56718f', '#8a4f4f', '#4d7f8f', '#6f7f3f'];
   const hue = (key) => { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
@@ -79,7 +87,7 @@
     const same = !!(keep && S.proj && S.proj.id === id);
     if (!same) {
       C.playing = false; try { au.pause(); } catch { /* nothing loaded */ }
-      $('b-play').textContent = '播放';
+      playUI(false);
       for (const b of B.values()) b.close(); B.clear(); Q.clear();
       Object.assign(K, { n: 0, ver: 0, st: new Uint8Array(0), lastChange: 0, render: null, unpack: null, busy: null, none: 0, stale: 0, fresh: 0 });
       V.f = -1; V.src = ''; V.canvas = -1; R.follow = false; cx.clearRect(0, 0, cv.width, cv.height);
@@ -100,8 +108,8 @@
     $('novideo').hidden = true; pic.hidden = false;
     const url = p.audio ? p.audio.url : '';
     if (au.dataset.url !== url) { au.dataset.url = url; if (url) au.src = url; else au.removeAttribute('src'); au.load(); }
-    for (const b of ['b-play', 'b-loop', 'b-render']) $(b).disabled = !S.frames;
-    $('pv-info').textContent = `页面：${p.page}`;
+    for (const b of ['b-play', 'b-loop', 'b-render', 'b-in', 'b-out', 'b-compose', 'b-prevcue', 'b-nextcue', 'b-back', 'b-fwd']) $(b).disabled = !S.frames;
+    $('pv-info').textContent = p.preview ? `预览 · ${fmtDay(p.preview.mtime)}` : '还没有预览视频';
     if (!same) loadNotes();
     if (!same || was !== S.frames) fit();
     fitPic(); side(); readout(); ioText(); drawMarks(); draw(); refreshWaiting();
@@ -110,38 +118,48 @@
     await pollCache();
   }
 
+  /** 「详情」: the render state in numbers, where things are on disk, the last render's outcome, the files changed
+   *  since the preview; a dot on its button when there is something there to see */
   function side() {
     const p = S.proj, pv = p.preview, dl = $('pv-detail');
-    dl.innerHTML = `<dt>全片</dt><dd>${S.frames} 帧</dd><dt>渲过</dt><dd>${K.fresh}${K.stale ? ` + ${K.stale}（过期）` : ''}</dd><dt>没渲</dt><dd>${K.none}</dd>` +
-      `<dt>缓存</dt><dd>${K.where ? esc(K.where) + (K.inProject ? '' : '（不在片子的文件夹里）') : '—'}</dd>` +
-      (pv ? `<dt>预览视频</dt><dd>${esc(pv.file)} · ${pv.width}×${pv.height} · ${fmtDate(pv.mtime)}</dd>` : '') +
-      `<dt>镜头表</dt><dd>${p.shots ? esc(p.shots.file) + (p.shots.error ? '（读不出：' + esc(p.shots.error) + '）' : '') : '没有，按卡点分'}</dd>`;
+    dl.innerHTML = `<dt>全片</dt><dd>${S.frames} 帧 · ${fmtLen(S.frames / S.fps)}</dd><dt>已渲好</dt><dd>${K.fresh} 帧</dd><dt>要重渲</dt><dd>${K.stale} 帧</dd><dt>没渲</dt><dd>${K.none} 帧</dd>` +
+      `<dt>帧放在</dt><dd>${K.where ? `<code>${esc(K.where)}</code>` + (K.inProject ? '' : '（不在片子的文件夹里）') : '—'}</dd>` +
+      (pv ? `<dt>预览</dt><dd><code>${esc(pv.file)}</code> · ${pv.width}×${pv.height} · ${fmtDate(pv.mtime)}</dd>` : '') +
+      `<dt>页面</dt><dd><code>${esc(p.page)}</code></dd>` +
+      `<dt>镜头表</dt><dd>${p.shots ? `<code>${esc(p.shots.file)}</code>` + (p.shots.error ? '（读不出：' + esc(p.shots.error) + '）' : '') : '没有，按卡点分'}</dd>`;
     const r = K.render, notes = [];
     if (r && !r.running) {
       if (r.state === 'error') notes.push('渲染没有做完：' + (r.fail || '出错'));
-      else if (r.why === 'changed') notes.push('渲到一半片子的文件改了，已经停下：再按一次「渲染」。');
+      else if (r.why === 'changed') notes.push(S.auto ? '渲到一半片子的文件又改了：等它改完，会自动接着渲改过的地方。' : '渲到一半片子的文件改了，已经停下：再按一次「渲染」。');
       else if (r.state === 'stopped') notes.push(`渲染停了：这次渲了 ${r.done} 帧，都留着。`);
-      else if (r.state === 'done') notes.push(`渲完了：${r.done} 帧，用了 ${r.seconds} 秒。`);
+      else if (r.state === 'done') notes.push(`上次渲染做完了：${r.done} 帧，用了 ${r.seconds} 秒。`);
     }
     if (r && r.errors && r.errors.length) notes.push('渲染时片子的网页报了错，这些帧可能缺东西：\n' + r.errors.slice(0, 3).join('\n'));
     if (K.busy) notes.push(`「${K.busy}」正在渲染，等它渲完才能渲这一页。`);
+    const warn = !!((r && (r.state === 'error' || (r.errors && r.errors.length))) || K.busy);
     $('render-note').textContent = notes.join('\n');
-    $('render-note').className = (r && (r.state === 'error' || r.why === 'changed' || (r.errors && r.errors.length))) || K.busy ? 'warn' : '';
+    $('render-note').className = warn || (r && r.why === 'changed' && !S.auto) ? 'warn' : '';
     const ch = pv ? pv.changed : [];
     $('changed').innerHTML = ch.length ? '预览视频渲好之后改过的文件：' + ch.slice(0, 6).map((c) => `<code>${esc(c.file)} · ${fmtDate(c.mtime)}</code>`).join('') + (ch.length > 6 ? `<code>…还有 ${ch.length - 6} 个</code>` : '') : '';
+    $('b-details').classList.toggle('warn', warn);
+    $('b-auto').classList.toggle('on', S.auto); $('b-live').classList.toggle('on', S.live);
     shotInfo();
   }
+  const KIND = { '2d': '平面', '3d': '三维', 'mixed': '平面加三维' };
+  const CUT = { hard: '直接切', cut: '直接切', smash: '硬切', blur: '模糊转场', fade: '淡入淡出', dissolve: '叠化', flash: '闪白', white: '闪白', wipe: '擦除', glitch: '故障转场', match: '匹配剪辑', whip: '甩镜头', push: '推出', zoom: '推拉转场' };
   function shotInfo() {
     const i = S.sel >= 0 ? S.sel : shotAt(S.cur), s = S.shots[i], dl = $('shot-info');
     S.infoFor = i;
     if (!s) { dl.innerHTML = '<dt>—</dt>'; return; }
     const n = s.to - s.from + 1, beats = S.proj.bpm ? (n / S.fps) * S.proj.bpm / 60 : null;
     const on = S.texts.filter((t) => t.from <= s.to && t.to >= s.from);
-    dl.innerHTML = `<dt>名字</dt><dd>${esc(s.id)}</dd>` + (s.what ? `<dt>画面</dt><dd class="plain">${esc(s.what)}</dd>` : '') +
-      `<dt>帧</dt><dd>${s.from} – ${s.to}</dd><dt>长度</dt><dd>${n} 帧 · ${(n / S.fps).toFixed(2)} 秒${beats ? ' · ' + beats.toFixed(1) + ' 拍' : ''}</dd>` +
-      (s.world || s.kind ? `<dt>场景</dt><dd>${esc([s.world, s.kind].filter(Boolean).join(' · '))}</dd>` : '') + (s.cut ? `<dt>进场</dt><dd class="plain">${esc(s.cut)}</dd>` : '') +
-      (on.length ? `<dt>字</dt><dd class="plain">${on.map((t) => esc(t.str)).join('<br>')}</dd>` : '') + `<dt>序号</dt><dd>${i + 1} / ${S.shots.length}</dd>` +
-      (S.shotsNote ? `<dt>镜头表</dt><dd class="plain">${esc(S.shotsNote)}</dd>` : '');
+    const kind = [s.world, KIND[String(s.kind).toLowerCase()] || s.kind].filter(Boolean).join(' · ');
+    dl.innerHTML = `<dt>镜头</dt><dd>${esc(s.id)} · 第 ${i + 1} 个，共 ${S.shots.length} 个</dd>` + (s.what ? `<dt>画面</dt><dd>${esc(s.what)}</dd>` : '') +
+      `<dt>时间</dt><dd>${fmtT(s.from / S.fps)} – ${fmtT(s.to / S.fps)}</dd><dt>长度</dt><dd>${fmtLen(n / S.fps)} · ${n} 帧${beats ? ' · 约 ' + beats.toFixed(1) + ' 拍' : ''}</dd>` +
+      `<dt>帧号</dt><dd>${s.from} – ${s.to}</dd>` +
+      (kind ? `<dt>场景</dt><dd>${esc(kind)}</dd>` : '') + (s.cut ? `<dt>进场</dt><dd>${esc(CUT[String(s.cut).toLowerCase()] || s.cut)}</dd>` : '') +
+      (on.length ? `<dt>画面字</dt><dd>${on.map((t) => esc(t.str)).join('<br>')}</dd>` : '') +
+      (S.shotsNote ? `<dt>镜头表</dt><dd>${esc(S.shotsNote)}</dd>` : '');
   }
 
   // ------------------------------------------------------------------ the picture box: 16:9 inside whatever room there is
@@ -188,7 +206,8 @@
       for (const [x, y] of d.have) a.fill(1, x, y + 1);
       for (const [x, y] of d.fresh) a.fill(2, x, y + 1);
       for (const [x, y] of d.changed) for (let f = x; f <= y; f++) drop(f);
-      if (K.lastChange > 0 && d.lastChange > K.lastChange) L.late = true;      // the page's files were edited: its own frame has to be loaded again
+      const thumbs = S.editing < 0 && S.notes.some((n) => d.changed.some(([x, y]) => n.f >= x && n.f <= y));
+      if (K.lastChange > 0 && d.lastChange > K.lastChange) { L.late = true; K.autoAt = performance.now() + 2500; }   // the page's files were edited: its own frame has to be loaded again, and what was rendered before it, once the edits rest
       const other = d.preview !== (S.proj.preview ? Math.round(S.proj.preview.mtime) : 0) || d.sound !== (S.proj.audio ? S.proj.audio.mtime : 0);   // its preview video or its sound is not the one this page read
       let none = 0, stale = 0, fresh = 0; for (let f = 0; f < a.length; f++) { if (a[f] === 2) fresh++; else if (a[f] === 1) stale++; else none++; }
       Object.assign(K, { n: d.n, ver: d.ver, st: a, lastChange: d.lastChange, render: d.render, unpack: d.unpack, busy: d.busy, where: d.where, inProject: d.inProject, none, stale, fresh });
@@ -198,6 +217,8 @@
       if (!(r && r.running)) R.follow = false;
       status(); side(); draw();
       if (!C.playing) present();
+      if (thumbs) renderNotes();
+      autoRender();
     }
     const busy = (K.render && K.render.running) || (K.unpack && K.unpack.running);
     K.timer = setTimeout(pollCache, busy ? 200 : 2000);
@@ -264,17 +285,18 @@
     const tag = $('src-tag'), f = S.cur, on = V.f === f || C.playing;
     let text = '', cls = '';
     if (!S.proj || !S.frames) text = '';
-    else if (C.playing) { text = V.src === 'live' ? (L.lite ? '网页当场算 · 预览画质' : '网页当场算') : V.src === 'cache' ? '渲染缓存' : ''; cls = V.src === 'live' ? 'busy' : ''; }
-    else if (on && V.src === 'live') { const lite = L.at === f && L.atLite; text = lite ? '网页当场算 · 预览画质，正在按成片画质重画…' : '网页现算 · 成片画质'; cls = lite ? 'busy' : 'live'; }
-    else if (!(S.live || st(f) !== 2)) text = on ? '渲染缓存 · 720' : '';
+    else if (C.playing) { text = V.src === 'live' ? (L.lite ? '当场算 · 预览画质' : '当场算') : V.src === 'cache' ? '已渲好' : ''; cls = V.src === 'live' ? 'busy' : 'cache'; }
+    else if (on && V.src === 'live') { const lite = L.at === f && L.atLite; text = lite ? '预览画质，正在按成片画质重画…' : '当场算出 · 成片画质'; cls = lite ? 'busy' : 'live'; }
+    else if (!(S.live || st(f) !== 2)) { text = on ? '已渲好 · 720p' : ''; cls = 'cache'; }
     else if (!st(f) && L.state === 'error') { text = '网页没载入成功，这一帧又没渲过：没有画面'; cls = 'busy'; }
     else {
       // the page's own drawing is wanted and is not on screen yet
-      const have = on && V.src === 'cache' ? (st(f) === 2 ? '渲染缓存' : '渲染缓存 · 文件改过') : '';
-      const wait = L.state === 'loading' || L.state === 'off' ? (have ? '网页还在载入' : '正在载入网页…') : L.state === 'error' ? '网页没载入成功' : (have ? '正在现算…' : '正在现算这一帧…');
+      const have = on && V.src === 'cache' ? (st(f) === 2 ? '已渲好' : '旧画面（文件改过）') : '';
+      const wait = L.state === 'loading' || L.state === 'off' ? (have ? '网页还在载入' : '正在载入网页…') : L.state === 'error' ? '网页没载入成功' : (have ? '正在算新的…' : '正在算这一帧…');
       text = [have, wait].filter(Boolean).join(' · '); cls = 'busy';
     }
-    tag.textContent = text; tag.className = cls;
+    tag.innerHTML = text ? `<span class="dot"></span>${esc(text)}` : ''; tag.className = 'chip ' + cls;
+    $('pic-hint').hidden = !(S.proj && S.frames && !C.playing && !S.pending && !M.open);
   }
   /** paused: put the playhead's frame on screen */
   function present() {
@@ -318,22 +340,32 @@
   }
   setInterval(() => {
     const el = $('r-drop');
-    if (!C.playing) { el.textContent = L.ms && V.src === 'live' ? `这一帧算了 ${L.ms < 10 ? L.ms.toFixed(1) : Math.round(L.ms)} 毫秒` : ''; el.className = 'dim'; return; }
+    if (!C.playing) { el.textContent = ''; el.className = 'chip'; return; }
     const now = performance.now(), n = meter.at.filter((t) => now - t <= 1000).length, full = Math.min(60, S.fps * Math.abs(rateNow()));
-    el.textContent = `${C.sh === 1 ? '' : C.sh < 0 ? `倒放 ${-C.sh}× · ` : `${C.sh}× · `}${meter.live ? '当场算' : '缓存'} · 每秒 ${n} 帧`;
-    el.className = n < full * 0.9 ? 'slow' : 'dim';
+    el.textContent = `${C.sh === 1 ? '' : C.sh < 0 ? `倒放 ${-C.sh}× · ` : `${C.sh}× · `}${meter.live ? '当场算' : '已渲好'} · 每秒 ${n} 帧`;
+    el.className = 'chip' + (n < full * 0.9 ? ' slow' : '');
   }, 400);
 
   // ------------------------------------------------------------------ the clock and the transport
   function readout() {
-    const f = S.cur, t = f / S.fps;
-    $('r-frame').textContent = '帧 ' + f;
+    const f = S.cur, t = f / S.fps, i = shotAt(f), s = S.shots[i];
+    $('r-frame').textContent = `第 ${f} 帧`;
     $('r-time').textContent = fmtT(t);
-    $('r-shot').textContent = shotName(f);
+    $('r-shot').textContent = s ? s.id : ''; $('r-what').textContent = s && s.what ? s.what : '';
+    document.querySelector('.ro-shot').style.visibility = s ? '' : 'hidden';
     const p = S.proj;
-    if (p && p.bpm) { const b = (t - (p.beatOffset || 0)) * p.bpm / 60, k = Math.floor(b + 1e-6); $('r-beat').textContent = b >= 0 ? `第 ${Math.floor(k / 4) + 1} 小节 · 第 ${(k % 4) + 1} 拍` : ''; } else $('r-beat').textContent = '';
-    if (S.sel < 0 && shotAt(f) !== S.infoFor) shotInfo();
+    if (p && p.bpm) { const b = (t - (p.beatOffset || 0)) * p.bpm / 60, k = Math.floor(b + 1e-6); $('r-beat').textContent = b >= 0 ? `第 ${Math.floor(k / 4) + 1} 小节 第 ${(k % 4) + 1} 拍` : ''; } else $('r-beat').textContent = '';
+    if (S.sel < 0 && i !== S.infoFor) shotInfo();
+    markHere();
   }
+  /** the note on the frame shown, lit in the list */
+  function markHere() {
+    for (const li of $('notes').children) {
+      const n = S.notes[+li.dataset.i], here = !!n && !C.playing && n.f === S.cur;
+      li.classList.toggle('here', here); const chip = li.querySelector('.here-chip'); if (chip) chip.hidden = !here;
+    }
+  }
+  function playUI(on) { const b = $('b-play'); b.classList.toggle('playing', on); b.querySelector('.lab').textContent = on ? '暂停' : '播放'; }
   function setCur(f) {
     f = clamp(f, 0, Math.max(0, S.frames - 1));
     if (f === S.cur) return;
@@ -370,12 +402,12 @@
     // the film's page still coming up would cost the cache its frames: out it goes, until a pause wants it
     if (L.state === 'loading') { let cached = true; for (let k = 0; k < 5 * S.fps && f + k < S.frames; k++) if (!st(f + k)) { cached = false; break; } if (cached) unloadLive(); }
     setCur(f); C.playing = true; meter.at.length = 0; startClock(f);
-    $('b-play').textContent = '暂停'; drawMarks(); layer();
+    playUI(true); drawMarks(); layer();
   }
   function pause() {
     if (!C.playing) return;
     C.playing = false; try { au.pause(); } catch { /* no sound */ }
-    $('b-play').textContent = '播放'; drawMarks();
+    playUI(false); drawMarks();
     present();
     if (L.late) pollSoon();
   }
@@ -404,9 +436,15 @@
   setInterval(() => { if (document.hidden) step(); }, 200);          // a page that is not being painted gets no animation frames: the counter still moves
 
   const jumpShot = (d) => { const i = shotAt(S.cur); if (i < 0) return; const s = S.shots[i]; const j = d < 0 ? (S.cur > s.from ? i : Math.max(0, i - 1)) : Math.min(S.shots.length - 1, i + 1); if (S.sel >= 0) S.sel = j; seek(S.shots[j].from); shotInfo(); status(); draw(); };
-  const setLoop = (on) => { S.loop = on; $('b-loop').classList.toggle('on', on); if (on && S.sel < 0 && !range()) S.sel = shotAt(S.cur); if (!on) S.sel = -1; shotInfo(); status(); draw(); };
+  const setLoop = (on) => { S.loop = on; $('b-loop').classList.toggle('on', on); $('b-loop').querySelector('.lab').textContent = on ? '循环 · 开' : '循环'; if (on && S.sel < 0 && !range()) S.sel = shotAt(S.cur); if (!on) S.sel = -1; shotInfo(); status(); draw(); };
   /** in and out points (I, O): one stretch of the film, marked by hand; it takes the place of a selected shot */
-  function ioText() { const a = S.in, b = S.out; $('r-io').textContent = a == null && b == null ? '' : `入 ${a == null ? '—' : a} · 出 ${b == null ? '—' : b}${a != null && b != null ? `（${b - a + 1} 帧）` : ''}`; }
+  function ioText() {
+    const a = S.in, b = S.out, el = $('r-io'), none = a == null && b == null;
+    $('b-clrio').hidden = none;
+    if (none) { el.innerHTML = '<span class="hint2">没有入点出点：按画面下的「入点」「出点」（I、O），标出一段来循环或渲染</span>'; return; }
+    const A = a == null ? 0 : a, B = b == null ? S.frames - 1 : b, n = B - A + 1;
+    el.innerHTML = `<span class="brk">入</span>${a == null ? '片头' : fmtT(A / S.fps)} <span class="d">→</span> <span class="brk">出</span>${b == null ? '片尾' : fmtT(B / S.fps)} <span class="d">· 这一段 ${fmtLen(n / S.fps)}，${n} 帧</span>`;
+  }
   const marked = () => { S.sel = -1; ioText(); shotInfo(); status(); draw(); };
   function markIn() { S.in = S.cur; if (S.out != null && S.out < S.in) S.out = null; marked(); }
   function markOut() { S.out = S.cur; if (S.in != null && S.in > S.out) S.in = null; marked(); }
@@ -431,31 +469,61 @@
   async function renderToggle() {
     if (!S.proj || !S.frames) return;
     const id = S.proj.id, r = K.render;
-    if (r && r.running) { R.follow = false; await postJSON('/api/render', { id, stop: true }); return pollSoon(); }
+    if (r && r.running) { R.follow = false; K.autoHold = K.lastChange; R.auto = false; await postJSON('/api/render', { id, stop: true }); return pollSoon(); }   // a stop by hand: 「改了就自动重渲」 waits for the next edit
     const lp = range(), from = lp ? lp.from : 0, to = lp ? lp.to : S.frames - 1;
+    R.auto = false;
     const res = await postJSON('/api/render', { id, from, to, at: clamp(S.cur, from, to) });
     if (res.started) R.follow = !C.playing;
     else { R.flash = res.why === 'nothing' ? (lp ? (lp.io ? '入点到出点之间已经都是最新的' : '这个镜头已经都是最新的') : '全片已经都是最新的') : res.why === 'running' ? '' : `渲染没有开始：${res.error || '出错'}`; R.flashAt = performance.now(); }
     status(); pollSoon();
   }
-  /** the line at the top and the render button */
+  /** 「改了就自动重渲」: once the film's files have rested for a moment after an edit, the frames rendered before it
+   *  are rendered again, from the playhead on; frames never rendered are left to the client's 「渲染」. A render the
+   *  client started, or stopped, comes first: one stopped by hand waits for the next edit. */
+  function autoRender() {
+    if (!S.auto || !S.proj || !S.frames || M.open || R.autoStarting) return;
+    const r = K.render;
+    if (r && r.running) return;
+    if (R.auto) R.auto = false;                                   // the automatic one has ended
+    if (!K.stale || K.busy || (K.unpack && K.unpack.running) || K.old) return;
+    if (K.autoAt && performance.now() < K.autoAt) return;
+    if (K.autoHold === K.lastChange) return;
+    K.autoAt = 0; R.autoStarting = true;
+    const id = S.proj.id;
+    postJSON('/api/render', { id, from: 0, to: S.frames - 1, at: S.cur, stale: true }).then((res) => {
+      R.autoStarting = false;
+      if (S.proj && S.proj.id === id && res.started) { R.auto = true; R.follow = false; }
+      status(); pollSoon();
+    }).catch(() => { R.autoStarting = false; });
+  }
+  /** frames not rendered, rendered before the last edit, and fresh, in [lo, hi] */
+  function counts(lo, hi) { let n0 = 0, n1 = 0, n2 = 0; for (let f = lo; f <= hi; f++) { const k = st(f); if (k === 2) n2++; else if (k === 1) n1++; else n0++; } return [n0, n1, n2]; }
+  /** the line at the top (a button: it renders what it counts) and the render button */
   function status() {
     const el = $('stale'), r = K.render, u = K.unpack, b = $('b-render');
     if (!S.proj || !S.frames) { el.hidden = true; return; }
     el.hidden = false;
     const running = !!(r && r.running), lp = range();
-    b.textContent = running ? '停止渲染' : lp ? (lp.io ? '渲染入点到出点' : '渲染这个镜头') : '渲染';
+    b.querySelector('.lab').textContent = running ? '停止渲染' : lp ? (lp.io ? '渲染这一段' : '渲染这个镜头') : '渲染全片';
     b.classList.toggle('busy', running);
-    let text, ok = false;
-    if (K.old) text = '剪辑台更新过了，这一页连着的还是旧的：关掉这一页，再点一次「打开剪辑台」';       // the page's files are newer than the server it talks to
-    else if (R.flash && performance.now() - R.flashAt < 4000) text = R.flash;
-    else if (running && r.state === 'starting') text = r.queued && /waiting for/i.test(r.note || '') ? '渲染在排队：这台机器上有别的渲染正在跑' : '正在打开片子的网页，马上开始渲…';
-    else if (running) { const left = r.fps > 0 ? Math.ceil((r.total - r.done) / r.fps) : 0; text = `正在渲染 ${r.done} / ${r.total} 帧 · 每秒 ${r.fps} 帧${left ? ` · 还要约 ${left >= 90 ? Math.round(left / 60) + ' 分钟' : left + ' 秒'}` : ''}`; }
-    else if (u && u.running) text = `正在把预览视频拆进缓存 ${u.done} / ${u.total} 帧`;
-    else if (!K.none && !K.stale) { text = '全片都渲过，是最新的'; ok = true; }
-    else if (!K.fresh && !K.stale) text = '还没渲过：按播放由网页当场算（重的地方会卡），按「渲染」先渲出来';
-    else text = [K.none ? `${K.none} 帧没渲` : '', K.stale ? `${K.stale} 帧是文件改动之前渲的` : ''].filter(Boolean).join('，') + '：按「渲染」补上';
-    el.textContent = text; el.className = 'badge' + (ok ? ' ok' : '');
+    const scope = lp ? (lp.io ? '入点到出点里' : '这个镜头里') : '全片';
+    const [n0, n1, n2] = lp ? counts(lp.from, lp.to) : [K.none, K.stale, K.fresh];
+    const mb = el.querySelectorAll('.mb i'); mb[0].style.flex = String(n2); mb[1].style.flex = String(n1); mb[2].style.flex = String(n0);
+    const left = running && r.fps > 0 ? Math.ceil((r.total - r.done) / r.fps) : 0, ENTER = '渲染<kbd>回车</kbd>';
+    let text, go = '', cls = '', can = true;
+    if (K.old) { text = '剪辑台更新过了，这一页连着的还是旧的：关掉这一页，再点一次「打开剪辑台」'; cls = 'note'; can = false; }        // the page's files are newer than the server it talks to
+    else if (R.flash && performance.now() - R.flashAt < 4000) { text = R.flash; cls = 'note'; can = false; }
+    else if (running && r.state === 'starting') { text = r.queued && /waiting for/i.test(r.note || '') ? '渲染在排队：这台机器上有别的渲染正在跑' : (R.auto ? '片子改过了，正在打开网页自动重渲…' : '正在打开片子的网页，马上开始渲…'); go = '停止'; cls = 'run'; }
+    else if (running) { text = `${R.auto ? '改过的地方正在自动重渲' : '正在渲染'} ${r.done} / ${r.total} 帧${left ? ` · 还要约 ${left >= 90 ? Math.round(left / 60) + ' 分钟' : left + ' 秒'}` : ''}`; go = '停止'; cls = 'run'; }
+    else if (u && u.running) { text = `正在把预览视频拆进缓存 ${u.done} / ${u.total} 帧`; cls = 'note'; can = false; }
+    else if (!K.none && !K.stale) { text = '全片都渲过，是最新的'; cls = 'ok'; can = false; }
+    else if (!K.fresh && !K.stale) { text = '还没渲过：播放时由网页当场算，重的地方会卡；点这里先渲出来'; go = ENTER; }
+    else if (S.auto && K.autoAt && K.stale && !(n0 && !n1)) { text = '片子刚改过：稍等一下，改过的地方会自动重渲'; go = ENTER; }
+    else if (!n0 && !n1) { text = `${lp.io ? '入点到出点' : '这个镜头'}都渲好了；全片还有 ${K.none + K.stale} 帧没渲好`; cls = 'ok'; can = false; }
+    else text = `${scope}有 ${n0 + n1} 帧没渲好${n1 && !n0 ? '（文件改过）' : ''}`, go = ENTER;
+    el.querySelector('.txt').textContent = text; el.querySelector('.go').innerHTML = go;
+    el.className = cls; el.disabled = !can && !running;
+    el.title = running ? '点一下停止渲染（回车）' : can ? '点一下就渲染（回车）' : '';
   }
   setInterval(() => { if (R.flash && performance.now() - R.flashAt >= 4000) { R.flash = ''; status(); } }, 1000);
 
@@ -475,16 +543,45 @@
     // the first line as the phone review page writes it: name, file, fingerprint, one space apart
     return [`${p.name} ${pv ? pv.file.split('/').pop() : '无预览'} ${pv ? pv.sha8 : ''}`.trim(), ...S.notes.map(noteLine)].join('\n');
   }
+  const kindOf = (n) => (n.x2 == null ? '一个点' : '一个圈');
+  /** a small picture of the note's frame from the frame cache, its mark drawn over it; a frame not rendered yet says which it is */
+  function thumbHTML(n) {
+    const img = st(n.f) ? `<img src="/frame/${encodeURIComponent(S.proj.id)}/${n.f}.jpg?v=${K.ver}" alt="" loading="lazy" draggable="false">` : `<span class="ph">第 ${n.f} 帧</span>`;
+    const mark = n.x2 == null
+      ? `<circle cx="${(n.x * 1000).toFixed(1)}" cy="${(n.y * 562.5).toFixed(1)}" r="16" fill="#82a8f6" stroke="#0a0a0a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+      : `<ellipse cx="${((n.x + n.x2) / 2 * 1000).toFixed(1)}" cy="${((n.y + n.y2) / 2 * 562.5).toFixed(1)}" rx="${Math.max(6, Math.abs(n.x2 - n.x) / 2 * 1000).toFixed(1)}" ry="${Math.max(6, Math.abs(n.y2 - n.y) / 2 * 562.5).toFixed(1)}" fill="none" stroke="#82a8f6" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+    return `<figure class="thumb">${img}<svg viewBox="0 0 1000 562.5" preserveAspectRatio="none">${mark}</svg></figure>`;
+  }
   function renderNotes() {
-    $('note-count').textContent = S.notes.length ? `（${S.notes.length}）` : '';
-    $('notes').innerHTML = S.notes.map((n, i) => `<li data-i="${i}"><span class="n">#${i + 1}</span><span class="w">f${n.f} · ${esc(shotName(n.f))} · ${n.x2 == null ? '点' : '圈'}</span><button class="x" data-del="${i}" title="删掉这条">✕</button>${n.text ? `<span class="t">${esc(n.text)}</span>` : ''}</li>`).join('');
+    const N = S.notes.length;
+    $('note-count').textContent = N ? `${N} 条` : '';
+    $('notes').innerHTML = S.notes.map((n, i) => {
+      const here = !C.playing && n.f === S.cur;
+      const body = S.editing === i ? `<input class="edit" maxlength="120" value="${esc(n.text || '')}" placeholder="写一句，回车保存；Esc 不改了">`
+        : `<p class="t${n.text ? '' : ' empty'}">${n.text ? esc(n.text) : '（没写字）'}</p>`;
+      return `<li class="note${here ? ' here' : ''}" data-i="${i}" title="点一下跳到这一帧">${thumbHTML(n)}<div><div class="meta"><span class="n">${i + 1}</span><span class="w">${fmtT(n.f / S.fps)} · ${esc(shotName(n.f) || '—')} · ${kindOf(n)}</span></div>${body}` +
+        `<div class="acts"><button type="button" data-edit="${i}">修改</button><button type="button" class="x" data-del="${i}">删除</button><span class="here-chip"${here ? '' : ' hidden'}>就是这一帧</span></div></div></li>`;
+    }).join('');
+    if (S.editing >= 0) { const inp = $('notes').querySelector('.edit'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
     renderSent();
   }
+  function finishEdit(keep) {
+    const i = S.editing; if (i < 0) return;
+    const inp = $('notes').querySelector('.edit'); S.editing = -1;
+    if (keep && inp && S.notes[i]) { S.notes[i].text = inp.value.trim(); saveNotes(); } else renderNotes();
+  }
   $('notes').addEventListener('click', (e) => {
-    const del = e.target.closest('[data-del]');
-    if (del) { S.notes.splice(+del.dataset.del, 1); saveNotes(); return; }
+    if (e.target.closest('.edit')) return;
+    const ed = e.target.closest('[data-edit]'); if (ed) { S.editing = +ed.dataset.edit; renderNotes(); return; }
+    const del = e.target.closest('[data-del]'); if (del) { S.editing = -1; S.notes.splice(+del.dataset.del, 1); saveNotes(); return; }
     const li = e.target.closest('li'); if (li) { pause(); seek(S.notes[+li.dataset.i].f); }
   });
+  $('notes').addEventListener('keydown', (e) => {
+    if (!e.target.classList.contains('edit')) return;
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); } else if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
+  });
+  $('notes').addEventListener('focusout', (e) => { if (e.target.classList && e.target.classList.contains('edit')) setTimeout(() => finishEdit(true), 0); });
   $('b-copy').onclick = async () => {
     const text = fixList();
     try { await navigator.clipboard.writeText(text); }
@@ -516,9 +613,10 @@
     let w; try { w = await api('/api/waiting?id=' + encodeURIComponent(S.proj.id)); } catch { return; }
     const el = $('agent-state'), list = w.waiting || [], n = list.length;
     el.className = n ? 'on' : 'off';
-    el.textContent = n === 1 ? `● ${list[0].app}${list[0].title ? ' · ' + list[0].title : ''} 正在待命：批注一发出它就收到`
-      : n > 1 ? `● ${n} 个 Agent 正在待命，发送时选一个`
-        : `○ 现在没有 Agent 在等批注：发出后，要回到你的 Agent 那里说一句「看批注」${w.untaken ? `（工程信箱里还有 ${w.untaken} 份没被取走）` : ''}`;
+    el.textContent = n === 1 ? `${list[0].app}${list[0].title ? ' · ' + list[0].title : ''} 正在待命：批注一发出它就收到`
+      : n > 1 ? `${n} 个 Agent 正在待命，发送时选一个`
+        : `现在没有 Agent 在等批注：发出后，要回到你的 Agent 那里说一句「看批注」${w.untaken ? `（工程信箱里还有 ${w.untaken} 份没被取走）` : ''}`;
+    return el.textContent;
   }
   setInterval(refreshWaiting, 8000);               // also while the tab is in the background: the server takes it as the page being open
   window.addEventListener('pagehide', () => { try { if (S.proj) fetch('/api/waiting?bye=1&id=' + encodeURIComponent(S.proj.id), { keepalive: true }); } catch { /* closing anyway */ } });
@@ -526,7 +624,7 @@
   function renderSent() {
     const m = S.notes.length ? sentMark() : null;
     $('sent').textContent = m && m.list === fixList() ? `已发送给 ${m.label} · ${fmtDate(m.at)}` : '';
-    $('b-send').disabled = !S.notes.length;
+    $('b-send').disabled = !S.notes.length; $('send-n').textContent = S.notes.length ? `${S.notes.length} 条` : '';
   }
   // what the client chose before, per project: the app, and the session within it (a session id changes when the
   // work moves to a new session; the app stays)
@@ -598,7 +696,9 @@
     $('dlg-body').hidden = false; $('dlg-result').hidden = true; $('dlg-result').className = '';
     $('dlg-ok').hidden = false; $('dlg-ok').disabled = true; $('dlg-ok').textContent = '确认发送'; $('dlg-cancel').textContent = '取消';
     const list = fixList(), m = sentMark();
-    $('dlg-list').textContent = list; $('dlg-count').textContent = `（${S.notes.length} 条）`;
+    $('dlg-list').textContent = list; $('dlg-count').textContent = `· ${S.notes.length} 条`;
+    $('dlg-title').textContent = `把 ${S.notes.length} 条批注发给 Agent`;
+    $('dlg-cards').innerHTML = S.notes.map((n, i) => `<div class="dc">${thumbHTML(n)}<div><div class="meta"><span class="n">${i + 1}</span><span class="w">${fmtT(n.f / S.fps)} · 第 ${n.f} 帧 · ${esc(shotName(n.f) || '—')} · ${kindOf(n)}</span></div><p>${n.text ? esc(n.text) : '<span class="dim">（没写字）</span>'}</p></div></div>`).join('');
     $('dlg-to').hidden = true; $('dlg-select').hidden = true; $('dlg-state').textContent = '正在看有哪些 Agent 在…'; $('dlg-file').textContent = '';
     $('dlg-warn').hidden = !(m && m.list === list);
     if (m && m.list === list) $('dlg-warn').textContent = `这份批注 ${fmtDate(m.at)} 已经发给过 ${m.label}，内容没有变。确认的话会再发一次。`;
@@ -739,18 +839,30 @@
   });
   marks.addEventListener('pointerup', () => {
     if (!down) return; down = null;
-    const n = S.pending, bx = n.x2 == null ? n.x : Math.max(n.x, n.x2), by = n.x2 == null ? n.y : Math.max(n.y, n.y2);
+    const n = S.pending; placeNoteIn(n.x2 == null ? n.x : Math.max(n.x, n.x2), n.x2 == null ? n.y : Math.max(n.y, n.y2));
+  });
+  /** the box for the note's words, just below and right of the mark, inside the picture */
+  function placeNoteIn(bx, by) {
     const r = pic.getBoundingClientRect();
     noteIn.hidden = false; noteIn.value = '';
-    noteIn.style.left = clamp(bx * r.width + 14, 4, Math.max(4, r.width - 350)) + 'px'; noteIn.style.top = clamp(by * r.height + 10, 4, Math.max(4, r.height - 40)) + 'px';
-    noteIn.focus();
-  });
+    noteIn.style.left = clamp(bx * r.width + 14, 4, Math.max(4, r.width - Math.min(340, r.width - 8) - 4)) + 'px';
+    noteIn.style.top = clamp(by * r.height + 10, 4, Math.max(4, r.height - 40)) + 'px';
+    noteIn.focus(); layer();
+  }
+  /** 「在这一帧写一条」: a point in the middle of the picture, and the box for the words; the client may drag a ring
+   *  instead before typing (a new press replaces the point) */
+  function composeHere() {
+    if (!S.proj || !S.frames) return;
+    pause(); R.follow = false; closeNoteInput(true);
+    S.pending = { f: S.cur, x: 0.5, y: 0.5, x2: null, y2: null, text: '' }; drawMarks(); placeNoteIn(0.5, 0.5);
+  }
   /** keep = save the pending note (with whatever was typed), else drop it */
   function closeNoteInput(keep) {
     if (!S.pending) { noteIn.hidden = true; return; }
     if (keep) { S.pending.text = noteIn.value.trim(); S.notes.push(S.pending); S.notes.sort((a, b) => a.f - b.f); }
     S.pending = null; noteIn.hidden = true; noteIn.value = '';
     if (keep) saveNotes(); else drawMarks();
+    layer();
   }
   noteIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') closeNoteInput(true); else if (e.key === 'Escape') closeNoteInput(false); });
 
@@ -764,7 +876,19 @@
   $('b-live').onclick = () => setLive(!S.live);
   $('b-render').onclick = renderToggle;
   $('speed').onchange = (e) => { const f = C.playing ? clamp(Math.floor(clock() + 1e-3), 0, S.frames - 1) : 0; C.rate = +e.target.value; if (C.playing) startClock(f); };
-  $('vol').oninput = (e) => { au.volume = +e.target.value; };
+  $('vol').oninput = (e) => { au.volume = +e.target.value; e.target.style.setProperty('--v', Math.round(+e.target.value * 100) + '%'); };
+  $('b-in').onclick = markIn; $('b-out').onclick = markOut; $('b-xshot').onclick = markShot; $('b-clrio').onclick = () => clearMarks();
+  $('b-zout').onclick = () => zoom(1 / 1.25); $('b-zin').onclick = () => zoom(1.25); $('b-zfit').onclick = wholeOrBack;
+  $('stale').onclick = () => { if (!$('stale').disabled) renderToggle(); };
+  $('b-compose').onclick = composeHere;
+  /** 「详情」 slides over the notes; 「?」 lays the keys over everything. Esc closes either. */
+  function panel(id, on) { $(id).hidden = !on; if (id === 'details') { $('b-details').classList.toggle('on', on); if (on) side(); } }
+  $('b-details').onclick = () => panel('details', $('details').hidden);
+  $('dr-close').onclick = () => panel('details', false);
+  $('b-keys').onclick = () => panel('keys', $('keys').hidden);
+  $('keys-close').onclick = () => panel('keys', false);
+  $('keys').addEventListener('mousedown', (e) => { if (e.target === $('keys')) panel('keys', false); });
+  $('b-auto').onclick = () => { S.auto = !S.auto; try { localStorage.setItem('t3studio.auto', S.auto ? '1' : '0'); } catch { /* private mode */ } K.autoHold = -1; side(); status(); autoRender(); };
   au.volume = 0.8;
   // a button that keeps the focus would take the next Space or Enter as a click on itself, on top of the shortcut
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && !b.closest('#modal')) b.blur(); });
@@ -772,6 +896,9 @@
   window.addEventListener('keydown', (e) => {
     if (M.open) { if (e.key === 'Escape') closeSend(); return; }   // the send dialog owns the keyboard: no shortcut moves the film behind it
     if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') { if (e.code !== 'Space' || e.target.type === 'text') return; }
+    if (!$('keys').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); panel('keys', false); } return; }   // the sheet of keys covers the film: nothing moves behind it
+    if (e.key === '?') { e.preventDefault(); panel('keys', true); return; }
+    if (e.key === 'Escape' && !$('details').hidden) { e.preventDefault(); panel('details', false); return; }
     if (e.target.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) e.target.blur();   // the shortcut, not a second click on a button that kept the focus
     const ctrl = e.ctrlKey || e.metaKey, alt = e.altKey, shift = e.shiftKey, plain = !ctrl && !alt;
     const did = () => e.preventDefault();
@@ -803,8 +930,21 @@
   window.addEventListener('blur', () => { kHeld = false; });
 
   // ------------------------------------------------------------------ timeline
-  const RULER = 28, BAR_Y = 31, BAR_H = 4, SHOT_Y = 44, SHOT_H = 44, TEXT_H = 12;
-  const waveY = () => SHOT_Y + SHOT_H + (S.texts.length ? TEXT_H + 8 : 0) + 12;
+  // Lanes, top to bottom: the ruler (whole seconds; bars and beats along its lower edge; the in and out handles; the
+  // notes, numbered; the playhead's frame number), the render band (words in it where there is room), the shots, the
+  // words on screen (when the shot table lists them), the sound, and a strip with the whole film: its render state,
+  // the stretch in view (drag it) and the playhead. Outside in to out everything is dimmed. Track names sit in the
+  // gutter to the left, laid out from the same numbers.
+  const LN = {};
+  function lanes() {
+    const H = S.cssH, big = H > 168, gap = big ? 5 : 4;
+    const rh = big ? 30 : 26, bh = big ? 18 : 16, sh = big ? 42 : 32, wh = S.texts.length ? (big ? 14 : 12) : 0, oh = big ? 12 : 10;
+    let y = 0; const put = (k, h) => { LN[k] = { y, h }; y += h ? h + gap : 0; };
+    put('ruler', rh); put('band', bh); put('shot', sh); put('word', wh);
+    LN.wave = { y, h: Math.max(12, H - y - oh - gap - 1) };
+    LN.over = { y: H - oh - 1, h: oh };
+    for (const el of $('gutter').children) { const l = LN[el.dataset.lane]; el.hidden = !l || !l.h; if (l && l.h) el.style.top = Math.round(l.y + l.h / 2 - 7) + 'px'; }
+  }
   const minPpf = () => (S.frames ? S.cssW / S.frames : 1);
   const clampScroll = (s) => clamp(s, 0, Math.max(0, S.frames - S.cssW / S.ppf));
   function fit() { S.ppf = minPpf(); S.scroll = 0; }
@@ -827,121 +967,203 @@
     tl.width = Math.round(r.width * d); tl.height = Math.round(r.height * d);
     g.setTransform(d, 0, 0, d, 0, 0);
     if (atFit) fit(); else { S.ppf = Math.max(S.ppf, minPpf()); S.scroll = clampScroll(S.scroll); }
-    draw();
+    lanes(); draw();
   }
   new ResizeObserver(resize).observe(tl);
   const X = (f) => (f - S.scroll) * S.ppf;
   const F = (x) => x / S.ppf + S.scroll;
+  let COL = null;
+  const colors = () => COL || (COL = { dim: css('--dim'), faint: css('--faint'), line: css('--line'), accent: css('--accent'), ink: css('--accent-ink'), ivory: css('--ivory'), text2: css('--text2'), sans: css('--sans'),
+    band: [css('--none'), css('--stale'), css('--fresh')] });
+  const BAND_WORD = ['没渲', '改过，要重渲', '已渲好'];
+  const fmtS = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
 
   function draw() {
     const W = S.cssW, H = S.cssH; if (!W || !H) return;
     g.clearRect(0, 0, W, H);
-    g.font = '11px ' + css('--mono'); g.textBaseline = 'middle';
-    const dim = css('--dim'), line = css('--line'), accent = css('--accent'), beatC = css('--beat'), warn = css('--warn');
     if (!S.frames || !S.proj) return;
-    const f0 = Math.floor(F(0)), f1 = Math.ceil(F(W));
-    // ruler: seconds, and frames once there is room
-    const pps = S.ppf * S.fps, steps = [1 / S.fps, 2 / S.fps, 6 / S.fps, 12 / S.fps, 1, 2, 5, 10, 30, 60, 120];
-    const stepS = steps.find((s) => s * pps >= (s < 1 ? 96 : 64)) || 300;   // a label with a frame number is the longer one
-    g.fillStyle = css('--panel2'); g.fillRect(0, 0, W, RULER);
-    g.strokeStyle = line; g.beginPath(); g.moveTo(0, RULER + 0.5); g.lineTo(W, RULER + 0.5); g.stroke();
-    const sf = Math.max(1, Math.round(stepS * S.fps));
-    for (let f = Math.floor(f0 / sf) * sf; f <= f1; f += sf) {
-      const x = Math.round(X(f)) + 0.5; if (x < -40) continue;
-      g.strokeStyle = '#4a4f5c'; g.beginPath(); g.moveTo(x, RULER - 9); g.lineTo(x, RULER); g.stroke();
-      g.fillStyle = dim; g.fillText(stepS < 1 ? `${fmtT(f / S.fps)}·${f}` : fmtT(f / S.fps).replace(/\.00$/, ''), x + 4, 10);
+    if (!LN.over || (!!LN.word.h) !== !!S.texts.length) lanes();
+    const c = colors(), Ru = LN.ruler, Ba = LN.band, Sh = LN.shot, Wo = LN.word, Wv = LN.wave, Ov = LN.over, bottom = Wv.y + Wv.h;
+    const f0 = Math.floor(F(0)), f1 = Math.ceil(F(W)), p = S.proj;
+    g.textBaseline = 'middle';
+    const hasIO = S.in != null || S.out != null, ia = S.in != null ? S.in : 0, ib = S.out != null ? S.out : S.frames - 1;
+    // the ruler: lit between in and out; whole seconds; frames when zoomed in; bars and beats on its lower edge
+    if (hasIO) { g.fillStyle = 'rgba(236, 230, 220, .085)'; g.fillRect(X(ia), Ru.y, X(ib + 1) - X(ia), Ru.h); }
+    g.fillStyle = 'rgba(255, 246, 232, .075)'; g.fillRect(0, Ru.y + Ru.h - 0.5, W, 1);
+    const pps = S.ppf * S.fps, stepS = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((k) => k * pps >= 64) || 600;
+    g.font = `10.5px ${c.sans}`;
+    for (let sec = Math.max(0, Math.floor(F(0) / S.fps)), last = Math.ceil(F(W) / S.fps); sec <= last; sec++) {
+      const x = Math.round(X(sec * S.fps)), major = sec % stepS === 0;
+      if (!major && pps < 8) continue;
+      g.fillStyle = major ? 'rgba(255, 255, 255, .24)' : 'rgba(255, 255, 255, .1)'; g.fillRect(x, Ru.y + Ru.h - (major ? 7 : 4), 1, major ? 7 : 4);
+      if (major) { g.fillStyle = c.dim; g.fillText(fmtS(sec), x + 4, Ru.y + 10); }
     }
-    // in to out: a lighter stretch of the ruler, closed by the two marks
-    if (S.in != null || S.out != null) {
-      const a = S.in != null ? S.in : 0, b = S.out != null ? S.out : S.frames - 1, xa = X(a), xb = X(b + 1), mark = '#9ecbff';
-      g.fillStyle = 'rgba(158, 203, 255, .16)'; g.fillRect(xa, 0, Math.max(1, xb - xa), RULER);
-      g.fillStyle = mark;
-      if (S.in != null) { g.fillRect(xa, 0, 2, RULER); g.fillRect(xa, 0, 7, 3); g.fillRect(xa, RULER - 3, 7, 3); }
-      if (S.out != null) { g.fillRect(xb - 2, 0, 2, RULER); g.fillRect(xb - 7, 0, 7, 3); g.fillRect(xb - 7, RULER - 3, 7, 3); }
-    }
-    // the render bar: runs of frames in the same state
-    for (let a = Math.max(0, f0), f = a + 1, end = Math.min(S.frames, f1 + 1); a < end; f++) {
-      if (f < end && st(f) === st(a)) continue;
-      g.fillStyle = BAR[st(a)]; g.fillRect(X(a), BAR_Y, Math.max(1, X(f) - X(a)), BAR_H);
-      a = f;
-    }
-    // beats and bars from the film's bpm
-    const p = S.proj;
+    if (S.ppf >= 8) { g.fillStyle = 'rgba(255, 255, 255, .07)'; for (let f = Math.max(0, f0); f <= f1; f++) if (f % S.fps) g.fillRect(Math.round(X(f)), Ru.y + Ru.h - 3, 1, 3); }
     if (p.bpm) {
       const bf = (S.fps * 60) / p.bpm, off = (p.beatOffset || 0) * S.fps;
       const every = bf * S.ppf >= 7 ? 1 : bf * 4 * S.ppf >= 7 ? 4 : bf * 16 * S.ppf >= 7 ? 16 : 0;
       if (every) for (let k = Math.max(0, Math.floor((f0 - off) / bf / every) * every); ; k += every) {
-        const x = Math.round(X(off + k * bf)) + 0.5; if (x > W) break; if (x < 0) continue;
+        const x = Math.round(X(off + k * bf)); if (x > W) break; if (x < 0) continue;
         const bar = k % 4 === 0;
-        g.strokeStyle = beatC; g.globalAlpha = bar ? 0.75 : 0.35; g.beginPath(); g.moveTo(x, RULER - (bar ? 6 : 3)); g.lineTo(x, RULER); g.stroke();
-        if (bar && every <= 4) { g.globalAlpha = 0.10; g.beginPath(); g.moveTo(x, BAR_Y + BAR_H + 1); g.lineTo(x, H); g.stroke(); }
+        g.fillStyle = bar ? 'rgba(160, 178, 210, .55)' : 'rgba(160, 178, 210, .3)'; g.fillRect(x, Ru.y + Ru.h - (bar ? 6 : 3), 1, bar ? 6 : 3);
+        if (bar && every <= 4) { g.fillStyle = 'rgba(160, 178, 210, .05)'; g.fillRect(x, Ba.y, 1, bottom - Ba.y); }
       }
-      g.globalAlpha = 1;
     }
-    // shots
+    // the render band: runs of frames in the same state, the state written in a run wide enough
+    g.fillStyle = 'rgba(255, 255, 255, .03)'; rr(0, Ba.y, W, Ba.h, 3); g.fill();
+    g.save(); rr(0, Ba.y, W, Ba.h, 3); g.clip();
+    g.font = `600 10.5px ${c.sans}`;
+    for (let a = Math.max(0, f0), f = a + 1, end = Math.min(S.frames, f1 + 1); a < end; f++) {
+      if (f < end && st(f) === st(a)) continue;
+      const x0 = X(a), x1 = X(f), k = st(a);
+      g.fillStyle = c.band[k]; g.fillRect(x0, Ba.y, Math.max(1, x1 - x0), Ba.h);
+      if (a > 0) { g.fillStyle = 'rgba(0, 0, 0, .35)'; g.fillRect(Math.round(x0), Ba.y, 1, Ba.h); }
+      const word = BAND_WORD[k], vx0 = Math.max(0, x0), vw = Math.min(W, x1) - vx0;
+      if (vw > g.measureText(word).width + 16) { g.fillStyle = 'rgba(10, 10, 10, .82)'; g.fillText(word, vx0 + 7, Ba.y + Ba.h / 2 + 0.5); }
+      a = f;
+    }
+    g.restore();
+    // the shots: warm greys taking turns, the act's colour as a hairline on top, the current one outlined
+    const cur = shotAt(S.cur);
     for (let i = 0; i < S.shots.length; i++) {
       const s = S.shots[i]; if (s.to < f0 || s.from > f1) continue;
       const x0 = X(s.from), x1 = X(s.to + 1), w = Math.max(1, x1 - x0 - 1);
-      g.fillStyle = s.color; g.globalAlpha = i === S.sel ? 1 : i === S.hover ? 0.85 : 0.62;
-      g.beginPath(); g.roundRect(x0 + 0.5, SHOT_Y, w, SHOT_H, Math.min(5, w / 2)); g.fill();
-      g.globalAlpha = 1;
-      if (i === S.sel) { g.strokeStyle = S.loop ? accent : '#fff'; g.lineWidth = 1.5; g.stroke(); g.lineWidth = 1; }
-      if (w > 30) { g.save(); g.beginPath(); g.rect(x0 + 4, SHOT_Y, w - 8, SHOT_H); g.clip(); g.fillStyle = '#fff'; g.fillText(s.id, x0 + 7, SHOT_Y + 15); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText(w > 120 && s.what ? s.what : String(s.to - s.from + 1), x0 + 7, SHOT_Y + 31); g.restore(); }
+      g.fillStyle = i === cur ? '#3d3934' : i === S.hover ? '#37332f' : i % 2 ? '#302d2a' : '#282624';
+      rr(x0 + 0.5, Sh.y, w, Sh.h, 4); g.fill();
+      g.save(); rr(x0 + 0.5, Sh.y, w, Sh.h, 4); g.clip();
+      g.fillStyle = s.color; g.globalAlpha = 0.85; g.fillRect(x0, Sh.y, w + 1, 2); g.globalAlpha = 1;
+      if (w > 22) {
+        g.fillStyle = i === cur ? c.ivory : c.text2; g.font = `600 10.5px ${c.sans}`; g.fillText(s.id, x0 + 6, Sh.y + 11);
+        if (Sh.h >= 30 && w > 46) { g.fillStyle = c.dim; g.font = `10.5px ${c.sans}`; g.fillText(s.what || fmtLen((s.to - s.from + 1) / S.fps), x0 + 6, Sh.y + Sh.h - 10); }
+      }
+      g.restore();
+      if (i === S.sel || i === cur) { g.strokeStyle = i === S.sel && S.loop ? c.accent : c.ivory; g.globalAlpha = i === S.sel ? 1 : 0.8; g.lineWidth = 1.5; rr(x0 + 1.25, Sh.y + 0.75, w - 1.5, Sh.h - 1.5, 4); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; }
     }
-    // on-screen words, when the shot table lists them
-    if (S.texts.length) {
-      const ty = SHOT_Y + SHOT_H + 6;
+    // cue accents: small marks above the shots
+    g.fillStyle = 'rgba(236, 230, 220, .45)';
+    for (const f of S.accents) { const x = X(f); if (x < -6 || x > W + 6) continue; g.beginPath(); g.moveTo(x - 3, Sh.y - 4); g.lineTo(x + 3, Sh.y - 4); g.lineTo(x, Sh.y); g.fill(); }
+    // the words on screen
+    if (Wo.h) {
+      g.font = `9.5px ${c.sans}`;
       for (const t of S.texts) {
         if (t.to < f0 || t.from > f1) continue;
         const x0 = X(t.from), w = Math.max(2, X(t.to + 1) - x0 - 1);
-        g.fillStyle = '#c9b458'; g.globalAlpha = 0.75; g.beginPath(); g.roundRect(x0 + 0.5, ty, w, TEXT_H, 3); g.fill(); g.globalAlpha = 1;
-        if (w > 60) { g.save(); g.beginPath(); g.rect(x0 + 3, ty, w - 6, TEXT_H); g.clip(); g.fillStyle = '#1a1605'; g.fillText(t.str, x0 + 5, ty + TEXT_H / 2 + 0.5); g.restore(); }
+        g.fillStyle = 'rgba(236, 230, 220, .13)'; rr(x0 + 0.5, Wo.y, w, Wo.h, 3); g.fill();
+        if (w > 40) { g.save(); g.beginPath(); g.rect(x0 + 3, Wo.y, w - 6, Wo.h); g.clip(); g.fillStyle = 'rgba(236, 230, 220, .7)'; g.fillText(t.str, x0 + 5, Wo.y + Wo.h / 2 + 0.5); g.restore(); }
       }
     }
-    // accents
-    g.fillStyle = accent;
-    for (const f of S.accents) { const x = X(f); if (x < -6 || x > W + 6) continue; g.beginPath(); g.moveTo(x, SHOT_Y - 1); g.lineTo(x - 4, SHOT_Y - 7); g.lineTo(x + 4, SHOT_Y - 7); g.fill(); }
-    // notes
-    g.fillStyle = warn;
-    for (const n of S.notes) { const x = X(n.f + 0.5); if (x < -6 || x > W + 6) continue; g.beginPath(); g.moveTo(x, RULER - 1); g.lineTo(x - 4, RULER - 5); g.lineTo(x, RULER - 9); g.lineTo(x + 4, RULER - 5); g.fill(); }
-    // waveform of the film's sound
-    const WY = waveY(), wh = H - WY - 8, mid = WY + wh / 2;
-    g.strokeStyle = line; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(W, mid + 0.5); g.stroke();
-    if (S.wave && S.wave.n && wh > 8) {
+    // the sound
+    const mid = Wv.y + Wv.h / 2;
+    g.fillStyle = 'rgba(255, 246, 232, .075)'; g.fillRect(0, Math.round(mid), W, 1);
+    if (S.wave && S.wave.n && Wv.h > 8) {
       const n = S.wave.n, pk = S.wave.peaks, total = S.wave.seconds * S.fps;
-      g.fillStyle = '#6b7a99';
+      g.fillStyle = 'rgba(178, 170, 160, .5)';
       for (let x = 0; x < W; x++) {
         const a = Math.floor((F(x) / total) * n), b = Math.max(a + 1, Math.floor((F(x + 1) / total) * n));
         if (a >= n || b <= 0) continue;
         let m = 0; for (let k = Math.max(0, a); k < Math.min(n, b); k++) if (pk[k] > m) m = pk[k];
-        const h = Math.max(1, (m / 255) * (wh / 2)); g.fillRect(x, mid - h, 1, h * 2);
+        const h = Math.max(0.5, (m / 255) * (Wv.h / 2)); g.fillRect(x, mid - h, 1, h * 2);
       }
     }
-    // playhead
+    // outside in to out: dimmed; the two lines and the two handles
+    S.hIn = S.hOut = null;
+    if (hasIO) {
+      const xa = X(ia), xb = X(ib + 1);
+      g.fillStyle = 'rgba(5, 5, 5, .45)';
+      if (xa > 0) g.fillRect(0, Ba.y, xa, bottom - Ba.y);
+      if (xb < W) g.fillRect(xb, Ba.y, W - xb, bottom - Ba.y);
+      g.fillStyle = 'rgba(236, 230, 220, .5)';
+      if (S.in != null) g.fillRect(Math.round(xa), Ru.y, 1, bottom - Ru.y);
+      if (S.out != null) g.fillRect(Math.round(xb), Ru.y, 1, bottom - Ru.y);
+      g.font = `700 10px ${c.sans}`; g.textAlign = 'center';
+      const tab = (x, label, left) => { const w = 17, h = Ru.h - 8, tx = left ? x : x - w; g.fillStyle = c.ivory; g.beginPath(); g.roundRect(tx, Ru.y + 4, w, h, left ? [2, 6, 6, 2] : [6, 2, 2, 6]); g.fill(); g.fillStyle = '#0c0b0a'; g.fillText(label, tx + w / 2, Ru.y + 4 + h / 2 + 0.5); return { x: tx, w }; };
+      if (S.in != null && xa > -20 && xa < W + 20) S.hIn = tab(xa, '入', true);
+      if (S.out != null && xb > -20 && xb < W + 20) S.hOut = tab(xb, '出', false);
+      g.textAlign = 'left';
+    }
+    // the notes, numbered, along the ruler's lower edge
+    S.noteHits = [];
+    g.font = `700 9px ${c.sans}`; g.textAlign = 'center';
+    S.notes.forEach((n, i) => {
+      const x = X(n.f + 0.5); if (x < -8 || x > W + 8) return;
+      const y = Ru.y + Ru.h - 7;
+      g.beginPath(); g.arc(x, y, 6.5, 0, Math.PI * 2); g.fillStyle = '#0f0e0d'; g.fill();
+      g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fillStyle = c.accent; g.fill();
+      g.fillStyle = c.ink; g.fillText(String(i + 1), x, y + 0.5);
+      S.noteHits.push({ x, i });
+    });
+    g.textAlign = 'left';
+    // the playhead: a line through the lanes, its frame number on the ruler
     const px = Math.round(X(S.cur + 0.5)) + 0.5;
     if (px >= -1 && px <= W + 1) {
-      g.strokeStyle = accent; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, 0); g.lineTo(px, H); g.stroke(); g.lineWidth = 1;
-      const lab = String(S.cur), lw = g.measureText(lab).width + 10, lx = clamp(px - lw / 2, 0, W - lw);
-      g.fillStyle = accent; g.beginPath(); g.roundRect(lx, RULER - 16, lw, 15, 3); g.fill();
-      g.fillStyle = '#150805'; g.fillText(lab, lx + 5, RULER - 8);
+      g.strokeStyle = c.accent; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, Ru.y); g.lineTo(px, bottom); g.stroke(); g.lineWidth = 1;
+      g.font = `700 10.5px ${c.sans}`;
+      const lab = String(S.cur), lw = g.measureText(lab).width + 12, lx = clamp(px - lw / 2, 0, W - lw), ly = Ru.y + 2;
+      g.fillStyle = c.accent; rr(lx, ly, lw, 15, 4); g.fill();
+      g.beginPath(); g.moveTo(px - 4, ly + 15); g.lineTo(px + 4, ly + 15); g.lineTo(px, ly + 19); g.fill();
+      g.fillStyle = c.ink; g.fillText(lab, lx + 6, ly + 8);
     }
+    // the whole film: its render state, the stretch in view, the playhead
+    g.fillStyle = 'rgba(255, 255, 255, .035)'; rr(0, Ov.y, W, Ov.h, Ov.h / 2); g.fill();
+    const ox = (f) => 6 + (f / S.frames) * (W - 12), my = Math.round(Ov.y + Ov.h / 2) - 1;
+    for (let a = 0, f = 1, step = Math.max(1, Math.floor(S.frames / (W - 12))); a < S.frames; f += step) {
+      if (f < S.frames && st(f) === st(a)) continue;
+      const b = Math.min(f, S.frames); g.fillStyle = c.band[st(a)]; g.globalAlpha = 0.75; g.fillRect(ox(a), my, Math.max(1, ox(b) - ox(a)), 2); g.globalAlpha = 1;
+      a = b;
+    }
+    const vx = (S.scroll / S.frames) * W, vw = Math.max(10, (W / S.ppf / S.frames) * W);
+    if (vw < W - 2) { g.fillStyle = 'rgba(236, 230, 220, .06)'; g.strokeStyle = 'rgba(236, 230, 220, .32)'; rr(clamp(vx, 0, W - vw) + 0.5, Ov.y + 0.5, vw - 1, Ov.h - 1, Ov.h / 2); g.fill(); g.stroke(); }
+    for (const n of S.notes) { g.fillStyle = c.accent; g.fillRect(Math.round(ox(n.f)), Ov.y + 2, 1, Ov.h - 4); }
+    g.fillStyle = c.accent; g.fillRect(Math.round(ox(S.cur + 0.5)) - 1, Ov.y - 1, 2, Ov.h + 2);
   }
 
   const local = (e) => { const r = tl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  tl.addEventListener('pointerdown', (e) => { const { x } = local(e); tl.setPointerCapture(e.pointerId); S.drag = true; pause(); const f = clamp(Math.floor(F(x)), 0, S.frames - 1); if (S.loop && S.in == null && S.out == null) { S.sel = shotAt(f); shotInfo(); status(); } seek(f); });
+  const onHandle = (x, y) => { if (!LN.ruler || y > LN.ruler.y + LN.ruler.h + 2) return null; const near = (h) => h && x >= h.x - 4 && x <= h.x + h.w + 4; return near(S.hIn) ? 'in' : near(S.hOut) ? 'out' : null; };
+  const onOver = (y) => !!LN.over && y >= LN.over.y - 3;
+  const onNote = (x, y) => { if (!LN.ruler || y < LN.ruler.y + LN.ruler.h - 15 || y > LN.ruler.y + LN.ruler.h + 1) return -1; for (const h of S.noteHits) if (Math.abs(x - h.x) <= 7) return h.i; return -1; };
+  const overFrame = (x) => ((x - 6) / Math.max(1, S.cssW - 12)) * S.frames;
+  tl.addEventListener('pointerdown', (e) => {
+    if (!S.frames) return;
+    const { x, y } = local(e); tl.setPointerCapture(e.pointerId);
+    if (onOver(y)) {                                     // the whole-film strip: drag the stretch in view; a press outside it centres it there
+      const span = S.cssW / S.ppf, fr = overFrame(x);
+      if (fr < S.scroll || fr > S.scroll + span) S.scroll = clampScroll(fr - span / 2);
+      S.ovDrag = { x0: x, s0: S.scroll }; draw(); return;
+    }
+    const io = onHandle(x, y); if (io) { S.dragIO = io; pause(); return; }
+    const ni = onNote(x, y); if (ni >= 0) { pause(); seek(S.notes[ni].f); return; }
+    S.drag = true; pause(); const f = clamp(Math.floor(F(x)), 0, S.frames - 1); if (S.loop && S.in == null && S.out == null) { S.sel = shotAt(f); shotInfo(); status(); } seek(f);
+  });
   tl.addEventListener('pointermove', (e) => {
+    if (!S.frames) return;
     const { x, y } = local(e), f = clamp(Math.floor(F(x)), 0, Math.max(0, S.frames - 1));
+    if (S.ovDrag) { S.scroll = clampScroll(S.ovDrag.s0 + ((x - S.ovDrag.x0) / Math.max(1, S.cssW - 12)) * S.frames); draw(); return; }
+    if (S.dragIO) {
+      const g0 = clamp(Math.round(F(x)), 0, S.frames);
+      if (S.dragIO === 'in') S.in = clamp(g0, 0, S.out != null ? S.out : S.frames - 1);
+      else S.out = clamp(g0 - 1, S.in != null ? S.in : 0, S.frames - 1);
+      ioText(); status(); draw(); return;
+    }
     if (S.drag) seek(f);
-    const h = y >= SHOT_Y && y <= SHOT_Y + SHOT_H ? shotAt(f) : -1;
+    tl.className = onHandle(x, y) ? 'grab' : onOver(y) ? 'pan' : '';
+    const h = LN.shot && y >= LN.shot.y && y <= LN.shot.y + LN.shot.h ? shotAt(f) : -1;
     if (h !== S.hover) { S.hover = h; draw(); }
-    const tip = $('tip'), i = shotAt(f), s = st(f); tip.hidden = false;
-    tip.textContent = `帧 ${f} · ${fmtT(f / S.fps)}${i >= 0 ? ' · ' + S.shots[i].id + (S.shots[i].what ? ' · ' + S.shots[i].what : '') : ''} · ${s === 2 ? '渲过' : s === 1 ? '渲过，之后文件改过' : '没渲'}`;
+    const tip = $('tip');
+    if (onOver(y)) { tip.hidden = true; return; }
+    const ni = onNote(x, y), i = shotAt(f), s = st(f); tip.hidden = false;
+    tip.textContent = ni >= 0 ? `批注 ${ni + 1} · ${S.notes[ni].text || '（没写字）'}` : onHandle(x, y) ? '拖动可以改入点出点'
+      : `第 ${f} 帧 · ${fmtT(f / S.fps)}${i >= 0 ? ' · ' + S.shots[i].id + (S.shots[i].what ? ' · ' + S.shots[i].what : '') : ''} · ${BAND_WORD[s]}`;
     tip.style.left = clamp(x + 12, 0, S.cssW - tip.offsetWidth - 4) + 'px';
   });
-  const endDrag = () => { if (!S.drag) return; S.drag = false; present(); };
+  const endDrag = () => {
+    if (S.dragIO) { S.dragIO = null; marked(); return; }
+    if (S.ovDrag) { S.ovDrag = null; return; }
+    if (!S.drag) return; S.drag = false; present();
+  };
   tl.addEventListener('pointerup', endDrag); tl.addEventListener('pointercancel', endDrag);
-  tl.addEventListener('pointerleave', () => { $('tip').hidden = true; if (S.hover !== -1) { S.hover = -1; draw(); } });
-  tl.addEventListener('dblclick', (e) => { const i = shotAt(clamp(Math.floor(F(local(e).x)), 0, S.frames - 1)); if (i >= 0) { S.in = S.out = null; ioText(); S.sel = i; setLoop(true); seek(S.shots[i].from); } });
+  tl.addEventListener('pointerleave', () => { $('tip').hidden = true; tl.className = ''; if (S.hover !== -1) { S.hover = -1; draw(); } });
+  tl.addEventListener('dblclick', (e) => { const { x, y } = local(e); if (onOver(y) || onHandle(x, y)) return; const i = shotAt(clamp(Math.floor(F(x)), 0, S.frames - 1)); if (i >= 0) { S.in = S.out = null; ioText(); S.sel = i; setLoop(true); seek(S.shots[i].from); } });
   tl.addEventListener('wheel', (e) => {
     e.preventDefault();
     const { x } = local(e);
@@ -980,6 +1202,10 @@
     liveNow: () => ({ at: L.at, atLite: L.atLite, lite: L.lite, state: L.state }),
     liveMode: () => new Promise((res) => { const id = ++askId; asked.set(id, (m) => res({ mode: m.mode, lite: L.lite, atLite: L.atLite, at: L.at })); post({ t3: 'time', id }); setTimeout(() => { if (asked.delete(id)) res(null); }, 3000); }),
     addNote: (n) => { S.notes.push(n); S.notes.sort((a, b) => a.f - b.f); saveNotes(); },
+    /** 「改了就自动重渲」 on or off for this visit (the client's own choice in localStorage is left alone) */
+    /** milliseconds one drawing of the timeline takes (n drawings, averaged) */
+    drawCost: (n = 50) => { const t0 = performance.now(); for (let i = 0; i < n; i++) draw(); return +((performance.now() - t0) / n).toFixed(3); },
+    setAuto: (on) => { S.auto = !!on; K.autoHold = -1; side(); status(); autoRender(); }, autoRendering: () => R.auto,
     clearNotes: () => { S.notes = []; saveNotes(); },
     /** the send dialog as it stands: for the send test */
     sendState: () => ({ open: M.open, busy: M.busy, done: M.done, key: M.key, picked: M.picked, info: M.info, last: M.last, okDisabled: $('dlg-ok').disabled, okText: $('dlg-ok').textContent,
@@ -992,6 +1218,7 @@
     forget: () => { try { localStorage.removeItem(memKey()); } catch { /* private mode */ } },
   };
 
+  ioText(); renderNotes(); status();
   // ------------------------------------------------------------------ boot
   // the film's page goes under this server's other local name (see the header)
   L.origin = `${location.protocol}//${location.hostname === 'localhost' ? '127.0.0.1' : 'localhost'}:${location.port}`;

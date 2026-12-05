@@ -22,7 +22,7 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 | 用户输入 | 路由动作 |
 |---|---|
 | `/chiaki setup`、`/Chiaki 检查依赖`、`/chiaki doctor` 或 `$chiaki 检查依赖` | **0. 交互式依赖体检与安装向导（先查 → 问需求与安装路径 → 一键配置）** |
-| `/chiaki`、`$chiaki`、`/chiaki new <想法>` 或直接粘贴填好的需求表 | **1. 开新片（先问本期额度档位 `Lite`/`Pro`/`Ultra` → 自动匹配精简/满血流程）** |
+| `/chiaki`、`$chiaki`、`/chiaki new <想法>` 或直接用一段话写需求 | **1. 开新片（先问本期额度档位 `Lite`/`Pro`/`Ultra` → 自动匹配精简/满血流程）** |
 | `/chiaki tier [lite\|pro\|ultra]` | **1b. 查看或切换默认推荐额度档位（`memory.py tier`）** |
 | `/chiaki art <项目路径>` | **2. 多源出图、在线质感层/实拍层挑拣下载与验收（`art_gen.py` + `media_lib.py`）** |
 | `/chiaki fonts [关键词 / 项目路径]` | **3. 选字、测缺字与本地打包** |
@@ -46,7 +46,7 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 2. **向用户确认三件事**（若核心依赖已全绿且 `studio_memory.initialized` 为 `true`，直接告知已就绪无需配置；否则把未配项一次问清）：
    - **① 需要哪一档功能？**
      - **`2d`（2D 动效 + 人音分离卡点版）**：核心渲染/字体/音效依赖（`requirements.txt`）+ **人声/伴奏分离与逐字对齐工具（`audio-separator` + `faster-whisper`，自动适配 N 卡 CUDA；如只需 ~180 MB 极简纯 2D 可加 `--no-stems` 跳过）**；
-     - **`3d`（2D + 人音分离 + Blender 3D / MCP 旗舰版）**：以上全部 + 绑定 Blender 路径（`CHIAKI_BLENDER`）+ 免费 3D 素材缓存（`CHIAKI_ASSETS3D`）+ 自动把零依赖 `scripts/blender/mcp_bridge.py` 接入当前 AI 客户端（Antigravity / Codex / Claude Code）；
+     - **`3d`（2D + 人音分离 + Blender 3D / MCP 旗舰版）**：装的包和 `2d` 一样；选它就接着问三件 3D 的事：Blender 路径（`--blender`，记成 `CHIAKI_BLENDER`）、免费 3D 素材缓存目录（`--assets3d`，记成 `CHIAKI_ASSETS3D`）、要不要把零依赖 `scripts/blender/mcp_bridge.py` 接入当前 AI 客户端（`--wire-mcp`：Antigravity / Codex / Claude Code）。这三个选项哪一档都能加；
      - **`full`（全功能满血版）**：以上全部 + PyTorch 视觉依赖（`vision/cutout.py` MIT 2K 抠图、`vision/part_cutout.py` 二次元 19 部位精拆与 `vision/depth.py` 深度图）。
    - **② 想安装/存放到哪个目录或盘符？**
      - Python 虚拟环境路径（例如默认 `<SKILL_DIR>/.venv`，或指定非 C 盘目录如 `D:\AI\chiaki-venv`；也可选择直接装入当前 Python）；
@@ -63,12 +63,12 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
    - 装完自动用目标 Python 重跑 `doctor.py`，把最终全绿验收报告发给用户。
 
 ### 1. 开新片（额度自适应三档流：`new` 或直接写需求）
-1. **环境体检 & 必问「本期额度档位」**：跑 `python -X utf8 "<SKILL_DIR>/scripts/doctor.py" --json`；若用户未在首句/需求表里显式指定档位，**每次开新片先用极简单选询问本期额度档位**（默认高亮 `studio_memory.quota_tier` 上次选择，向 Pro 用户推荐 **`Pro` 均衡主力流**），选定后用 `memory.py tier <lite|pro|ultra>` 记住下次默认项：
+1. **环境体检 & 必问「本期额度档位」**：跑 `python -X utf8 "<SKILL_DIR>/scripts/doctor.py" --json`；若用户没在需求里写明档位，**每次开新片先用极简单选询问本期额度档位**（默认高亮 `studio_memory.quota_tier` 上次选择，向 Pro 用户推荐 **`Pro` 均衡主力流**），选定后用 `memory.py tier <lite|pro|ultra>` 记住下次默认项：
    - **`Lite` 极简省额流**（省 ~85% · 4 幕约 6–8 代理 · 一律 Pro，仅过渡幕可用 Flash）：主线程 2 个 3 行方向秒选 → 1 幕 1 全栈单画布（搭片一律 Pro，本档过渡幕可用 Flash）→ 成曲主线程脚本直出母带 → 直出 V1 带声片 → 1 名只读 Pro 综合审片评分 → 原代理热修 1 轮 → 重渲定稿；
    - **`Pro` 均衡主力流（推荐 Pro / Plus）**（省 ~70–75% · 4 幕约 10–14 代理 · QC 和成曲母带用 Flash，其余用 Pro）：主线程 2–3 个跨幕方向简案拍板 → 中长片先打穿 10–16 s 样板 → 1 幕 1 全栈单画布（按需挂 Pro 3D 师）→ 声音师出 `-14 LUFS` 母带（成曲脚本母带 Flash，原创配乐 Pro）→ 合并 Stage 9+11（直出 V1 后 1 名只读 Pro 独立 7 维评委 → 原代理热修 1 轮 → 1 名只读 Flash QC → 重渲 2K FLAC）；
    - **`Ultra` 满血旗舰流**（Max / Ultra · 4 幕约 50–70 代理 · QC 和成曲母带用 Flash，其余用 Pro）：完整 13 步（每幕 3 路盲写提案会 + 三工种分拆 + Dailies + Stage 9 三视角三复核 + Stage 11–13 独立评分与多轮精修）。
-   - 若 `studio_memory.initialized` 为 `false` 且需求表未填记忆开关，顺带问一次 `ask`/`auto`/`off` 并落盘。补齐主题、幕数、时长、FPS（24/30）、音乐、**音效策略**（`pure_song` / `full_sfx`）、出图路线、**3D 引擎规格**并一行汇报；**只要用户提供了外部音乐文件，开剪写分镜前第一件事先跑 `scripts/stem_sync.py <audio> --out <proj>/work/stems --fps <FPS> [--whisper --lyrics <txt>]`** 自动判别有无唱词并拆双轨（检出人声走纯伴奏测鼓+纯干声锁字，纯器乐自动跳过干声图与 Whisper）。
-2. **开工前一行报预算**：按所选档位写明预计子代理总数、Pro / Flash 分工与总耗时（如：`Pro 均衡档 · 预计 12 代理（QC 和成曲母带用 Flash，其余用 Pro）`）。
+   - 若 `studio_memory.initialized` 为 `false` 且用户没说记忆开关，顺带问一次 `ask`/`auto`/`off` 并落盘。补齐主题、幕数、时长、FPS（24/30）、音乐、**音效策略**（`pure_song` / `full_sfx`）、出图路线、**3D 引擎规格**并一行汇报；**只要用户提供了外部音乐文件，开剪写分镜前第一件事先跑 `scripts/stem_sync.py <audio> --out <proj>/work/stems --fps <FPS> [--whisper --lyrics <txt>]`** 自动判别有无唱词并拆双轨（检出人声走纯伴奏测鼓+纯干声锁字，纯器乐自动跳过干声图与 Whisper）。
+2. **开工前一行报预算**：按所选档位写明预计子代理总数、Pro / Flash 分工和每条线要跑到的过关线，不报时间（不按时间跑，见 `references/production.md` §6a；如：`Pro 均衡档 · 预计 12 代理（QC 和成曲母带用 Flash，其余用 Pro）· 搭片过 Gate B1，评分每维 ≥ 8`）。
 3. **提案定方向**：
    - **`Lite` / `Pro`**：总导演（主线程）查 `memory.py context --stage pitch` 防撞型后，直接给出 **2（Lite）或 2–3（Pro）套紧凑跨幕方向简案**（媒介、色板、核心母题、字体，不撞型）让用户直接拍板（`0` 提案子代理）；
    - **`Ultra`**：跑 `<SKILL_DIR>/assets/workflows_agy/pitch.py`（或 `pitch.js`）每幕 3 路盲写 → 创意总监 → 执行制片。
@@ -82,7 +82,7 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 9. **终审、一版渲染与独立评分精修闭环**：
    - **`Lite` / `Pro`（合并 Stage 9+11）**：直接经 `run_queue.py web` 渲染带声一版 `out/film_v1.mp4` → 运行 `polish_rerender.py` / `.js`（`tier="lite"|"pro"`）：**1 名物理只读 Pro 独立评分审片员**直看带声片出 7 维分与帧级问题单 → **优先向原制作代理发消息热修 1 轮**（或 Pro 修改员）→ `Pro` 跑 1 名只读 Flash QC 复验（`Lite` 静态 lint + 抽帧确认后跳过独立 QC）；
    - **`Ultra`**：先跑 `review_fix`（三视角+三复核+修+QC）→ 渲 V1 → 再跑 `polish_rerender`（独立 7 维评委 → 修改员 → QC）。
-10. **重渲染定稿 & Gate B2 交付 + 必发偏好复盘卡**：升渲 1080p Web + 2K `--2k`（纹理片带 `--grain`）+ 48 kHz FLAC 母版，过 Gate B2 并附开源鸣谢；只要 `memory.mode` 非 `off`/`readonly`，**必须**运行 `memory.py draft-card` 把「🧠 下支片想怎么更合你胃口？」附在最终交付消息末尾。
+10. **重渲染定稿 & Gate B2 交付 + 必发偏好复盘卡**：用 `scripts/deliver.mjs` 一条命令出终版（经 `run_queue.py web --lane delivery`：2K 母版带 48 kHz FLAC、投稿版、720p 手机版、拼图和交付报告，没有 1080p；纹理片在任务文件里写 `"grain": true`），过 Gate B2 并附开源鸣谢；只要 `memory.mode` 非 `off`/`readonly`，**必须**运行 `memory.py draft-card` 把「🧠 下支片想怎么更合你胃口？」附在最终交付消息末尾。
 
 ### 1b. 查看或切换默认额度档位（`tier`）
 - 查看当前默认档位：`python -X utf8 "<SKILL_DIR>/scripts/memory.py" status`
@@ -117,7 +117,7 @@ description: Chiaki's-video-skill 统一快捷入口（/chiaki、/Chiaki 与 Cod
 1. 独立 **声音设计师**（成曲脚本母带 Flash，原创配乐 Pro）产出 `-14 LUFS` `work/master.wav`。
 2. 经 `run_queue.py web` 渲染 V1 带声全片 `out/film_v1.mp4`。
 3. 运行 `polish_rerender.py` / `polish_rerender.js`：独立 7 维评分（Pro）→ 若有扣分则定向修一轮（Pro）→ 质检（Flash）。
-4. 重渲染 1080p + 2K (`--2k`) + 48 kHz FLAC 母版，复评确认全维 ≥ 8，过 Gate B2，附 `fonts.py credits`、`media_lib.py credits` 与 `assets3d.py credits` 交付。
+4. 用 `scripts/deliver.mjs` 出终版（2K 母版带 48 kHz FLAC、投稿版、720p 手机版、拼图和交付报告；`references/production.md`「Framework tools」），复评确认全维 ≥ 8，过 Gate B2，附 `fonts.py credits`、`media_lib.py credits` 与 `assets3d.py credits` 交付。
 5. **必发偏好复盘卡（Gate B2 第 6 项）**：若 `memory.mode` 非 `off`/`readonly`，写出 `work/memory_proposal.json` 并运行 `python -X utf8 "<SKILL_DIR>/scripts/memory.py" draft-card --proposal work/memory_proposal.json`，将「🧠 下支片想怎么更合你胃口？」3 条偏好提问与候选沉淀卡直接附在最终交付消息末尾（用户回复确认后执行 `memory.py apply work/memory_proposal.json --confirm` 或 `add-pref`）。
 
 ### 8. 巡检（`status`）

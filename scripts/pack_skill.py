@@ -2,6 +2,10 @@
 
 Usage:
   python -X utf8 scripts/pack_skill.py [out.skill]          # default: ../Chiaki's-video-skill.skill
+  python -X utf8 scripts/pack_skill.py -h | --help          # this text; nothing is written
+
+The one argument is the output file name. Any argument that starts with "-" is refused before anything is
+written ("--help" used to come out as an 80 MB package named --help).
 
 One package, the whole skill. The lite package (<= 200 files, for platforms that cap an upload) was retired in
 v2.0.0: the Studio, the 3D libraries and the tools no longer fit under that cap.
@@ -39,8 +43,16 @@ def should_include(rel: str) -> bool:
 
 def main():
     args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__.strip())
+        return
     if "--lite" in args:
         sys.exit("pack_skill.py: the lite package was retired in v2.0.0; run it without --lite for the one package")
+    flags = [a for a in args if a.startswith("-")]
+    if flags:
+        sys.exit(f"pack_skill.py: unknown option {flags[0]!r}; nothing written (the one argument is the output file name)")
+    if len(args) > 1:
+        sys.exit(f"pack_skill.py: one output file name expected, got {len(args)} arguments; nothing written")
     out = Path(args[0]) if args else ROOT.parent / "Chiaki's-video-skill.skill"
     out = out.resolve()
     prefix = "Chiaki's-video-skill"
