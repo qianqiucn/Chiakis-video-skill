@@ -295,6 +295,14 @@ def baseline(sim: Sim):
         sim.expect("mailbox.mjs" in texts, f"{host}: the installed text tells the agent how review notes arrive (the mailbox)", kind="FAIL")
         left = [str(p.relative_to(spot)) for p in spot.rglob("*.md") if "<SKILL_DIR>" in p.read_text(encoding="utf-8", errors="replace")]
         sim.expect(not left, f"{host}: no <SKILL_DIR> placeholder left" + (f" (in {left[:3]})" if left else ""), kind="WARN")
+    for role, tools in {
+        "builder": "Read, Glob, Grep, Write, Edit, Bash",
+        "reviewer": "Read, Glob, Grep, Bash",
+        "writer": "Read, Glob, Grep, Write, Edit",
+    }.items():
+        agent = sim.home / ".claude" / "agents" / f"chiaki-{role}.md"
+        sim.expect(agent.is_file() and f"tools: {tools}" in agent.read_text(encoding="utf-8").splitlines(),
+                   f"claude: chiaki-{role} installed with its Claude Code tools")
     # 4. the README's first commands
     r = sim.run("motion_lint on the starter template (README quickstart)", ["node", sk / "scripts" / "motion_lint.mjs", sk / "assets" / "template" / "index.html"])
     sim.expect(r["rc"] == 0, "the starter template lints clean")
