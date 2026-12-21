@@ -7,7 +7,7 @@ other installed video skills.
 Usage:
   python -X utf8 scripts/install.py --target antigravity     # ~/.gemini/config/plugins/chiakis-video-skill (/chiaki)
   python -X utf8 scripts/install.py --target codex           # ~/.codex/skills/chiakis-video-skill + chiaki ($chiaki)
-  python -X utf8 scripts/install.py --target claude          # ~/.claude/skills/chiakis-video-skill + commands/chiaki.md (/chiaki)
+  python -X utf8 scripts/install.py --target claude          # ~/.claude/skills/chiakis-video-skill + commands/chiaki.md + agents/chiaki-*.md
   python -X utf8 scripts/install.py --target all             # install for Antigravity + Codex + Claude Code
   python -X utf8 scripts/install.py --target codex --dry-run # preview actions without touching disk
 """
@@ -152,24 +152,46 @@ def install_codex(dest_override: str | None, dry: bool):
     print(f"     Skill:   {skill_dir / 'SKILL.md'}")
 
 
+CLAUDE_TOOLS = {
+    "read_file": "Read, Glob, Grep",
+    "write_file": "Write",
+    "edit_file": "Edit",
+    "run_command": "Bash",
+}
+
+
+def render_claude_agent(src: Path) -> str:
+    # Only translate the tools list in the bundled frontmatter. Keep the role prompt intact.
+    head, rest = src.read_text(encoding="utf-8").split("\ntools: [", 1)
+    names, tail = rest.split("]", 1)
+    tools = ", ".join(CLAUDE_TOOLS[name.strip()] for name in names.split(","))
+    return f"{head}\ntools: {tools}{tail}"
+
+
 def install_claude(dest_override: str | None, dry: bool):
     base = Path(dest_override).resolve() if dest_override else (Path.home() / ".claude").resolve()
     skill_dir = base / "skills" / SKILL_SLUG
     cmd_file = base / "commands" / "chiaki.md"
+    agents_dir = base / "agents"
 
     if dry:
         print(f"[DRY RUN] Claude Code -> {base}")
         print(f"  - Command /chiaki: {cmd_file}")
         print(f"  - Core skill:      {skill_dir / 'SKILL.md'}")
+        print(f"  - Agents:          {agents_dir / 'chiaki-*.md'}")
         return
 
     copy_skill_payload(skill_dir)
     cmd_file.parent.mkdir(parents=True, exist_ok=True)
     cmd_file.write_text(render_command(skill_dir, for_claude_cmd=True), encoding="utf-8", newline="\n")
+    agents_dir.mkdir(parents=True, exist_ok=True)
+    for src in sorted((ROOT / "agents").glob("chiaki-*.md")):
+        (agents_dir / src.name).write_text(render_claude_agent(src), encoding="utf-8", newline="\n")
 
     print(f"[OK] Installed Claude Code skill & /chiaki command (v{VERSION}) -> {base}")
     print(f"     Command: /chiaki ({cmd_file})")
     print(f"     Skill:   {skill_dir / 'SKILL.md'}")
+    print(f"     Agents:  {agents_dir / 'chiaki-*.md'}")
 
 
 def main() -> int:

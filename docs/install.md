@@ -12,12 +12,12 @@ cd Chiakis-video-skill
 python -X utf8 scripts/install.py --target claude
 ```
 
-- `--target claude`：Claude Code。技能装到 `~/.claude/skills/chiakis-video-skill/`，指令写到 `~/.claude/commands/chiaki.md`，入口是 `/chiaki`。
+- `--target claude`：Claude Code。技能装到 `~/.claude/skills/chiakis-video-skill/`，指令写到 `~/.claude/commands/chiaki.md`，入口是 `/chiaki`。安装器会把 `chiaki-builder.md`、`chiaki-reviewer.md` 和 `chiaki-writer.md` 写入 `~/.claude/agents/`，并换成 Claude Code 的工具名。装好后新开会话。审片代理没有 Write 和 Edit，仍可用 Bash 跑检查。Bash 能写文件，只读是审片工作要求。
 - `--target codex`：Codex。技能装到 `~/.codex/skills/chiakis-video-skill/`，指令装到 `~/.codex/skills/chiaki/`，入口是 `$chiaki`。
-- `--target antigravity`：Antigravity。装成插件 `~/.gemini/config/plugins/chiakis-video-skill/`（技能本体在它里面的 `skills/chiakis-video-skill/`），入口是 `/chiaki`。常驻规则、子代理定义和调用前的检查钩子只装给它。
+- `--target antigravity`：Antigravity。装成插件 `~/.gemini/config/plugins/chiakis-video-skill/`（技能本体在它里面的 `skills/chiakis-video-skill/`），入口是 `/chiaki`。子代理保留原工具名。常驻规则和调用前的检查钩子只装给它。
 - `--target all`：三个都装。不写 `--target` 时装的是 Antigravity，所以一定要写明。
 - `--dry-run`：只列出要写到哪里，不动磁盘，也不跑结尾的检查；这时技能那一行的标签是 `Core skill:`。
-- `--dest <folder>`：换一个安装位置，只对单个目标起作用；和 `--target all` 一起写时不报错，直接被忽略，三个应用照默认位置装。它会删东西，而且每个目标删的不一样：Antigravity 把这个文件夹整个删掉再重建，所以要给它一个专用的空文件夹；Codex 只动里面的 `chiakis-video-skill/` 和 `chiaki/`；Claude Code 只动里面的 `skills/chiakis-video-skill/` 和 `commands/chiaki.md`。
+- `--dest <folder>`：换一个安装位置，只对单个目标起作用；和 `--target all` 一起写时不报错，直接被忽略，三个应用照默认位置装。它会删东西，而且每个目标删的不一样：Antigravity 把这个文件夹整个删掉再重建，所以要给它一个专用的空文件夹；Codex 只动里面的 `chiakis-video-skill/` 和 `chiaki/`；Claude Code 重建 `skills/chiakis-video-skill/`，覆盖 `commands/chiaki.md` 和 `agents/` 下的上述三个同名文件，保留其余代理。
 - `--skip-doctor`：跳过安装结束时那一遍只读检查。
 
 安装器是复制，不是链接：每次运行先删掉这个应用上一次装的那份，再写入，最后跑一遍 `scripts/doctor.py`。装好之后，Agent 的工作手册是安装器在 `Skill:` 那一行打印的 `SKILL.md`。
@@ -29,7 +29,7 @@ python -X utf8 scripts/install.py --target claude
 ## 升级与卸载 Updating
 
 - **升级**：取到新版本（克隆的仓库里运行 `git pull`，或重新下载），把同一行安装命令再运行一次。依赖原先装在安装目录之外的，升级后 Agent 可能再问一次装到哪里（1.x 没有留下记录），答原来那个文件夹。
-- **卸载**：安装器没有卸载选项，删掉它写的东西就行。Claude Code 是 `~/.claude/skills/chiakis-video-skill/` 和 `~/.claude/commands/chiaki.md`；Codex 是 `~/.codex/skills/` 下的 `chiakis-video-skill/` 和 `chiaki/`；Antigravity 是 `~/.gemini/config/plugins/chiakis-video-skill/`。
+- **卸载**：安装器没有卸载选项，删掉它写的东西就行。Claude Code 是 `~/.claude/skills/chiakis-video-skill/`、`~/.claude/commands/chiaki.md` 及 `~/.claude/agents/` 下的上述三个文件；Codex 是 `~/.codex/skills/` 下的 `chiakis-video-skill/` 和 `chiaki/`；Antigravity 是 `~/.gemini/config/plugins/chiakis-video-skill/`。
 - **卸载时要另外删的**（装依赖时写在别处）：`--venv` 的那个文件夹、`~/.chiaki-studio/`（记忆、`env.json`，默认还有人声分离的模型）、默认在 `~/.cache/chiaki-video/` 的 3D 模型和素材缓存，以及 `setup_env.py` 写的环境变量和 `--wire-mcp` 加的 Blender MCP 配置。
 - **重装会清掉的**：安装目录里的一切。所以装依赖的那个文件夹（虚拟环境，下面的 `--venv`）要放在安装目录之外；Agent 问装到哪里时举的默认例子是安装目录里的 `.venv`，正好在里面，要换一个位置。下载到安装目录 `assets/fonts` 里的字体，重装后要再取一次。
 - **不受影响的**：`~/.chiaki-studio/`（工作室记忆，以及依赖装在哪个 Python 的记录）、你做过的工程文件夹。
