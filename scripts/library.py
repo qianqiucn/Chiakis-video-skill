@@ -160,7 +160,7 @@ def cmd_find(a):
     for pack, (root, d) in installed().items():
         for i in d["items"]:
             if a.kind and i["kind"] != a.kind: continue
-            s = 3 * len(q & grams(" ".join(i["tags"]))) + 2 * len(q & grams(i["title"])) + len(q & grams(i["use"])) - 2 * len(q & grams(i.get("avoid", "")))
+            s = 3 * len(q & grams(" ".join(i["tags"]))) + 2 * len(q & grams(i["title"])) + len(q & grams(i["use"])) + len(q & grams(d.get("title", ""))) - 2 * len(q & grams(i.get("avoid", "")))
             if s > 0: R.append((s, pack, root, i))
     R.sort(key=lambda r: -r[0]); R = R[:a.top]
     if a.json: return print(json.dumps([dict(i, pack=p, score=s, path=str(root / i["file"]), previewPath=str(root / i["preview"]) if i.get("preview") else None) for s, p, root, i in R], ensure_ascii=False, indent=1))
