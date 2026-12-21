@@ -107,33 +107,39 @@ export function take(project, me) {
 }
 function register(project, a) { ensure(project); put(path.join(sub(project, 'agents'), a.id + '.json'), { v: 1, host: os.hostname(), pid: process.pid, ...a, beat: nowIso() }); }
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'agent';
-const show = (lists) => lists.map((m, i) => `=== 剪辑台批注 ${i + 1}/${lists.length} · ${m.file} ===\n${m.text.trimEnd()}\n`).join('\n');
+const show = (lists) => lists.map((m, i) => `=== 审片室批注 ${i + 1}/${lists.length} · ${m.file} ===\n${m.text.trimEnd()}\n`).join('\n');
 
 // ------------------------------------------------------------------ opening the Studio for the client
+// Which Studio this is. Another copy of the Studio can run beside it, on the same
+// project even: it answers /api/ping with { studio: true }, this one with { room: ROOM } and never `studio`, so each
+// takes the other for "something else on that port"; and their ports never meet (that one: 4200-4918 for a folder,
+// 4173 for its list; this one: 5300-6018, 5188).
+export const ROOM = 'chiaki-video';
 /** a folder's own Studio port: the same folder always gets the same one (the server starts there, or just above) */
 export function portOf(folder) {
   const h = crypto.createHash('sha1').update(path.resolve(folder).replace(/\\/g, '/').toLowerCase()).digest();
-  return 4200 + (h.readUInt32BE(0) % 700);
+  return 5300 + (h.readUInt32BE(0) % 700);
 }
 const ping = async (port) => { try { const r = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(800) }); return r.ok ? await r.json() : { other: true }; } catch (e) { return e && e.name === 'TimeoutError' ? { other: true } : null; } };
 function openUrl(url) {
   const [bin, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try { const c = spawn(bin, args, { stdio: 'ignore', detached: true, windowsHide: true }); c.on('error', () => {}); c.unref(); } catch { /* the address is printed */ }
 }
-/** Put this project's Studio on the client's screen. A Studio already serving the folder is left as it is, whatever
- *  copy of the skill started it: the browser is opened on it, unless a Studio page is open there already. Otherwise
+/** Put this project's Studio on the client's screen. A Studio of this kind (ROOM) already serving the folder is left as
+ *  it is, whatever copy of the skill started it: the browser is opened on it, unless a Studio page is open there
+ *  already (another copy on the same folder is another kind: it is left alone and not used). Otherwise
  *  the server is started on its own, so that it outlives this command (a background command gets stopped from
  *  outside; the client's Studio must not go with it). Resolves { port, started, pageOpen }. */
 export async function openStudio(project, { browser = true } = {}) {
   const root = path.resolve(project), want = root.split(path.sep).join('/').toLowerCase();
-  const find = async () => { for (let port = portOf(root), i = 0; i < 20; i++, port++) { const who = await ping(port); if (!who) return null; if (who.studio && who.root && who.root.toLowerCase() === want) return { port, who }; } return null; };
+  const find = async () => { for (let port = portOf(root), i = 0; i < 20; i++, port++) { const who = await ping(port); if (!who) return null; if (who.room === ROOM && who.root && who.root.toLowerCase() === want) return { port, who }; } return null; };
   const up = await find();
   if (up) { if (browser && !up.who.page) openUrl(`http://localhost:${up.port}/`); return { port: up.port, started: false, pageOpen: !!up.who.page }; }
   const server = path.join(path.dirname(fileURLToPath(import.meta.url)), 'server.mjs');
   const args = [server, '--project', root, ...(browser ? ['--open'] : ['--no-browser'])];
   // Windows: through `start`, so the server is not a child of this command; elsewhere a detached process of its own session
   const c = process.platform === 'win32'
-    ? spawn('cmd', ['/c', 'start', 'T3 Studio', '/min', process.execPath, ...args], { stdio: 'ignore', windowsHide: true })
+    ? spawn('cmd', ['/c', 'start', 'Chiaki Studio', '/min', process.execPath, ...args], { stdio: 'ignore', windowsHide: true })
     : spawn(process.execPath, args, { stdio: 'ignore', detached: true });
   c.on('error', () => {}); c.unref();
   for (let t = 0; t < 60; t++) { await sleep(150); const now = await find(); if (now) return { port: now.port, started: true, pageOpen: false }; }
@@ -157,10 +163,10 @@ async function describeStudio(project, o) {
     for (const p of await get('/api/projects')) {
       const d = await get('/api/project?id=' + encodeURIComponent(p.id)), pv = d.preview, sh = d.shots;
       console.log(pv ? `preview of ${d.page}: ${pv.file}${pv.changed && pv.changed.length ? ` (${pv.changed.length}${pv.changed.length >= 40 ? '+' : ''} project files changed since it was rendered: render it again before the client looks)` : ' (up to date)'}`
-        : `preview of ${d.page}: none. The client can still play it (the page draws while it plays, skipping frames where it is heavy) and can render it inside the Studio; rendering one ahead with preview.mjs into out/preview/ lets it play smoothly from the first click`);
+        : `preview of ${d.page}: none. The client can still play it (the page draws while it plays, skipping frames where it is heavy) and can render it inside the Studio; rendering the whole film ahead with "cut.py preview <project> <name>" lets it play smoothly from the first click`);
       const n = sh && sh.data && Array.isArray(sh.data.shots) ? sh.data.shots.length : 0;
       console.log(n ? `shots of ${d.page}: ${n} (${sh.file})`
-        : `shots of ${d.page}: ${!sh ? 'no shot table' : sh.sample ? "the template's sample, not the film's (" + sh.file + ')' : sh.error ? 'unreadable (' + sh.file + ')' : 'an empty table (' + sh.file + ')'}. The Studio cuts its timeline at the cues meanwhile; the film's shot table is written into shots.js beside the page when the storyboard is built (SKILL.md «Scaffold»), and shots_check.mjs must pass it`);
+        : `shots of ${d.page}: ${!sh ? 'no shot table' : sh.sample ? "the template's sample, not the film's (" + sh.file + ')' : sh.error ? 'unreadable (' + sh.file + ')' : 'an empty table (' + sh.file + ')'}. The Studio cuts its timeline at T3_CONFIG.cues meanwhile (one block when there are none); a shot table beside the page (shots.js: window.T3_SHOTS) names the shots on V1 and in the 镜头 tab`);
     }
   } catch { /* the page list is a courtesy */ }
 }
@@ -241,7 +247,7 @@ function selfTest() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mailbox test 信箱 o'k-")), checks = [];
   const ok = (name, cond, got) => { checks.push([name, !!cond]); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond ? '' : '  -> ' + JSON.stringify(got)}`); };
   try {
-    const list = (n) => { const rel = `work/review/list_${n}.md`; fs.mkdirSync(path.join(tmp, 'work', 'review'), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), `【剪辑台批注】第 ${n} 份\n#1 f3 位置 50%, 50%：测试 ${n}\n`, 'utf8'); return rel; };
+    const list = (n) => { const rel = `work/review/list_${n}.md`; fs.mkdirSync(path.join(tmp, 'work', 'review'), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), `【审片室批注】第 ${n} 份\n#1 f3 位置 50%, 50%：测试 ${n}\n`, 'utf8'); return rel; };
     ok('an empty project has no agents and no lists', listAgents(tmp).length === 0 && untaken(tmp) === 0);
     deliver(tmp, { file: list(1), name: 't', count: 1 });
     ok('a list sent to nobody waits in the inbox', untaken(tmp) === 1);

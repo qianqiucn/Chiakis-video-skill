@@ -39,9 +39,14 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-_VISION_DIR = str(Path(__file__).resolve().parent)
-if _VISION_DIR not in sys.path:
-    sys.path.insert(0, _VISION_DIR)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import _paths; _paths.get("hf_home") and os.environ.setdefault("HF_HOME", _paths.get("hf_home"))
+
+_VISION_DIR = Path(__file__).resolve().parent
+if str(_VISION_DIR) not in sys.path:
+    sys.path.insert(0, str(_VISION_DIR))
+_L2D_ZIP = _VISION_DIR / "_l2dsam.zip"
+if _L2D_ZIP.is_file() and str(_L2D_ZIP) not in sys.path:
+    sys.path.insert(0, str(_L2D_ZIP))
 
 VALID_BODY_PARTS = (
     "hair",

@@ -1,5 +1,5 @@
 // Studio test, slice 2: review notes (real mouse events) and the live frame (the page's own drawing of the paused frame).
-//   node scripts/studio/test_studio.mjs [--url http://localhost:4173/?p=fixture] [--frames 761,607,1482] [--json out.json] [--shot out.png]
+//   node test_studio.mjs [--url http://localhost:4173/?p=linjiexian] [--frames 761,607,1482] [--json out.json] [--shot out.png]
 // Run through scripts/run_queue.py web (it starts a Chrome). The studio server must be running.
 // The film must have a preview video: the Studio unpacks it into its frame cache, which this test compares against.
 // Pass lines: the fix list matches its format exactly; the live page loads with 0 failed requests; at each frame the
@@ -8,16 +8,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CHROME } from '../_cdp.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const URL0 = opt('--url', 'http://localhost:4173/');
 const FRAMES = opt('--frames', '761,607,1482').split(',').map(Number);
+import { CHROME } from '../_paths.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));
-const proc = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
+  // --disable-audio-output: a fake sound output that keeps real time.
+// (an <audio> reported playing while its time stood still), and the film's page then came up late or not at all.
+const proc = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
   `--user-data-dir=${prof}`, '--remote-debugging-port=0', '--window-size=1600,1000', 'about:blank'], { stdio: 'ignore' });
 let port = 0;
 for (let i = 0; i < 150 && !port; i++) { try { port = +fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {} if (!port) await sleep(100); }

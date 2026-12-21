@@ -2,7 +2,7 @@
  *
  * Library ids: curve.house, move.pop, move.drift
  *   curve.house is this table; move.pop calls T3.EZ.back / T3.EZ.elastic; move.drift calls T3.EZ.sine.
- *   Index: references/motion-library.md. Which curve fits which genre, and for how many frames: style-grammar §6b.
+ *   Index: references/motion-library.md.
  *
  * API (frozen in the library plan; every curve clamps k to [0, 1] first, then returns the eased value):
  *   T3.EZ.snap(k)      CustomEase "M0,0 C0.05,0.9 0.1,1 1,1": ≈ 82 % of the travel by k = 1/6, then a long landing (arrivals)
@@ -32,10 +32,6 @@
  *   CustomEase it sets { lib: 1, gsap: false, error } and throws T3MotionError, so the page fails at load, not mid-film.
  *   Only the ease functions are used (no timeline, no ticker), so a segment's render(t) stays a pure function of t.
  *
- * Source: house 2D motion curve table (named GSAP CustomEase & standard eases)
- *   Curve families and timings are documented in references/style-grammar.md §6b.
- * Approval: house rule (H): references/style-grammar.md §6b.
- *   The table itself is tooling. Tests: assets/examples/motion/test_ez.mjs (equal to gsap.parseEase on a k grid).
  */
 (function () {
   'use strict';

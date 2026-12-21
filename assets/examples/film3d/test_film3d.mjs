@@ -43,7 +43,7 @@ function stripComments(src) {
   T.ok('GTAOPass.js retains fixed-seed Mulberry32 patch (_seed = 0x51a3c9e7)', gtaoRaw.includes('0x51a3c9e7'));
 
   const f3Code = stripComments(fs.readFileSync(path.join(TPL_LIB, 'film3d.js'), 'utf8'));
-  const forbidden = ['FILM_CFG', 'V2_ATMOS', 'V2_LUT_OFF', 'V2_CLAY_LIGHT', 'V2_ASSETS3D', 'p6before', 'devicePixelRatio', 'res=2k'];
+  const forbidden = ['RIEMANN_CFG', 'V2_ATMOS', 'V2_LUT_OFF', 'V2_CLAY_LIGHT', 'V2_ASSETS3D', 'p6before', 'devicePixelRatio', 'res=2k'];
   const hits = forbidden.filter((tok) => f3Code.includes(tok));
   T.ok('film3d.js has zero film-specific couplings or devicePixelRatio', hits.length === 0, hits.join(','));
 }

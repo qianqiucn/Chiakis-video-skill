@@ -1,9 +1,9 @@
-/* lib/fonts.js — fonts from the house library (assets/fonts/) inside the page. Same result in a double-clicked
+/* Same result in a double-clicked
  * index.html, snap.mjs and render_fast.mjs, and every face is ready BEFORE any segment's init() runs, so text that
  * init() measures or bakes into a canvas already uses the real font.
  *
  * Don't hand-write <link> / @font-face for library fonts. Run (vision python):
- *   python -X utf8 scripts/fonts.py use <project> "UnifrakturMaguntia" "Ma Shan Zheng"
+ *   python -I scripts/fonts.py use <project> "UnifrakturMaguntia" "Ma Shan Zheng"
  * It copies the fonts into web/assets/fonts/ (CJK faces subset to the characters found in the project's files, WOFF2),
  * writes web/assets/fonts/fontpack.js (one T3.fonts.add({…, data: base64}) per face) and puts, right after engine.js:
  *   <script src="lib/fonts.js"></script>
@@ -22,9 +22,9 @@
  * Outline / hollow text (-webkit-text-stroke, ctx.strokeText): a variable font draws strokes over strokes, and an outline
  * shows those overlaps as seams inside the letters. Pack a static cut instead — it is instanced from the library's
  * variable font at that weight (other axes at their default) with the overlapping contours merged, no extra download:
- *   python -X utf8 scripts/fonts.py use <project> "Montserrat:900" --static
+ *   python -I scripts/fonts.py use <project> "Montserrat:900" --static
  * The page then has Montserrat at 900 only. To keep the variable Montserrat as well, give the cut its own name:
- *   python -X utf8 scripts/fonts.py use <project> "Montserrat:900" --static --alias "Montserrat Outline"
+ *   python -I scripts/fonts.py use <project> "Montserrat:900" --static --alias "Montserrat Outline"
  *
  * Low level (fontpack.js uses it): T3.fonts.add({ family, data | url, weight, style, stretch, unicodeRange,
  *   featureSettings, name, author, license, credit, file })
@@ -66,7 +66,7 @@
   function add(o) {
     if (!o || !o.family || (o.data == null && o.url == null && o.buffer == null)) throw new Error('T3.fonts.add: need family and data | url');
     if (o.url != null && webFont(o.url))
-      throw new Error(`T3.fonts.add: '${o.family}' url ${o.url} is a web font — refused (house rule: library fonts only). Run: python -X utf8 scripts/fonts.py use <project> "${o.family}"`);
+      throw new Error(`T3.fonts.add: '${o.family}' url ${o.url} is a web font — refused (house rule: library fonts only). Run: python -I scripts/fonts.py use <project> "${o.family}"`);
     const desc = {};
     for (const k of DESC) if (o[k] != null) desc[k] = String(o[k]);
     const prev = recs.find((r) => r.family === o.family);
@@ -111,7 +111,7 @@
     const r = find(family);
     if (!r && !GENERIC.test(family) && !seen.has(family)) {
       seen.set(family, true);
-      if (!systemHas(family)) console.error(`T3.fonts.use: '${family}' is not loaded — run: python -X utf8 scripts/fonts.py use <project> "${family}"`);
+      if (!systemHas(family)) console.error(`T3.fonts.use: '${family}' is not loaded — run: python -I scripts/fonts.py use <project> "${family}"`);
     }
     return `${q(r ? r.family : family)}, ${fallback}`;
   }

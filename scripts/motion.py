@@ -1,34 +1,23 @@
 """Motion-curve check: how much the picture moves per frame, and its shape inside shots.
 
 Compares a build against the reference genre so motion follows the style (references/style-grammar.md §6b).
-Usage:  python -X utf8 motion.py <video> <start> <dur> [<video2> <start2> <dur2> ...]
+Usage:  python -I motion.py <video> <start> <dur> [<video2> <start2> <dur2> ...]
 Prints per range: mean in-shot motion, variation (CV), front/back ratio (>1 = snaps in then
 settles, <1 = starts still then builds), and an ASCII sparkline (cuts = tall spikes).
 Metric: mean |frame_n − frame_n−1| luma at 320 px wide (ffmpeg tblend difference + signalstats).
-Measured 2026-11-05 on the reference: Gemini idol-stage 7.8 / CV 0.94 / ratio 1.80;
-Claude literary MAD 7.9 / 0.77 / 0.64. Our first originals: 10–14 / 0.5–1.2 / ~0.9 (too busy, flat).
+Reference values from two finished films: mean change 7.8 and 7.9, CV 0.94 and 0.77. 10–14 with CV 0.5 reads busy and flat.
 """
 import glob, os, shutil, statistics as st, subprocess, sys
 
 sys.stdout.reconfigure(encoding="utf-8")
 
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
+
+
 def ffmpeg():
-    for env in ("CHIAKI_FFMPEG", "FFMPEG_PATH", "QCRV_FFMPEG"):
-        v = os.environ.get(env)
-        if v and os.path.exists(v):
-            return v
-    w = shutil.which("ffmpeg")
-    if w:
-        return w
-    try:
-        import imageio_ffmpeg
-        p = imageio_ffmpeg.get_ffmpeg_exe()
-        if p and os.path.exists(p):
-            return p
-    except Exception:
-        pass
-    sys.exit("ffmpeg not found: install ffmpeg on PATH or `pip install imageio-ffmpeg`, or set CHIAKI_FFMPEG")
+    return _paths.ffmpeg()
 
 
 def series(ff, src, t0, dur):

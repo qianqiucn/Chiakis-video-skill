@@ -1,7 +1,7 @@
 /* project3d.js — Deterministic in-page WebGL camera-projection dolly (Three.js r187).
  *
  * Shared plain <script> (NOT an ES module) usable by BOTH ESM three_boot.mjs (window.THREE3.THREE)
- * and Chiaki's-video-skill (classic global window.THREE). Attaches to window.T3.three.project3d.
+ * Attaches to window.T3.three.project3d.
  *
  * Geometry & shading mirror scripts/blender/projection/dolly_scene.py:
  *   - Original camera at world origin looking -Z (+Y in Blender, +X right, +Y up):

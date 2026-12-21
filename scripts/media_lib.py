@@ -1,6 +1,6 @@
 """media_lib.py — online & local 2D tactile texture + live-action stock footage manager.
 
-Gives every Chiaki's-video-skill user out-of-the-box access to commercial-safe tactile
+Gives every user out-of-the-box access to commercial-safe tactile
 textures (paper, surface imperfections, scratches, concrete, fabric, grunge, film grain)
 AND live-action stock footage/overlays (ink bleed, smoke, film burn, light leaks, space,
 timelapses), automatically cached, prepared (`prep_texture.py` / FFmpeg `T3.sequence` frames),
@@ -54,8 +54,12 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 ROOT = Path(__file__).resolve().parent.parent
-BUNDLED_TEX = ROOT / "assets" / "textures"
-UA = "ChiakiVideoSkill/1.8 (https://github.com/qianqiucn/Chiakis-video-skill)"
+BUNDLED_TEX = (
+    ROOT / "assets" / "textures"
+    if (ROOT / "assets" / "textures").exists()
+    else _paths.folder("library", "library") / "textures"
+)
+UA = "ChiakiVideo/1.0"
 
 VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
@@ -65,7 +69,7 @@ def cache_root() -> Path:
     env = os.environ.get("CHIAKI_MEDIA_CACHE", "").strip()
     if env:
         return Path(env).expanduser().resolve()
-    return (Path.home() / ".cache" / "chiaki-video" / "media").resolve()
+    return _paths.folder("media", "media").resolve()
 
 
 def read_key(env_name: str, fallback_file: str = "") -> str:
@@ -80,33 +84,29 @@ def read_key(env_name: str, fallback_file: str = "") -> str:
 
 
 def pexels_key() -> str:
-    return read_key("PEXELS_API_KEY", "~/.config/chiaki-video/pexels_api_key.txt")
+    return read_key("PEXELS_API_KEY", "~/.chiaki-video/keys/pexels.txt")
 
 
 def pixabay_key() -> str:
-    return read_key("PIXABAY_API_KEY", "~/.config/chiaki-video/pixabay_api_key.txt")
+    return read_key("PIXABAY_API_KEY", "~/.chiaki-video/keys/pixabay.txt")
 
 
 def local_dir() -> Path | None:
     d = os.environ.get("CHIAKI_FOOTAGE_DIR", "").strip()
-    if not d:
-        return None
-    p = Path(d).expanduser().resolve()
-    return p if p.exists() else None
+    if d:
+        p = Path(d).expanduser().resolve()
+        if p.exists():
+            return p
+    d = _paths.get("footage")
+    return Path(d) if d and Path(d).exists() else None
+
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
 
 
 def find_ffmpeg() -> str:
-    env = os.environ.get("CHIAKI_FFMPEG", "").strip()
-    if env and Path(env).exists():
-        return env
-    p = shutil.which("ffmpeg")
-    if p:
-        return p
-    try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        return ""
+    return _paths.ffmpeg(need=False)
 
 
 def http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 18) -> Any:
@@ -653,7 +653,7 @@ def download_footage(provider: str, asset_id: str, res: str, subfile: str = "") 
 # =====================================================================
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Online & local 2D texture + live-action stock footage library for Chiaki's-video-skill")
+    ap = argparse.ArgumentParser(description="Online & local 2D texture + live-action stock footage library")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("sources", help="Show active zero-key and optional-key providers")
@@ -697,7 +697,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.cmd == "sources":
-        print(f"=== Chiaki Media Library (cache: {cache_root()}) ===")
+        print(f"=== Media library (cache: {cache_root()}) ===")
         print("Zero-Key (ready immediately out of the box):")
         print(f"  [OK] bundled    : 9 built-in CC0 textures ({BUNDLED_TEX})")
         print("  [OK] ambientcg  : 2,000+ CC0 2K tactile textures & surface imperfections")

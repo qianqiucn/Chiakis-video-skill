@@ -3,20 +3,20 @@
 Tracks corners from frame A to frame B (Shi-Tomasi + normalised cross-correlation, coarse to fine, forward-backward
 checked; numpy + PIL only), fits one global similarity (zoom + rotation + shift = all a flat 2D move can do) and
 reports what is left over = parallax, in px at 1080p, its share of the overall move, and PASS/FAIL against the
-target in references/relief-25d.md (>= 20 px subject vs background AND >= 15 % of the overall move, first vs last frame
+target in references/3d.md (>= 20 px subject vs background AND >= 15 % of the overall move, first vs last frame
 of a ~23-frame shot; a little more than a flat push, not a big swing).
   no --depth : the similarity follows the dominant layer (RANSAC); parallax = P90 of the residual
   --depth    : the similarity is fitted on the background only (depth <= --mask-far); parallax = median residual
                of the subject (depth >= --mask-near) = subject vs background. Prefer this.
 
-Usage:
-  python -X utf8 scripts/vision/parallax.py A.png B.png [--depth A_depth.png] [--mask-far 0.2]
+Usage (vision venv):
+  python -I parallax.py A.png B.png [--depth A_depth.png] [--mask-far 0.2]
       [--mask-near 0.6] [--exclude "x0,y0,x1,y1;..."] [--search 128] [--target-px 20] [--target-share 0.15]
       [--out arrows.jpg]
 Frames from an MP4 (ffmpeg 9 has no -vsync):  ffmpeg -i v.mp4 -vf "select=eq(n\\,219)" -fps_mode passthrough
   -frames:v 1 A.png    (relief/multiplane frames can be used directly)
---depth: depth of FRAME A, white = near: run depth.py on A itself (~1 s); or a subject mask of the subject
-  (white = subject). --exclude: boxes in A's 1080p px (HUD, text) that move with the screen, not with the scene.
+--depth: depth of FRAME A, white = near: run depth.py on A itself (~1 s); or a segment.py mask of the subject
+  (white = her). --exclude: boxes in A's 1080p px (HUD, text) that move with the screen, not with the scene.
 --out: frame B with the residual arrows x3 (red = subject, blue = background, grey = rest).
 Exit code: 0 PASS, 1 FAIL, 2 could not measure.
 """
@@ -281,7 +281,7 @@ def main():
            "  -> too little parallax" if low_px else "  -> parallax drowned by the overall 2D move")
     print(f"target: >= {a.target_px:.0f} px and >= {a.target_share * 100:.0f} % (first vs last frame of a ~23-frame shot)")
     print(f"RESULT {verdict}  parallax {par:.1f} px = {share * 100:.1f} % of {overall:.0f} px"
-          + why + ("" if ok else "; fixes: references/relief-25d.md"))
+          + why + ("" if ok else "; fixes: references/3d.md"))
     if par > 3 * a.target_px:
         print(f"note: {par:.0f} px is far more than needed; a smaller angle reads calmer (3d.md §1: subtle depth)")
 

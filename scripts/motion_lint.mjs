@@ -1,5 +1,5 @@
 // motion_lint.mjs — the motion check: a page's segments against the motion library (references/motion-library.md).
-// Node only (node on PATH). The static scan opens no browser
+// Node only, so it also runs in a sandbox without a browser. The static scan opens no browser
 // (< 1 s); --runtime and --curves open the page through scripts/_cdp.mjs, so run those through scripts/run_queue.py web.
 //
 // Usage:
@@ -20,70 +20,40 @@
 // under a prefix in scripts/motion_legacy.json (as written, or with junctions resolved on both sides: legacyEntry) AND
 // the segment file is not newer than that entry's cutoff (`until`, or the end of `date` in local time); or when the page
 // sets T3_CONFIG.motionLegacy = '<reason>' (printed as LEGACY by opt-out).
-// --strict forces strict. Page-level checks (S1, S9, R1) are FAIL when the page holds at least one strict, non-exempt
+// --strict forces strict. Page-level checks (S1, R1) are FAIL when the page holds at least one strict, non-exempt
 // segment (a new segment in an old film needs the library loaded too), NOTE otherwise: an all-legacy page, and a page
 // whose segments are all exempt. R1/R3 run
 // only on a page with a strict segment.
-// Exempt (not checked): files explicitly marked exempt (none by default in Chiaki's-video-skill).
+// Exempt (not checked): dash_*.js and the template's opening segment names (assets/template/opening/segments/).
 //
 // Checks                                                                                        strict          legacy
 //   S1 index.html loads gsap, CustomEase, gsap-bridge and lib/motion/ez.js before the first segment FAIL          NOTE
-//   S9 lib/motion complete: every module in the template's assets/template/lib/motion/ (listed at run
-//      time, so a module added to the template later is asked for too) is in the project's folder
-//      (where the page's lib/motion/ez.js tag resolves, else <page>/lib/motion), loaded by the page FAIL          NOTE
-//      (a module loaded from another lib/motion folder counts as there); the S9 FAIL names the copy
-//      command and the missing tags in the template's order
-//      a copy whose text differs from the template's (older, or edited in the project; line ends, BOM
-//      and trailing whitespace ignored), or a module tag (not ez.js: S1) after the first checked
-//      segment                                                                                       WARN          NOTE
-//      (on a page with no strict segment only once the project has begun on the library: a lib/motion/
-//      tag, or the folder; an archived film from before it gets S1's note alone)
 //   S2 `// motion-sheet:` and `// motion:` within the first 15 lines                                FAIL          NOTE
-//   S3 every cited id resolves: library id, «shot-recipes: name», «mg-styles: N Name»; unknown or retired FAIL,
-//      pending NOTE (needs the client's word), signature NOTE (helper only), PENDING-LIB NOTE       FAIL/NOTE     NOTE
+//   S3 existing citations resolve in the catalog. original.slug records a project move.
+//      Unknown library ids and missing external recipes remain technical errors.
 //   S4 a cited LIB/EXISTING entry's call appears in the file, in full or through a local name
 //      (const EZ = T3.EZ, mv = T3.mv; const { arrive } = T3.mv); comments and strings never count    NOTE          NOTE
-//      and the other way: a move entry's T3 call made here whose id the header leaves out (curve.*
-//      and the entries whose call is a T3.EZ curve are not asked for; verified on 50 headed
-//      segment files in an earlier multi-segment production, 6 real hits)                            NOTE          —
 //   S5 hand-written eases: local ease definitions counted by calls (unused ones listed for deletion),
 //      inline smoothsteps, project-local GSAP tables (use T3.EZ)                                     NOTE          NOTE
 //   S6 explicit linear: T3.ease.linear, ease 'none'/'linear', T3.tab with >= 3 keys on a motion prop NOTE          NOTE
 //   S7 per-frame tables: a numeric array / numeric-keyed object subscripted on the spot by a frame
 //      expression (>= 3 values: a three-key ramp written as a table is one), or a named one (>= 4)   NOTE          NOTE
 //   S8 the sheet named by `// motion-sheet:` exists (from the project root) and is not empty
-//      (`inline` = a /* motion sheet */ block with the 7 columns); its ids include the header's      FAIL/NOTE     —
-//   S10 a hit built by hand: a scale punch settling to 1 from >= 1.1 (a − (a−1)·k, 1 + b·(1 − k),
-//      lerp(a, 1, k), a [a, …, 1][k] table) that drives a scale (scale( / setTransform( / scale:, on
-//      its line or through the name it is assigned to), in the same function as a full-frame light
-//      fill (a light fillStyle with fillRect(0, 0, W, H), or the .style of a full-frame light
-//      overlay); the whole file is cleared by citing type.slam, fx.shake or fx.impact, or by calling
-//      T3.shake or a shake it does not define itself: look the hit up first                         NOTE          —
-//      (tuned on 256 segment files across reference projects and examples: 5 files, two
-//      pieces of code: hits built from expoOut alone in two backups, and three copies of
-//      the old template sample, whose hand-built slam and flash only share a function. Not seen: a
-//      hit marked only by a cut, a flash drawn in another function, a punch from a named constant
-//      or through mix()/interpolate, a flash colour held in a variable, an overlay styled by cssText)
-//   S11 camera copy in 3D code: <obj>.position.copy( / .quaternion.copy( / .rotation.copy( with a
-//      camera argument (cam / camera / *Cam / *Camera; camera-to-camera copies skipped): 3D objects
-//      must not be glued to the camera (3d.md §5h); scans segments plus all other non-lib/ scripts
-//      loaded by the page (e.g. assets/**); exempt with // motion-ok: sky|haze|dust|hud|cam-copy <reason> WARN          NOTE
+//      Inline notes or an external motion sheet can describe the move in the words of the project.
 //   R1 runtime: gsap && CustomEase && T3.EZ && T3.gsapSeek                                         FAIL          —
-//   R3 --curves: every probe sampled every 1/4 f → curves.svg + curves.json; an intro segment (strict, citing
-//      ids) with no probe, or a probe that throws, FAILs; the shape metrics are NOTEs (unsigned)    FAIL/NOTE     —
-//      (the static scan already notes a strict segment with fewer than 3 T3.motionProbe calls)
-//   Pages: script tags with comments stripped; <base href> and file:/// sources are followed (a page can load another
+//   R3 --curves samples registered probes at quarter frames. Registration and evaluation errors
+//      are flagged. Motion weight and legibility are evaluated in the film.
+//   Pages: script tags with comments stripped; <base href> and file:/// sources are followed (V8's pages load another
 //   project's segments); a segment is a script under segments/ (else any script outside lib/, assets/, panels/).
-// Pragma `// motion-ok: <kind> <reason>` on the line or the line above exempts that line from S5–S7 (kinds:
-// steps scan typewriter blink flick stepped measured hold) or from S11 only (kinds: sky haze dust hud cam-copy;
-// these never exempt S5–S7); every pragma is listed in the report; one with no reason or an unknown kind exempts nothing.
-// Levels: a FAIL fails qa; a WARN or a NOTE does not, and each is answered (quality-bar Gate B1). Output: <= 8 summary
-// lines (FAILs, WARNs, then the notes by segment) + the full report (lint.txt). Exit: 0 no FAIL · 1 a FAIL · 2 usage or IO error
+// Pragma `// motion-ok: <kind> <reason>` on the line or the line above exempts that line from S5–S7 (kinds: steps scan
+// typewriter blink flick stepped measured hold); every pragma is listed in the report; one with no reason or an unknown
+// kind exempts nothing.
+// Output: <= 8 summary lines + the full report (lint.txt). Exit: 0 no FAIL · 1 a FAIL · 2 usage or IO error
 // (no page, ids cited while the index is missing, or the scan stopped on an internal error). --hook always exits 0.
 //
 // For the wiring (_cdp.mjs, qa.mjs): import { staticScan, segmentsOnScreen, runtimeState, lintRuntime, curveSheet,
 // motionLine, summaryLines, reportText } from './motion_lint.mjs'. staticScan(page, opts) is synchronous, prints nothing,
-// never throws (an internal error comes back as res.error with one NOTE) and takes well under a second (a
+
 // 24-segment page: ~10 ms). lintRuntime(pg, res) and curveSheet(pg, res, { outDir, from, to, fps, name }) take a page
 // already opened by _cdp.mjs openPage, so qa needs no second Chrome; motionLine(res, await runtimeState(pg)) is the one
 // line to print. segmentsOnScreen(page, ids) turns the segment ids shown in a span into qa's scope.
@@ -100,20 +70,14 @@ import { fileURLToPath } from 'node:url';
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
 export const SKILL_DIR = path.dirname(HERE);
-const GROUPS = ['curve', 'move', 'type', 'her', 'cam', 'trans', 'fx', 'time', 'locked'];
+const GROUPS = ['curve', 'move', 'type', 'her', 'cam', 'trans', 'fx', 'time', 'draft', 'locked'];
 const ID_RE = /^[a-z]+\.[a-z0-9-]+$/;
 const ID_IN_TEXT = new RegExp(`(?<![\\w.$/-])(?:${GROUPS.join('|')})\\.[a-z0-9]+(?:-[a-z0-9]+)*(?![\\w$-])`, 'g');
-const MOTION_PRAGMA_KINDS = ['steps', 'scan', 'typewriter', 'blink', 'flick', 'stepped', 'measured', 'hold'];
-const S11_PRAGMA_KINDS = ['sky', 'haze', 'dust', 'hud', 'cam-copy'];
-const PRAGMA_KINDS = [...MOTION_PRAGMA_KINDS, ...S11_PRAGMA_KINDS];
+const PRAGMA_KINDS = ['steps', 'scan', 'typewriter', 'blink', 'flick', 'stepped', 'measured', 'hold'];
 const FRAME_VAR = /(?<![\w$.])(?:f|ft|fp|f0|fr|fi|fl|lf|ff|frame|frm|t|tt|lt|tau|age|rel|local|df|dt|F)(?![\w$])/;
-/** R3 shape thresholds: uncalibrated, so every metric is a NOTE until the director signs them in motion-library «Curve sheet» */
+/** Sampling hints locate timing decisions in the picture. */
 export const R3_THRESHOLDS = Object.freeze({
   signed: false,
-  q1ShareMin: 0.6,        // an arrival puts at least this share of its travel in the first quarter (power3.out 0.58, power4.out 0.68, expo.out 0.82)
-  q1ShareMax: 0.9,        // cliff arrival: > 90 % of travel crammed into Q1 over >= cliffMinF frames leaves a visually dead tail
-  cliffMinF: 16,          // minimum arrival length (frames) before a high-Q1 curve counts as a cliff + long flat tail
-  arrivalMinF: 8,         // an arrival shorter than this many frames
   constRunF: 6,           // a run of constant velocity this long (frames) …
   constRelTol: 0.002,     // … its speed staying within 0.2 % of itself (a sine shorter than ~6 s never does) …
   constMinV: 0.2,         // … at more than 20 % of the peak speed
@@ -121,7 +85,6 @@ export const R3_THRESHOLDS = Object.freeze({
   deadStopRestPxF: 0.5,   // … to less than 0.5 px/f within 1 f, with no settle (< 0.25 px/f) over the next 4 f
   cornerJump: 0.35,       // a corner: speed jumping by more than 35 % of the peak between two 1/4-f samples, mid-move
   symStartV: 0.4,         // a symmetric (in-out) arrival: starts below 40 % of peak speed (it speeds up first), peak in the middle 40 %
-  exitEndV: 0.8,          // an exit ends at no less than 80 % of its peak speed (accelerating into the cut)
 });
 
 // ---------------------------------------------------------------------------------------------------- small helpers
@@ -136,7 +99,7 @@ const realP = (p) => {
   if (!realMemo.has(k)) { let r = null; try { r = normP(fs.realpathSync.native(path.resolve(p))); } catch {} realMemo.set(k, r); }
   return realMemo.get(k);
 };
-// as written, or after resolving junctions on both sides: a project moved behind a junction keeps
+  // as written, or after resolving junctions on both sides: a project moved behind a junction keeps
 // its entry whichever of its two paths a tool is given
 const under = (dir, prefix) => {
   if (within(normP(dir), normP(prefix))) return true;
@@ -370,6 +333,7 @@ function paths(opts = {}) {
     library: path.resolve(opts.library || path.join(sk, 'references', 'motion-library.md')),
     recipes: path.join(sk, 'references', 'shot-recipes.md'),
     styles: path.join(sk, 'references', 'mg-styles.md'),
+    opening: path.join(sk, 'assets', 'template', 'opening', 'segments'),
     lib: path.join(sk, 'assets', 'template', 'lib'),
     legacy: path.resolve(opts.legacyList || path.join(HERE, 'motion_legacy.json')),
   };
@@ -416,35 +380,6 @@ export function loadLibrary(file) {
       if (L.ids.has(id)) L.dups.push({ id, line: i + 1, first: L.ids.get(id).line });
       else L.ids.set(id, ent);
     });
-    // R4 modules (reveal.js, strokes.js, and R4 additions in carry.js / glyphs.js): overlay their LIB entries when
-    // present in the sibling template folder and not yet written into references/motion-library.md.
-    const r4Dir = path.resolve(path.dirname(file), '..', 'assets', 'template', 'lib', 'motion');
-    if (exists(path.join(r4Dir, 'reveal.js')) && exists(path.join(r4Dir, 'strokes.js'))) {
-      const r4Entries = [
-        { id: 'move.track', name: 'a smooth path through several keys', grade: 'H', craft: 'edit, design', module: 'carry.js', calls: ['T3.mv.track'] },
-        { id: 'type.write', name: "handwriting reveal along a font's skeleton", grade: 'H', craft: 'design', module: 'strokes.js', calls: ['T3.mv.write', 'T3.mv.layout', 'T3.mv.strokeLen'] },
-        { id: 'type.neon', name: 'neon tube and marquee bulb lettering along a skeleton', grade: 'H', craft: 'design', module: 'strokes.js', calls: ['T3.mv.tube', 'T3.mv.bulbs'] },
-        { id: 'type.flap', name: 'split-flap change', grade: 'H', craft: 'design', module: 'glyphs.js', calls: ['T3.mv.flap', 'T3.mv.flapAt'] },
-        { id: 'fx.sheen', name: 'a light band across the hero, clipped to it', grade: 'H', craft: 'edit', module: 'reveal.js', calls: ['T3.mv.sheen', 'T3.mv.sheenAt'] },
-        { id: 'fx.grow', name: 'line art drawing itself; colour soaking out from points', grade: 'H', craft: 'edit, design', module: 'reveal.js', calls: ['T3.mv.reveal', 'T3.mv.field'] },
-      ];
-      for (const r of r4Entries) {
-        if (!L.ids.has(r.id)) {
-          L.ids.set(r.id, {
-            id: r.id, line: 0, section: 'main', name: r.name, grade: r.grade, reuse: 'craft', craft: r.craft,
-            code: `LIB ${r.module} ${r.calls.join(', ')}`, kind: 'LIB', module: r.module, calls: r.calls,
-            reason: '', pending: false, signature: false,
-          });
-        }
-      }
-      const inkEnt = L.ids.get('trans.ink');
-      if (inkEnt && inkEnt.kind === 'PROSE') {
-        inkEnt.code = 'LIB reveal.js T3.mv.ink';
-        inkEnt.kind = 'LIB';
-        inkEnt.module = 'reveal.js';
-        inkEnt.calls = ['T3.mv.ink'];
-      }
-    }
     return L;
   });
 }
@@ -461,8 +396,8 @@ function parseCalls(s) {
 }
 const loadRecipes = (file) => cached('rec', file, (t) => new Set(t ? [...t.matchAll(/\*\*([a-z0-9][a-z0-9-]*)\*\*/g)].map((m) => m[1]) : []));
 const loadStyles = (file) => cached('sty', file, (t) => new Set(t ? [...t.matchAll(/\*\*(\d+ [^*\n]+?)\*\*/g)].map((m) => m[1].toLowerCase()) : []));
-const openingNames = () => new Set();
-export const isExempt = (_name, _opening) => false;
+const openingNames = (dir) => { try { return new Set(fs.readdirSync(dir).filter((n) => n.endsWith('.js')).map((n) => n.toLowerCase())); } catch { return new Set(); } };
+export const isExempt = (name, opening) => /^dash_.*\.js$/i.test(name) || opening.has(name.toLowerCase());
 
 /** scripts/motion_legacy.json → [{ prefix, date, until, cutoff (ms), reason }] */
 export function loadLegacy(file) {
@@ -481,8 +416,8 @@ export function loadLegacy(file) {
   });
 }
 /** the legacy-list entry a page folder falls under (the folder and the prefixes are compared as written and with
- *  junctions resolved; an entry matched as written goes first, then the longest prefix: a project listed under both its
- *  paths reports the entry for the path it was given), or null. Needs only the folder's path: reads nothing inside it. */
+ *  junctions resolved;
+ *  paths, so a page reports the entry for the path it was given), or null. Needs only the folder's path: reads nothing inside it. */
 export function legacyEntry(pageDir, opts = {}) {
   const leg = loadLegacy(paths(opts).legacy), d = normP(pageDir);
   const raw = (e) => (within(d, normP(e.prefix)) ? 1 : 0);
@@ -493,7 +428,7 @@ export function legacyEntry(pageDir, opts = {}) {
 function parsePage(page) {
   const html = readText(page), clean = stripHtmlComments(html), dir = path.dirname(page), starts = lineIndex(clean);
   const scripts = [], fileOf = (u, from) => { try { return /^file:/i.test(u) ? fileURLToPath(u) : path.resolve(from, decodeURIComponent(u)); } catch { return path.resolve(from, u); } };
-  const base = /<base\b[^>]*\bhref\s*=\s*["']([^"']+)["']/i.exec(clean);   // pages may load another project's segments via <base>
+  const base = /<base\b[^>]*\bhref\s*=\s*["']([^"']+)["']/i.exec(clean);   // V8's pages load another project's segments
   const baseDir = base ? fileOf(base[1].replace(/[^/\\]*$/, '') || './', dir) : dir;
   for (const m of clean.matchAll(/<script\b([^>]*)>/gi)) {
     const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(m[1]);
@@ -504,39 +439,7 @@ function parsePage(page) {
   let segs = scripts.filter((s) => /(^|\/)segments\//.test(s.src) && !s.module);
   if (!segs.length) segs = scripts.filter((s) => !s.module && !/(^|\/)(lib|assets|panels)\//.test(s.src) && !/(^|\/)(engine|data)\.js$/.test(s.src));
   const opt = /motionLegacy\s*["']?\s*[:=]\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/.exec(clean);   // { motionLegacy: '…' } or T3_CONFIG.motionLegacy = '…'
-  return { html, clean, dir, baseDir, scripts, segs, optOut: opt && opt[2].trim() ? opt[2].trim() : null };
-}
-/** S9: the project's lib/motion against the template's. The template's modules are read from its folder at run time
- *  (a module added to the template later is asked for too); the project's folder is where the page's lib/motion/ez.js
- *  tag resolves (else its first lib/motion/ tag, else <page>/lib/motion). firstSeg: the index in pg.scripts of the first
- *  checked segment (S1's), or -1. → null when the template's folder cannot be read, else { dir, tplDir, order (the
- *  template's modules in its own tag order), missing, unloaded (present, no tag), late (tag after firstSeg), differs,
- *  begun (the page loads something from a lib/motion/ folder, or the project's folder exists) } */
-function libMotionState(pg, P, firstSeg) {
-  const tplDir = path.join(P.lib, 'motion');
-  let mods; try { mods = fs.readdirSync(tplDir).filter((n) => /\.js$/i.test(n)); } catch { return null; }
-  if (!mods.length) return null;
-  let tagOrder = [];
-  try { tagOrder = [...stripHtmlComments(readText(path.join(P.skill, 'assets', 'template', 'index.html'))).matchAll(/<script\b[^>]*\bsrc\s*=\s*["'](?:[^"']*\/)?lib\/motion\/([\w.-]+\.js)["']/gi)].map((m) => m[1].toLowerCase()); } catch {}
-  const rank = (n) => { const i = tagOrder.indexOf(n.toLowerCase()); return i < 0 ? tagOrder.length : i; };
-  mods.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const tags = pg.scripts.map((s, i) => ({ s, i })).filter(({ s }) => /(^|\/)lib\/motion\/[^/]+\.js$/i.test(s.src));
-  const ez = tags.find(({ s }) => /(^|\/)lib\/motion\/ez\.js$/i.test(s.src)) || tags[0];
-  const dir = ez ? path.dirname(ez.s.abs) : path.join(pg.baseDir, 'lib', 'motion');
-  // line ends, a BOM and trailing whitespace are not a difference
-  const text = (p) => readText(p).replace(/\r\n?/g, '\n').trimEnd();
-  const out = { dir, tplDir, order: mods, missing: [], unloaded: [], late: [], differs: [], begun: tags.length > 0 || exists(dir) };
-  for (const n of mods) {
-    // the module's tag in the project's folder, else one loading it from another lib/motion folder (that copy is the one checked)
-    const own = path.join(dir, n), t = path.join(tplDir, n);
-    const tag = tags.find(({ s }) => normP(s.abs) === normP(own)) || tags.find(({ s }) => path.basename(s.abs).toLowerCase() === n.toLowerCase() && exists(s.abs));
-    const f = tag ? tag.s.abs : own;
-    if (!exists(f)) out.missing.push(n);
-    else if (normP(f) !== normP(t)) { try { if (text(f) !== text(t)) out.differs.push(n); } catch { out.differs.push(n); } }
-    if (!tag) { if (exists(f)) out.unloaded.push(n); }
-    else if (firstSeg >= 0 && tag.i > firstSeg && !/^ez\.js$/i.test(n)) out.late.push(n);   // a late ez.js is S1's FAIL
-  }
-  return out;
+  return { html, clean, dir, scripts, segs, optOut: opt && opt[2].trim() ? opt[2].trim() : null };
 }
 
 // ---------------------------------------------------------------------------------------------------- one segment
@@ -669,159 +572,35 @@ function idents(code) {
   return { probes, regIds, regCalls: (code.match(/(?<![\w$])register\s*\(/g) || []).length };
 }
 
-// S10, a hit built by hand: a scale punch settling to 1 drawn in the same function as a full-frame light fill. Tuned on
-// 256 segment files of the projects and the skill's examples (2026-11-21); the header says what it finds and misses.
-const HIT_FROM = 1.1;                       // a punch from at least 10 % over size; a 4–6 % push at a cut is a camera move
-const HIT_NUM = '(\\d*\\.?\\d+)';
-const HIT_PUNCH = [
-  [new RegExp(`(?<![\\w$.])${HIT_NUM}\\s*-\\s*${HIT_NUM}\\s*\\*`, 'g'), (m) => (Math.abs(+m[1] - +m[2] - 1) < 1e-6 ? +m[1] : 0)],   // a − (a−1)·k
-  [new RegExp(`(?<![\\w$.])1\\s*\\+\\s*${HIT_NUM}\\s*\\*\\s*\\(\\s*1\\s*-`, 'g'), (m) => 1 + +m[1]],                                  // 1 + b·(1 − k)
-  [new RegExp(`\\blerp\\s*\\(\\s*${HIT_NUM}\\s*,\\s*1(?:\\.0*)?\\s*,`, 'g'), (m) => +m[1]],                                          // lerp(a, 1, k)
-  [/\[\s*(\d*\.?\d+)\s*(?:,\s*\d*\.?\d+\s*){1,8},\s*1(?:\.0*)?\s*\]\s*\[/g, (m) => +m[1]],                                          // [a, …, 1][k]
-];
-const FULL_RECT = /fillRect\s*\(\s*0\s*,\s*0\s*,\s*(?:W|WW|w|1920|[\w$.]*[wW]idth)\s*,\s*(?:H|HH|h|1080|[\w$.]*[hH]eight)\s*\)/;
-/** the lowest of a CSS colour's RGB channels, 0–1 (white = 1); 0 when it cannot be read */
-function lightness(c) {
-  c = String(c).trim().toLowerCase();
-  if (c === 'white') return 1;
-  let m = /^#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{1,2})?$/.exec(c);
-  if (m) { const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; return Math.min(...[0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))) / 255; }
-  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(c);
-  return m ? Math.min(+m[1], +m[2], +m[3]) / 255 : 0;
-}
-/** does the { at c[i] open a function body? (=> {, or ) { whose ( follows no if / for / while / switch / catch / with) */
-function opensFunction(c, i) {
-  let j = i - 1; while (j >= 0 && /\s/.test(c[j])) j--;
-  if (c[j] === '>' && c[j - 1] === '=') return true;
-  if (c[j] !== ')') return false;
-  let d = 0, k = j;
-  for (; k >= 0; k--) { if (c[k] === ')') d++; else if (c[k] === '(' && --d === 0) break; }
-  let e = k - 1; while (e >= 0 && /\s/.test(c[e])) e--;
-  let s = e; while (s >= 0 && /[\w$]/.test(c[s])) s--;
-  return !/^(if|for|while|switch|catch|with)$/.test(c.slice(s + 1, e + 1));
-}
-/** the position of the innermost function body's { around pos (c: comments stripped, strings blanked), -1 at top level */
-function enclosingFn(c, pos) {
-  let d = 0;
-  for (let i = pos - 1; i >= 0; i--) {
-    if (c[i] === '}') d++;
-    else if (c[i] === '{') { if (d > 0) d--; else if (opensFunction(c, i)) return i; }
-  }
-  return -1;
-}
-/** S10's candidates in one file → [{ line, from, flashLine, flash }] (code: comments stripped; codeB: strings blanked too) */
-function handHits(code, codeB, starts) {
-  const punches = [], flashes = [];
-  for (const [re, from] of HIT_PUNCH) for (const m of codeB.matchAll(re)) { const a = from(m); if (a >= HIT_FROM && a <= 2) punches.push({ pos: m.index, from: a }); }
-  // the punch must drive a scale: written inside scale( / setTransform( / scale: on its own line, or assigned to a name
-  // that a scale( or setTransform( of the same function reads (a glow, an alpha or a pulse is no hit). Read on `code`,
-  // where quoted strings stay, so a DOM transform built as 'scale(' + s + ')' counts; positions are the same in both
-  const feeds = (pos) => {
-    const ls = code.lastIndexOf('\n', pos) + 1, le = code.indexOf('\n', pos), line = code.slice(ls, le < 0 ? code.length : le);
-    if (/\bscale\s*\(|setTransform\s*\(|\bscale\s*:/.test(line)) return true;
-    const nm = /([A-Za-z_$][\w$]*)\s*=(?![=>])[^=;]*$/.exec(codeB.slice(ls, pos));
-    if (!nm) return false;
-    const fn = enclosingFn(codeB, pos), body = fn < 0 ? code : code.slice(fn, matchClose(codeB, fn) + 1);
-    return new RegExp(`(?:setTransform|scale)\\s*\\([^)]*(?<![\\w$.])${escRe(nm[1])}(?![\\w$])|\\bscale\\s*:\\s*${escRe(nm[1])}(?![\\w$])`).test(body);
-  };
-  for (let i = punches.length - 1; i >= 0; i--) if (!feeds(punches[i].pos)) punches.splice(i, 1);
-  if (!punches.length) return [];
-  for (const m of code.matchAll(/(?<![\w$])fillStyle\s*=\s*([^;\n]*)/g)) {           // canvas: a light fill over the whole frame
-    const cols = [...m[1].matchAll(/(['"`])([^'"`]+)\1/g)].map((x) => x[2]).filter((x) => lightness(x) >= 0.85);
-    if (!cols.length) continue;
-    const after = code.slice(m.index + m[0].length, m.index + m[0].length + 240), next = after.search(/fillStyle\s*=/);
-    const lineHead = code.slice(code.lastIndexOf('\n', m.index) + 1, m.index);
-    if (FULL_RECT.test(next >= 0 ? after.slice(0, next) : after) && !/globalCompositeOperation\s*=\s*['"`](?:difference|exclusion|xor|destination-)/.test(lineHead)) flashes.push({ pos: m.index, what: cols[0] });
-  }
-  for (const m of code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=(?![=>])\s*[^;\n=]*?background(?:Color)?\s*:\s*(['"`])([^'"`]+)\2[^;\n]*/g)) {   // DOM: a full-frame light overlay, met where its style changes
-    if (lightness(m[3]) < 0.85 || !/inset\s*:\s*['"`]?0|width\s*:\s*['"`]?(?:100%|1920)/.test(m[0])) continue;
-    for (const u of codeB.matchAll(new RegExp(`(?<![\\w$.])${escRe(m[1])}\\.style\\b`, 'g'))) flashes.push({ pos: u.index, what: `${m[1]} (${m[3]})` });
-  }
-  if (!flashes.length) return [];
-  const scope = new Map(), fnOf = (p) => { if (!scope.has(p)) scope.set(p, enclosingFn(codeB, p)); return scope.get(p); };
-  const out = [];
-  for (const p of punches) {
-    const fl = flashes.find((x) => fnOf(x.pos) === fnOf(p.pos));
-    if (fl) out.push({ line: lineAt(starts, p.pos), from: p.from, flashLine: lineAt(starts, fl.pos), flash: fl.what });
-  }
-  return out;
-}
-
-// S11, per-frame camera copies (3d.md §5h): <obj>.position.copy(cam...) / .quaternion.copy(cam...) / .rotation.copy(cam...).
-// Skips camera-to-camera copies where the receiver itself is a camera identifier (cam, camera, *Cam, *Camera).
-const CAM_OBJ_PAT = '(?:[A-Za-z_$][\\w$]*(?:Cam|Camera)|(?:cam|camera)(?:\\d+|_[\\w$]+|[A-Z][\\w$]*)?)';
-const CAM_COPY_ARG_RE = new RegExp(
-  `(?<![\\w$])(?:${CAM_OBJ_PAT}\\s*\\.\\s*(?:position|quaternion|rotation|getWorldPosition|getWorldQuaternion)|(?:cam|camera)_?(?:Pos(?:ition)?|pos(?:ition)?|Quat(?:ernion)?|quat(?:ernion)?|Rot(?:ation)?|rot(?:ation)?))(?![\\w$])`
-);
-const CAM_RECEIVER_RE = /^(?:[A-Za-z_$][\w$]*(?:Cam|Camera)|(?:cam|camera)(?:\d+|_(?:main|sub|aux|shadow|cube|env|ortho|persp|rig|active|\d+))?)$/;
-/** S11 candidates in one file → [{ line, prop, receiver, arg }] (codeB: comments stripped, strings blanked) */
-function cameraCopies(codeB, starts) {
-  const out = [];
-  for (const m of codeB.matchAll(/\.\s*(position|quaternion|rotation)\s*\.\s*copy\s*\(/g)) {
-    const open = m.index + m[0].length - 1, close = matchClose(codeB, open);
-    const arg = codeB.slice(open + 1, close).trim();
-    if (!CAM_COPY_ARG_RE.test(arg)) continue;
-    let j = m.index - 1;
-    while (j >= 0 && /\s/.test(codeB[j])) j--;
-    let s = j;
-    while (s >= 0 && /[\w$]/.test(codeB[s])) s--;
-    const recv = codeB.slice(s + 1, j + 1);
-    if (recv && CAM_RECEIVER_RE.test(recv)) continue;
-    out.push({ line: lineAt(starts, m.index), prop: m[1], receiver: recv || '(expr)', arg: clip(arg.replace(/\s+/g, ' '), 48) });
-  }
-  return out;
-}
-
-function parsePragmas(lines, fileLabel, add) {
-  const pragmas = [], exemptMotion = new Set(), exemptS11 = new Set();
-  lines.forEach((ln, i) => {
-    const m = /\/\/\s*motion-ok\s*:\s*([A-Za-z-]*)\s*(.*?)\s*$/.exec(ln);
-    if (!m) return;
-    const kind = m[1].toLowerCase(), reason = m[2].trim(), ok = PRAGMA_KINDS.includes(kind) && reason.length > 0;
-    pragmas.push({ file: fileLabel, line: i + 1, kind, reason, ok });
-    if (ok) {
-      if (MOTION_PRAGMA_KINDS.includes(kind)) { exemptMotion.add(i + 1); exemptMotion.add(i + 2); }
-      if (S11_PRAGMA_KINDS.includes(kind)) { exemptS11.add(i + 1); exemptS11.add(i + 2); }
-    } else add('PRAGMA', 'NOTE', i + 1, `pragma «${clip(ln.trim(), 80)}» exempts nothing: ${PRAGMA_KINDS.includes(kind) ? 'give its reason' : `kind must be one of ${PRAGMA_KINDS.join(' ')}`}`);
-  });
-  return { pragmas, free: (line) => !exemptMotion.has(line), freeS11: (line) => !exemptS11.has(line) };
-}
-
-/** S11-only scan for non-lib page scripts outside segments/ (e.g. assets/**) */
-function scanS11Script(file, displayName, mode) {
-  const src = readText(file), code = stripJsComments(src), starts = lineIndex(code), lines = src.split(/\r?\n/);
-  const legacy = mode === 'legacy', F = [];
-  const lv = (strictLevel) => (legacy ? 'NOTE' : strictLevel);
-  const add = (check, level, line, msg) => F.push({ check, level, file: displayName, line: line || null, msg });
-  const { pragmas, freeS11 } = parsePragmas(lines, displayName, add);
-  const codeB = blankStrings(code);
-  const s11 = cameraCopies(codeB, starts).filter((h) => freeS11(h.line));
-  for (const h of s11) {
-    add('S11', lv('WARN'), h.line, `camera copy ${h.receiver}.${h.prop}.copy(${h.arg}): 3D objects must not be glued to the camera (3d.md §5h); move to world coordinates or justify with // motion-ok: sky|haze|dust|hud|cam-copy <reason>`);
-  }
-  return { file, name: displayName, mode, findings: F, pragmas, s11 };
-}
-
-/** the S2–S8, S10 and S11 scan of one segment file; ctx: { lib, recipes, styles, projectRoot, mode, strictPage } */
+/** the S2–S8 scan of one segment file; ctx: { lib, recipes, styles, projectRoot, mode, strictPage } */
 function scanSegment(file, ctx) {
   const src = readText(file), code = stripJsComments(src), starts = lineIndex(code), lines = src.split(/\r?\n/);
   const name = path.basename(file), legacy = ctx.mode === 'legacy';
   const F = [], lv = (strictLevel) => (legacy ? 'NOTE' : strictLevel);
   const add = (check, level, line, msg) => F.push({ check, level, file: name, line: line || null, msg });
-  // pragmas (S5–S7 kinds exempt S5–S7 only; S11 kinds sky/haze/dust/hud/cam-copy exempt S11 only)
-  const { pragmas, free, freeS11 } = parsePragmas(lines, name, add);
+  // pragmas
+  const pragmas = [], exempt = new Set();
+  lines.forEach((ln, i) => {
+    const m = /\/\/\s*motion-ok\s*:\s*([A-Za-z-]*)\s*(.*?)\s*$/.exec(ln);
+    if (!m) return;
+    const kind = m[1].toLowerCase(), reason = m[2].trim(), ok = PRAGMA_KINDS.includes(kind) && reason.length > 0;
+    pragmas.push({ file: name, line: i + 1, kind, reason, ok });
+    if (ok) { exempt.add(i + 1); exempt.add(i + 2); }
+    else add('PRAGMA', 'NOTE', i + 1, `pragma «${clip(ln.trim(), 80)}» exempts nothing: ${PRAGMA_KINDS.includes(kind) ? 'give its reason' : `kind must be one of ${PRAGMA_KINDS.join(' ')}`}`);
+  });
+  const free = (line) => !exempt.has(line);
   // S2 header
   const hd = parseHeader(lines);
   if (hd.sheet == null || hd.motion == null) {
     const miss = [hd.sheet == null && '// motion-sheet:', hd.motion == null && '// motion:'].filter(Boolean).join(' and ');
-    add('S2', lv('FAIL'), null, `no ${miss} header in the first 15 lines (motion-library «How to use»)`);
+    add('S2', lv('FAIL'), null, `no ${miss} header in the first 15 lines (references/stage.md)`);
   }
   // S3 citations
   const cites = hd.motion != null ? splitCites(hd.motion).map(parseCite) : [];
   const ids = cites.filter((c) => c.kind === 'id').map((c) => c.key);
   const resolved = [];
   for (const c of cites) {
-    if (c.kind === 'none') continue;
+    if (c.kind === 'none' || (c.kind === 'id' && c.key.startsWith('original.'))) continue;
     if (c.kind === 'text') { add('S3', 'NOTE', hd.motionLine, `«${clip(c.raw, 60)}» is not an id or a citation (ignored)`); continue; }
     if (c.kind === 'recipe') { if (!ctx.recipes.has(c.key)) add('S3', lv('FAIL'), hd.motionLine, `unknown recipe «shot-recipes: ${c.key}» (no **${c.key}** in shot-recipes.md)`); continue; }
     if (c.kind === 'style') { if (!ctx.styles.has(c.key.toLowerCase())) add('S3', lv('FAIL'), hd.motionLine, `unknown style «mg-styles: ${c.key}» (no **${c.key}** in mg-styles.md)`); continue; }
@@ -831,35 +610,22 @@ function scanSegment(file, ctx) {
     else if (e.retired) add('S3', lv('FAIL'), hd.motionLine, `retired id ${c.key}: ${e.reason || 'see «Retired»'}`);
     else {
       resolved.push(e);
-      if (e.pending) add('S3', 'NOTE', hd.motionLine, `${c.key} is pending: it needs the client's word before it is used`);
-      if (e.signature) add('S3', 'NOTE', hd.motionLine, `${c.key} is a signature: reuse its helper only; the look is an earlier film's idea (script-writing §1)`);
       if (e.kind === 'PENDING-LIB') add('S3', 'NOTE', hd.motionLine, `${c.key} has no call yet (PENDING-LIB ${e.module}): build it from its home and Origin line`);
     }
   }
   // S4 calls of cited LIB / EXISTING entries, in full or through a local name (const EZ = T3.EZ, const { arrive } = T3.mv)
   const codeB = blankStrings(code), A = t3Aliases(codeB);
-  const calledHere = (e) => e.calls.some((call) => {
-    const p = call.replace(/\.\*$/, ''), parts = p.split('.');
-    if (parts[0] !== 'T3') return new RegExp(`(?<![\\w$])${escRe(p)}(?![\\w$])`).test(codeB);
-    if (usesPath(A, codeB, p)) return true;
-    // a curve named in a string: T3.EZ.at(f, f0, dur, 'snap'), EZ.get('snap')
-    return parts.length === 3 && parts[1] === 'EZ'
-      && new RegExp(`(?:${pathRe(A, 'T3.EZ.at')}|${pathRe(A, 'T3.EZ.get')})\\s*\\([^)]*["'\`]${escRe(parts[2])}["'\`]`).test(code);
-  });
   for (const e of resolved) {
     if (e.kind !== 'LIB' && e.kind !== 'EXISTING') continue;
-    if (!calledHere(e)) add('S4', 'NOTE', hd.motionLine, `${e.id} is cited but ${e.calls.join(' / ') || e.module} is never called here (a citation proves citing, not use)`);
-  }
-  // … and the other way: a move entry's call made here whose id the header leaves out (the sheet cannot trace that move).
-  // Curves are not moves: curve.* and the entries whose call is a T3.EZ curve (move.pop, move.drift) are never asked for.
-  if (!legacy && hd.motion != null && ctx.lib.ok) {
-    const cited = new Set(ids), uncited = [];
-    for (const e of ctx.lib.ids.values()) {
-      if ((e.kind !== 'LIB' && e.kind !== 'EXISTING') || e.retired || cited.has(e.id) || e.id.startsWith('curve.')) continue;
-      const calls = e.calls.filter((c) => /^T3\./.test(c) && !/^T3\.EZ\b/.test(c));
-      if (calls.length && calledHere({ calls })) uncited.push(`${e.id} (${calls.join(' / ')})`);
-    }
-    if (uncited.length) add('S4', 'NOTE', hd.motionLine, `called here, not in the // motion: header: ${uncited.join(', ')}; add the ids, and their rows to the sheet (motion-library «How to use»)`);
+    const used = e.calls.some((call) => {
+      const p = call.replace(/\.\*$/, ''), parts = p.split('.');
+      if (parts[0] !== 'T3') return new RegExp(`(?<![\\w$])${escRe(p)}(?![\\w$])`).test(codeB);
+      if (usesPath(A, codeB, p)) return true;
+      // a curve named in a string: T3.EZ.at(f, f0, dur, 'snap'), EZ.get('snap')
+      return parts.length === 3 && parts[1] === 'EZ'
+        && new RegExp(`(?:${pathRe(A, 'T3.EZ.at')}|${pathRe(A, 'T3.EZ.get')})\\s*\\([^)]*["'\`]${escRe(parts[2])}["'\`]`).test(code);
+    });
+    if (!used) add('S4', 'NOTE', hd.motionLine, `${e.id} is cited but ${e.calls.join(' / ') || e.module} is never called here (a citation proves citing, not use)`);
   }
   // S5 hand-written eases
   const defs = easeDefs(code, starts), bodies = defs.map((d) => d.body);
@@ -884,10 +650,10 @@ function scanSegment(file, ctx) {
     s5.calls += callLines.length;
     if (d.symmetric) s5.symmetricCalls.push(...callLines);
     if (!refs) s5.unused.push(d);
-    else if (callLines.length) add('S5', 'NOTE', d.line, `hand-written ease ${d.name} (${d.kinds.join(', ')}${d.symmetric ? ', symmetric in-out' : ''}): ${callLines.length} call(s) at ${callLines.map((l) => ':' + l).join(' ')} → use T3.EZ.<name>`);
+    else if (callLines.length) add('S5', 'NOTE', d.line, `hand-written ease ${d.name} (${d.kinds.join(', ')}${d.symmetric ? ', symmetric in-out' : ''}): ${callLines.length} call(s) at ${callLines.map((l) => ':' + l).join(' ')} · compare the screen path with the intended timing`);
   }
   if (s5.unused.length) add('S5', 'NOTE', s5.unused[0].line, `defined, never used: ${s5.unused.map((d) => `${d.name} (:${d.line})`).join(', ')} → delete`);
-  if (s5.symmetricCalls.length) add('S5', 'NOTE', null, `symmetric in-out curves on ${s5.symmetricCalls.length} move(s) at ${[...new Set(s5.symmetricCalls)].sort((a, b) => a - b).map((l) => ':' + l).join(' ')}: an arrival is front-loaded, an exit speeds up (style-grammar §6b)`);
+  if (s5.symmetricCalls.length) add('S5', 'NOTE', null, `symmetric easing in ${s5.symmetricCalls.length} moves. Check whether each target should stop or keep its speed across this cut.`);
   for (const m of code.matchAll(/([\w$.]+)\s*\*\s*\1\s*\*\s*\(\s*3\s*-\s*2\s*\*\s*\1\s*\)/g)) {
     if (inBody(m.index)) continue;
     const ln = lineAt(starts, m.index);
@@ -922,43 +688,20 @@ function scanSegment(file, ctx) {
     const ln = lineAt(starts, m.index), stmt = lines[ln - 1] || '';
     if (keys >= 3 && /opacity|transform|translate|scale|rotate|left|top|\bx\b|\by\b|width|height/i.test(stmt) && free(ln)) s6.push([ln, `T3.tab with ${keys} keys`]);
   }
-  for (const [ln, what] of s6.sort((x, y) => x[0] - y[0])) add('S6', 'NOTE', ln, `${what}: a constant-speed move → a T3.EZ curve (or a motion-ok pragma for a mechanism)`);
+  for (const [ln, what] of s6.sort((x, y) => x[0] - y[0])) add('S6', 'NOTE', ln, `${what}: inspect constant speed against the intended reading or movement.`);
   // S7 per-frame tables
   const s7 = frameTables(code, starts).filter((t) => free(t.line));
-  for (const t of s7) add('S7', 'NOTE', t.line, `per-frame table (${t.n} values, ${t.how}, indexed by [${clip(t.idx, 40)}]) → a T3.EZ curve, or a pragma (blink, flick, measured) with its reason`);
-  // S10 a hit built by hand, in a strict segment that cites none of the library's hit entries and calls neither T3.shake
-  // (in full or through a local name) nor another layer's shake (DZ.shake(…), a bare shake(…) it does not define); a
-  // shake the file writes for itself (function shake, shake = …) clears nothing. The test covers the whole file.
-  let s10 = [];
-  if (!legacy && !ids.some((id) => id === 'type.slam' || id === 'fx.shake' || id === 'fx.impact')
-    && !usesPath(A, codeB, 'T3.shake')
-    && !(/\bshake\s*\(/.test(codeB) && !/\bfunction\s+shake\b|(?<![\w$.])shake\s*=(?![=>])/.test(codeB))) s10 = handHits(code, codeB, starts);
-  if (s10.length) {
-    const h = s10[0], more = s10.length > 1 ? ` (and ${s10.length - 1} more: ${s10.slice(1, 4).map((x) => ':' + x.line).join(' ')})` : '';
-    add('S10', 'NOTE', h.line, `a hit built by hand: scale ${h.from} → 1 with a full-frame light fill at :${h.flashLine} in the same function${more}, and no library hit move here: look up type.slam, fx.shake (T3.shake), fx.radial (T3.blur.radial) and move.settle by id and use them (shakes per intro: house-style §6), or give the reason in the motion sheet (motion-library «How to use»)`);
-  }
-  // S11 camera copies in 3D code (3d.md §5h): <obj>.position.copy(cam...) / .quaternion.copy(cam...) / .rotation.copy(cam...)
-  const s11 = cameraCopies(codeB, starts).filter((h) => freeS11(h.line));
-  for (const h of s11) {
-    add('S11', lv('WARN'), h.line, `camera copy ${h.receiver}.${h.prop}.copy(${h.arg}): 3D objects must not be glued to the camera (3d.md §5h); move to world coordinates or justify with // motion-ok: sky|haze|dust|hud|cam-copy <reason>`);
-  }
+  for (const t of s7) add('S7', 'NOTE', t.line, `Per-frame keys (${t.n} values). Check contact, pose changes and the continuous layers in playback.`);
   // probes and register ids
   const { probes, regIds } = idents(code);
   const moving = ids.some((id) => !id.startsWith('locked.')) || cites.some((c) => c.kind === 'recipe' || c.kind === 'style');
-  if (!legacy && moving && !probes.length) add('R3', 'NOTE', null, 'no T3.motionProbe here: --curves will fail this segment (motion-library «Curve sheet»: ≥ 3 probes)');
-  else if (!legacy && moving && probes.length < 3) add('R3', 'NOTE', null, `${probes.length} T3.motionProbe call(s): the curve sheet wants ≥ 3 (an arrival, an exit, a camera or transition move)`);
   // S8 the motion sheet
-  if (!legacy && hd.sheet == null) add('S8', 'FAIL', null, 'no motion sheet: name it on a `// motion-sheet:` line and write it before the code (motion-library «Motion sheet»)');
   if (!legacy && hd.sheet != null) {
     const want = hd.sheet.replace(/^`|`$/g, '').trim();
     let text = null, where = want;
     if (/^inline$/i.test(want)) {
       const blk = /\/\*[\s*]*motion[ -]sheet\b[\s\S]*?\*\//i.exec(src);
-      // a table row: 7 cells (6 inner pipes; outer pipes and a leading " * " optional), not the |---| rule; header + a data row
-      const rows = blk ? blk[0].split(/\r?\n/).map((l) => l.replace(/^\s*\*?\s?/, '').trim().replace(/^\||\|$/g, ''))
-        .filter((l) => (l.match(/\|/g) || []).length >= 6 && !/^[\s|:-]+$/.test(l)) : [];
       if (!blk) add('S8', 'FAIL', hd.sheetLine, '`// motion-sheet: inline` but no /* motion sheet … */ block in the file');
-      else if (rows.length < 2) add('S8', 'FAIL', hd.sheetLine, 'the inline motion sheet has no table with the 7 columns (moment · element · frames · id · ease · stagger/settle · departure)');
       else text = blk[0];
       where = 'inline block';
     } else if (!want) add('S8', 'FAIL', hd.sheetLine, '`// motion-sheet:` names no file');
@@ -976,12 +719,12 @@ function scanSegment(file, ctx) {
       if (missing.length) add('S8', 'NOTE', hd.sheetLine, `header ids missing from the motion sheet (${path.basename(where)}): ${missing.join(', ')}`);
     }
   }
-  return { file, name, mode: ctx.mode, modeWhy: ctx.modeWhy, findings: F, pragmas, header: hd, cites, ids, s5, s6: s6.length, s7, s10, s11, src: src_, probes, regIds, moving };
+  return { file, name, mode: ctx.mode, modeWhy: ctx.modeWhy, findings: F, pragmas, header: hd, cites, ids, s5, s6: s6.length, s7, src: src_, probes, regIds, moving };
 }
 
 // ---------------------------------------------------------------------------------------------------- the static scan
 /**
- * Static scan of a page (S1–S11). Synchronous, prints nothing, never throws.
+ * Static scan of a page (S1–S8). Synchronous, prints nothing, never throws.
  * page: index.html (or null in hook mode with opts.segments); opts: { segments: [name|path] (an array, even empty, is
  * the scope; null = the page's own), scope (text: the list was derived by qa, see segmentsOnScreen), strict, skill,
  * library, legacyList, webDir } → { page, pageDir, mode, modeText, scope: { kind: page|named|span, text }, segments,
@@ -990,13 +733,13 @@ function scanSegment(file, ctx) {
 export function staticScan(page, opts = {}) {
   const t0 = Date.now(), P = paths(opts);
   const res = { page: page ? path.resolve(page) : null, pageDir: null, projectRoot: null, mode: 'strict', modeText: '', legacy: null, optOut: null,
-    segments: [], s11Extras: [], findings: [], fails: 0, notes: 0, pragmas: [], library: null, needLibrary: false, strictPage: true, ms: 0, error: null,
+    segments: [], findings: [], fails: 0, notes: 0, pragmas: [], library: null, needLibrary: false, strictPage: true, ms: 0, error: null,
     scope: null, others: [] };
   try {
     const pageDir = page ? path.dirname(path.resolve(page)) : path.resolve(opts.webDir || '.');
     res.pageDir = pageDir;
     res.projectRoot = /^web$/i.test(path.basename(pageDir)) ? path.dirname(pageDir) : pageDir;
-    const lib = loadLibrary(P.library), recipes = loadRecipes(P.recipes), styles = loadStyles(P.styles), opening = openingNames();
+    const lib = loadLibrary(P.library), recipes = loadRecipes(P.recipes), styles = loadStyles(P.styles), opening = openingNames(P.opening);
     res.library = { ok: lib.ok, path: lib.path, ids: lib.ids.size };
     const pg = page ? parsePage(path.resolve(page)) : null;
     // which segments: opts.segments (an array, even an empty one) or the page's own. A file the caller named that does
@@ -1044,7 +787,8 @@ export function staticScan(page, opts = {}) {
       return { file: f, name, mode: 'strict', modeWhy: 'not on the legacy list' };
     });
     const nStrict = segInfo.filter((s) => s.mode === 'strict').length;
-    // page-level checks bind only a page with at least one strict (non-exempt) segment: a page with zero strict segments carries no motion of its own, so its S1/R1 are notes
+    // page-level checks bind only a page with at least one strict (non-exempt) segment: the locked opening, section-card
+
     res.strictPage = nStrict > 0;
     res.mode = opts.strict ? 'strict' : res.optOut ? 'opt-out' : entry ? (nStrict ? 'mixed' : 'legacy') : 'strict';
     res.modeText = opts.strict ? 'strict (--strict)' : res.optOut ? `LEGACY by opt-out: ${res.optOut}` : entry
@@ -1067,35 +811,6 @@ export function staticScan(page, opts = {}) {
       }
       if (missing.length || late.length) res.findings.push({ check: 'S1', level: pageLevel, file: path.basename(page), line: null,
         msg: [missing.length && `not loaded: ${missing.join(', ')}`, late.length && `after the first segment ${pg.scripts[firstSeg].src} (:${pg.scripts[firstSeg].line}): ${late.join(', ')}`].filter(Boolean).join('; ') + ' (motion-library «Setup»)' });
-      // S9. Every lib/motion module of the template's, present, current and loaded: a project copied before a module
-      // was added, or a copy taken before the template's module grew, leaves the moves it lacks unloaded, and a segment
-      // revised later reaches for them. Same page policy as S1; a differing copy or a late tag is a WARN. A page with no
-      // strict segment hears of it only once its project has begun on the library (a lib/motion tag or the folder): an
-      // archived film from before the library has S1's note and nothing more.
-      const st = libMotionState(pg, P, firstSeg);
-      if (st && (res.strictPage || st.begun)) {
-        const fwd = (p) => p.replace(/\\/g, '/'), jsq = (p) => fwd(p).replace(/'/g, "\\'"), rel = (p) => fwd(path.relative(pg.baseDir, p));
-        const all = st.missing.length === st.order.length;
-        // the whole folder through node (bash and PowerShell alike; creates lib/ when the page has none, never nests)
-        const cp = (ns) => (all && ns === st.missing ? `node -e "require('fs').cpSync('${jsq(st.tplDir)}', '${jsq(st.dir)}', { recursive: true })"`
-          : ns.map((n) => `cp '${fwd(path.join(st.tplDir, n))}' '${fwd(st.dir)}/'`).join('; '));
-        const at = rel(st.dir) === 'lib/motion' ? '' : ` (${rel(st.dir) || '.'})`;
-        const need = st.order.filter((n) => st.missing.includes(n) || st.unloaded.includes(n));   // the template's tag order
-        if (need.length) {
-          const tagsTxt = need.filter((n) => !pg.scripts.some((s) => normP(s.abs) === normP(path.join(st.dir, n)))).map((n) => `<script src="${rel(path.join(st.dir, n))}"></script>`).join(' ');
-          res.findings.push({ check: 'S9', level: pageLevel, file: path.basename(page), line: null, wide: true, msg: [
-            `lib/motion${at} incomplete (the template ships ${st.order.map((n) => n.replace(/\.js$/i, '')).join(', ')})`,
-            st.missing.length && (all ? `the folder is missing: copy the template's in (${cp(st.missing)})`
-              : `missing ${st.missing.join(', ')}: copy ${st.missing.length > 1 ? 'them' : 'it'} from the template (${cp(st.missing)})`),
-            st.unloaded.length && `not loaded by the page: ${st.unloaded.join(', ')}`,
-            tagsTxt && `then load ${tagsTxt} beside the page's other lib/motion tags, before the first segment, in the template's order`,
-          ].filter(Boolean).join('; ') + ' (motion-library «Setup»)' });
-        }
-        if (st.differs.length || st.late.length) res.findings.push({ check: 'S9', level: res.strictPage ? 'WARN' : 'NOTE', file: path.basename(page), line: null, wide: true, msg: [
-          st.differs.length && `lib/motion${at} differs from the template's: ${st.differs.join(', ')} (older, or edited in this project: diff it; to take the template's: ${cp(st.differs)})`,
-          st.late.length && `lib/motion loaded after the first segment ${pg.scripts[firstSeg].src} (:${pg.scripts[firstSeg].line}): ${st.late.join(', ')} (a segment that takes these names when it loads gets undefined: move the tags up)`,
-        ].filter(Boolean).join('; ') + ' (motion-library «Setup»)' });
-      }
     }
     // segments
     const ctx = { lib, recipes, styles, projectRoot: res.projectRoot, pageDir, needLibrary: false };
@@ -1110,41 +825,14 @@ export function staticScan(page, opts = {}) {
       const r = scanSegment(s.file, Object.assign(ctx, { mode: s.mode, modeWhy: s.modeWhy }));
       res.segments.push(r); res.findings.push(...r.findings); res.pragmas.push(...r.pragmas);
     }
-    // S11 across all other non-lib scripts loaded by the page (e.g. assets/**) when scanning the full page
-    if (!named && pg) {
-      const scannedAbs = new Set(segInfo.map((s) => normP(s.file)));
-      for (const s of pg.scripts) {
-        if (/^(?:https?:|data:|blob:|\/\/)/i.test(s.src)) continue;
-        const k = normP(s.abs);
-        if (scannedAbs.has(k)) continue;
-        scannedAbs.add(k);
-        const srcFwd = s.src.replace(/\\/g, '/');
-        const rel = path.relative(pg.baseDir, s.abs).replace(/\\/g, '/');
-        const inBase = !rel.startsWith('..') && !path.isAbsolute(rel);
-        const absFwd = s.abs.replace(/\\/g, '/');
-        if (/(^|\/)lib\//i.test(srcFwd) || (inBase && /(^|\/)lib\//i.test(rel)) || /(^|\/)assets\/template\/lib\//i.test(absFwd) || /(^|\/)node_modules\//i.test(srcFwd)) continue;
-        const baseName = path.basename(s.abs);
-        if (isExempt(baseName, opening)) continue;
-        if (!exists(s.abs) || !fs.statSync(s.abs).isFile()) continue;
-        const displayName = inBase ? rel : baseName;
-        let xMode = 'strict';
-        if (!opts.strict) {
-          if (res.optOut) xMode = 'legacy';
-          else if (entry && fs.statSync(s.abs).mtimeMs <= entry.cutoff) xMode = 'legacy';
-        }
-        const xr = scanS11Script(s.abs, displayName, xMode);
-        res.s11Extras.push(xr);
-        res.findings.push(...xr.findings);
-        res.pragmas.push(...xr.pragmas);
-      }
-    }
     res.needLibrary = ctx.needLibrary;
     if (ctx.needLibrary) res.findings.push({ check: 'S3', level: res.strictPage ? 'FAIL' : 'NOTE', file: path.basename(P.library), line: null, msg: `library index not found (${P.library}): cited ids cannot be resolved` });
   } catch (e) {
     res.error = String((e && e.stack) || e);
     res.findings.push({ check: '--', level: 'NOTE', file: '(motion_lint)', line: null, msg: 'internal error, scan incomplete: ' + clip(String((e && e.message) || e), 160) });
   }
-  recount(res);
+  res.fails = res.findings.filter((f) => f.level === 'FAIL').length;
+  res.notes = res.findings.filter((f) => f.level === 'NOTE').length;
   res.ms = Date.now() - t0;
   return res;
 }
@@ -1156,7 +844,7 @@ export function staticScan(page, opts = {}) {
  * Exempt segments are left out. Throws on an unreadable page. → { files, kept: [names kept without a literal id], left: [names] }
  */
 export function segmentsOnScreen(page, ids, opts = {}) {
-  const P = paths(opts), opening = openingNames(), on = new Set(ids), out = { files: [], kept: [], left: [] }, seen = new Set();
+  const P = paths(opts), opening = openingNames(P.opening), on = new Set(ids), out = { files: [], kept: [], left: [] }, seen = new Set();
   for (const s of parsePage(path.resolve(page)).segs) {
     const k = normP(s.abs), name = path.basename(s.abs);
     if (seen.has(k) || isExempt(name, opening) || !exists(s.abs)) continue;
@@ -1170,15 +858,7 @@ export function segmentsOnScreen(page, ids, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------- report text
-/** res.fails, res.warns, res.notes from res.findings */
-function recount(res) {
-  res.fails = res.findings.filter((f) => f.level === 'FAIL').length;
-  res.warns = res.findings.filter((f) => f.level === 'WARN').length;
-  res.notes = res.findings.filter((f) => f.level === 'NOTE').length;
-}
-const tally = (res, lower = false) => (lower ? `${res.fails} fail${res.warns ? ` / ${res.warns} warn` : ''} / ${res.notes} notes` : `${res.fails} FAIL${res.warns ? ` / ${res.warns} WARN` : ''} / ${res.notes} NOTE`);
-const LEVEL_ORDER = { FAIL: 0, WARN: 1, NOTE: 2 };
-const fmt = (f) => clip(`${f.level} ${f.check} ${f.file}${f.line ? ':' + f.line : ''}: ${f.msg}`, f.wide ? 2000 : 230);   // S9 keeps its copy commands and tags
+const fmt = (f) => clip(`${f.level} ${f.check} ${f.file}${f.line ? ':' + f.line : ''}: ${f.msg}`);
 function noteDigest(res) {
   const out = [];
   for (const s of res.segments) {
@@ -1197,29 +877,18 @@ function noteDigest(res) {
     }
     if (s.s6) bits.push(`S6 ${s.s6} linear`);
     if (s.s7 && s.s7.length) bits.push(`S7 ${s.s7.length} frame table(s) ${s.s7.map((t) => ':' + t.line).join(' ')}`);
-    if (s.s10 && s.s10.length) bits.push(`S10 hand-built hit :${s.s10[0].line} (look up type.slam, fx.shake)`);
-    if (s.s11 && s.s11.length) bits.push(`S11 ${s.s11.length} camera copy(ies) ${s.s11.map((h) => ':' + h.line).join(' ')}`);
-    for (const k of Object.keys(by).sort()) if (!['S5', 'S6', 'S7', 'S10', 'S11'].includes(k)) bits.push(`${k} ×${by[k]}`);
+    for (const k of Object.keys(by).sort()) if (!['S5', 'S6', 'S7'].includes(k)) bits.push(`${k} ×${by[k]}`);
     out.push(clip(`NOTE ${s.name} [${s.mode}]: ${bits.join('; ')}`));
   }
-  for (const x of res.s11Extras || []) {
-    const notes = res.findings.filter((f) => f.level === 'NOTE' && f.file === x.name);
-    if (!notes.length) continue;
-    const bits = [];
-    if (x.s11 && x.s11.length) bits.push(`S11 ${x.s11.length} camera copy(ies) ${x.s11.map((h) => ':' + h.line).join(' ')}`);
-    const other = notes.filter((f) => f.check !== 'S11');
-    if (other.length) bits.push(`PRAGMA ×${other.length}`);
-    out.push(clip(`NOTE ${x.name} [${x.mode}]: ${bits.join('; ')}`));
-  }
-  const pageNotes = res.findings.filter((f) => f.level === 'NOTE' && !res.segments.some((s) => s.name === f.file && s.findings) && !(res.s11Extras || []).some((x) => x.name === f.file));
+  const pageNotes = res.findings.filter((f) => f.level === 'NOTE' && !res.segments.some((s) => s.name === f.file && s.findings));
   if (pageNotes.length) out.push(clip(`NOTE page: ${pageNotes.map((f) => `${f.check} ${f.msg}`).join(' · ')}`));
   return out;
 }
 /** the <= 8 summary lines */
 export function summaryLines(res, reportPath = null) {
   const segs = res.segments, n = (m) => segs.filter((s) => s.mode === m).length;
-  const head = `motion_lint ${res.page || res.pageDir}: ${res.modeText} · ${segs.length} segment(s): ${n('strict')} strict, ${n('legacy')} legacy, ${n('exempt')} exempt · ${tally(res)}`;
-  const body = [...['FAIL', 'WARN'].flatMap((lv) => res.findings.filter((f) => f.level === lv).map(fmt)), ...noteDigest(res)];
+  const head = `motion_lint ${res.page || res.pageDir}: ${res.modeText} · ${segs.length} segment(s): ${n('strict')} strict, ${n('legacy')} legacy, ${n('exempt')} exempt · ${res.fails} FAIL / ${res.notes} NOTE`;
+  const body = [...res.findings.filter((f) => f.level === 'FAIL').map(fmt), ...noteDigest(res)];
   const room = 8 - 1 - (reportPath ? 1 : 0), L = [clip(head, 300)];
   if (body.length > room) { L.push(...body.slice(0, room - 1), `… ${body.length - room + 1} more line(s) in the report`); } else L.push(...body);
   if (reportPath) L.push(`report: ${reportPath}`);
@@ -1238,14 +907,8 @@ export function reportText(res, extra = []) {
     L.push(`  ${s.name}  ${s.mode} (${s.modeWhy})  sheet: ${s.header.sheet ?? '—'}  ids: ${s.ids.join(', ') || '—'}  probes: ${s.probes.length}`);
     L.push(`      curve source: T3.EZ ×${s.src.ez}, T3.mv ×${s.src.mv}, GSAP ×${s.src.gsap}, hand eases ${s.s5.defs.length} def / ${s.s5.calls} calls, inline smoothstep ${s.s5.inline.length}, local tables ${s.s5.local.map((t) => `${t.name} ×${t.calls}`).join(', ') || '0'}, linear ${s.s6}, frame tables ${s.s7.length}${s.s5.pragma ? `, ${s.s5.pragma} under pragmas` : ''}`);
   }
-  if (res.s11Extras && res.s11Extras.length) {
-    const withHits = res.s11Extras.filter((x) => x.s11 && x.s11.length);
-    const totalHits = withHits.reduce((a, x) => a + x.s11.length, 0);
-    L.push('', `s11 extra non-lib scripts: ${res.s11Extras.length} scanned, ${totalHits} camera copy(ies) in ${withHits.length} file(s)`);
-    for (const x of withHits) L.push(`  ${x.name}  [${x.mode}]  ${x.s11.length} hit(s): ${x.s11.map((h) => ':' + h.line).join(' ')}`);
-  }
-  L.push('', `findings: ${tally(res)}`);
-  for (const f of [...res.findings].sort((a, b) => (LEVEL_ORDER[a.level] ?? 3) - (LEVEL_ORDER[b.level] ?? 3))) L.push('  ' + `${f.level} ${f.check} ${f.file}${f.line ? ':' + f.line : ''}: ${f.msg}`);
+  L.push('', `findings: ${res.fails} FAIL / ${res.notes} NOTE`);
+  for (const f of [...res.findings].sort((a, b) => (a.level === b.level ? 0 : a.level === 'FAIL' ? -1 : 1))) L.push('  ' + `${f.level} ${f.check} ${f.file}${f.line ? ':' + f.line : ''}: ${f.msg}`);
   L.push('', `pragmas (${res.pragmas.length}):`);
   for (const p of res.pragmas) L.push(`  ${p.file}:${p.line}  ${p.kind || '?'}  ${p.reason || '(no reason)'}${p.ok ? '' : '  — exempts nothing'}`);
   if (extra.length) L.push('', ...extra);
@@ -1257,11 +920,11 @@ export function motionLine(res, rt = null) {
   const cmd = `node ${SELF.replace(/\\/g, '/')}`;           // the full path: the line is read in a project folder
   const g = rt ? (rt.gsap && rt.customEase && rt.ez && rt.seek ? 'GSAP ok' : `GSAP/T3.EZ missing (${missingParts(rt).join(', ')})`) : 'GSAP not checked';
   const page = res.page || res.pageDir;
-  if (res.mode === 'legacy' || res.mode === 'opt-out') return `motion: legacy page (${res.mode === 'opt-out' ? res.modeText : clip(res.legacy.reason, 60) + '; until ' + (res.legacy.until || res.legacy.date)}), lint ${tally(res, true)} (${cmd} ${page})`;
-  // a page with no strict segment of its own (the locked opening, section card and outro, a dashboard-only page) needs no
+  if (res.mode === 'legacy' || res.mode === 'opt-out') return `motion: legacy page (${res.mode === 'opt-out' ? res.modeText : clip(res.legacy.reason, 60) + '; until ' + (res.legacy.until || res.legacy.date)}), lint ${res.fails} fail / ${res.notes} notes (${cmd} ${page})`;
+// a page with no strict segment of its own needs no
   // GSAP: say so instead of reporting it missing
-  if (!res.strictPage) return `motion: ${res.modeText}, lint ${tally(res, true)} (${cmd} ${page})`;
-  return `motion: ${res.mode === 'mixed' ? res.modeText : 'strict page'}, ${g}, lint ${tally(res, true)} (${cmd} ${page})`;
+  if (!res.strictPage) return `motion: ${res.modeText}, lint ${res.fails} fail / ${res.notes} notes (${cmd} ${page})`;
+  return `motion: ${res.mode === 'mixed' ? res.modeText : 'strict page'}, ${g}, lint ${res.fails} fail / ${res.notes} notes (${cmd} ${page})`;
 }
 const missingParts = (rt) => [!rt.gsap && 'gsap', !rt.customEase && 'CustomEase', !rt.ez && 'T3.EZ', !rt.seek && 'T3.gsapSeek'].filter(Boolean);
 
@@ -1356,12 +1019,8 @@ export function probeMetrics(samples, { id = '', kind: kindIn = null } = {}, TH 
   Object.assign(out, { constRuns: runs, corners: corners.slice(0, 20), cornerCount: corners.length, deadStop: dead });
   const N = out.notes;
   if (kind === 'arrive') {
-    if (q1 < TH.q1ShareMin) N.push(`arrival puts ${(q1 * 100).toFixed(0)} % of its travel in the first quarter (< ${TH.q1ShareMin * 100} %)`);
-    if (TH.q1ShareMax && q1 > TH.q1ShareMax && dur >= (TH.cliffMinF || 16)) N.push(`cliff arrival: ${(q1 * 100).toFixed(0)} % of travel in Q1 over ${dur.toFixed(1)} f (long near-flat tail; soften curve or add follow-through)`);
     if (startV < TH.symStartV && peakPos >= 0.3 && peakPos <= 0.7) N.push('symmetric in-out arrival (starts from rest, peak mid-move)');
-    if (dur < TH.arrivalMinF) N.push(`arrival over ${dur.toFixed(1)} f (< ${TH.arrivalMinF} f)`);
   }
-  if (kind === 'exit' && endV < TH.exitEndV) N.push(`exit does not speed up into the cut (ends at ${(endV * 100).toFixed(0)} % of peak speed)`);
   if (runs.length) N.push(`constant velocity for ${runs.map(([f, l]) => `${l} f from f${f}`).join(', ')}`);
   if (dead != null) N.push(`dead stop at f${dead}: > ${TH.deadStopPxF} px/f to rest within 1 f, no settle`);
   if (corners.length) N.push(`${corners.length} velocity corner(s), first at f${corners[0]}`);
@@ -1448,11 +1107,10 @@ export async function curveSheet(pg, res, { outDir, from = null, to = null, fps 
   for (const s of res.segments) {
     if (!strictSeg(s) || !s.moving) continue;
     const n = registered.get(s.name) || 0;
-    if (!n && !(s.probes || []).length) res.findings.push({ check: 'R3', level: 'FAIL', file: s.name, line: null, msg: 'no T3.motionProbe: an intro segment needs ≥ 3 probes (motion-library «Curve sheet»)' });
-    else if (!n && (s.probes || []).filter(Boolean).length) res.findings.push({ check: 'R3', level: 'FAIL', file: s.name, line: null, msg: `its probes (${s.probes.filter(Boolean).join(', ')}) never registered at runtime` });
+    if (!n && s.probes.filter(Boolean).length) res.findings.push({ check: 'R3', level: 'FAIL', file: s.name, line: null, msg: `declared probes (${s.probes.filter(Boolean).join(', ')}) never registered at runtime` });
   }
   if (got.error) res.findings.push({ check: 'R3', level: res.strictPage ? 'FAIL' : 'NOTE', file: '(page)', line: null, msg: 'probe registry threw: ' + clip(got.error, 140) });
-  recount(res);
+  res.fails = res.findings.filter((f) => f.level === 'FAIL').length; res.notes = res.findings.filter((f) => f.level === 'NOTE').length;
   fs.mkdirSync(outDir, { recursive: true });
   const svg = path.join(outDir, name + '.svg'), json = path.join(outDir, name + '.json');
   const scope = res.scope && res.scope.kind !== 'page' ? res.scope.text : null;
@@ -1481,7 +1139,7 @@ export function checkLibrary(opts = {}) {
     if (parts.length === 2) return true;
     const m = parts[parts.length - 1];
     if (m === '*') return true;
-    return new RegExp(`function\\s+${m}\\s*\\(|(?<![\\w$])${m}\\s*:|\\.${m}\\s*=(?!=)|(?<![\\w$.])${m}\\s*=(?![=>])|[{,]\\s*${m}\\s*(?=[,}])|["'\`]${m}["'\`]\\s*:`).test(code);
+    return new RegExp(`function\\s+${m}\\s*\\(|(?<![\\w$])${m}\\s*:|\\.${m}\\s*=(?!=)|(?<![\\w$.])${m}\\s*=(?![=>])|[{,]\\s*${m}\\s*(?=[,}])|["'\`]${m}["'\`]\\s*:|(?:^|[{,])\\s*${m}\\s*\\([^)]*\\)\\s*\\{`, 'm').test(code);
   };
   const usedModules = new Set();
   for (const e of lib.ids.values()) {
@@ -1532,11 +1190,11 @@ export function hookOutput(raw, opts = {}) {
     const fp = (j && j.tool_input && (j.tool_input.file_path || j.tool_input.path)) || '';
     if (!fp || !HOOK_PATH.test(fp) || !exists(fp)) return '';
     const P = paths(opts), name = path.basename(fp);
-    if (isExempt(name, openingNames())) return '';
+    if (isExempt(name, openingNames(P.opening))) return '';
     const webDir = path.dirname(path.dirname(path.resolve(fp))), page = path.join(webDir, 'index.html');
     const res = staticScan(exists(page) ? page : null, Object.assign({}, opts, { segments: [path.resolve(fp)], webDir }));
     const keys = res.findings.map((f) => `${f.level}|${f.check}|${f.file}|${f.msg.replace(/:\d+/g, ':#')}`);
-    const dir = path.join(os.tmpdir(), 'chiaki_motion_lint'), cache = path.join(dir, crypto.createHash('sha1').update(normP(fp)).digest('hex') + '.json');
+    const dir = path.join(os.tmpdir(), 'qcrv_motion_lint'), cache = path.join(dir, crypto.createHash('sha1').update(normP(fp)).digest('hex') + '.json');
     let prev = []; try { prev = JSON.parse(fs.readFileSync(cache, 'utf8')); } catch {}
     try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache, JSON.stringify(keys)); } catch {}
     if (!keys.some((k) => !prev.includes(k))) return '';

@@ -1,6 +1,6 @@
 // motion-sheet: inline
 // motion: move.arrive, move.leave, move.settle, move.stagger, move.drift, trans.flash
-/* motion sheet · example (editor/compositor) · curve family: style-grammar §6b, hype row · beat: none (a sample: three shots of 40 f, cuts at 40 and 80)
+/*
 | moment | element | frames (start / length) | id | ease | stagger / settle | departure and reason |
 |---|---|---|---|---|---|---|
 | title in | word, rule, tag | 3 / 12 | move.arrive | T3.EZ.snap | parts at 3, 5, 6 (2 f, then 1 f apart); move.settle 3 px/s and 0.5 % | — |
@@ -17,14 +17,13 @@ Probes: example.title.in, example.cards.in, example.end.in (arrivals), example.t
  *    hand-written ease, no T3.tab keys, no per-frame value table (motion-library «How to use»).
  *  - Arrivals are front-loaded and their parts land a frame or two apart; nothing stops dead after landing (it
  *    settles); a batch staggers on a shrinking interval; exits speed up into the cut; the next shot opens already
- *    moving (style-grammar §6b).
  *  - Every shot keeps one layer that never stops: here each background drifts on T3.EZ.sine (move.drift) over its
  *    shot and 20 f either side. A settle alone (1–3 px/s) is too small for qa's frozen-frame check (half a second with
  *    almost no change on the half-size draft), and a held end card with nothing else moving reads as parked art.
  *  - render() and the six T3.motionProbe calls share the pose functions, so the curve sheet plots what is drawn.
  *    Both checks go through the queue: the lint draws the curve sheet, qa adds the draft (frozen frames, cuts) and the lint:
- *    python -X utf8 <skill>/scripts/run_queue.py web --lane <who> -- node <skill>/scripts/motion_lint.mjs web/index.html --curves
- *    python -X utf8 <skill>/scripts/run_queue.py web --lane <who> -- node <skill>/scripts/qa.mjs web/index.html --to 5
+ *    python -I <skill>/scripts/run_queue.py web --lane <who> -- node <skill>/scripts/motion_lint.mjs web/index.html --curves
+ *    python -I <skill>/scripts/run_queue.py web --lane <who> -- node <skill>/scripts/qa.mjs web/index.html --to 5
  * Replace or delete it once real segments exist.
  */
 (function () {

@@ -1,129 +1,139 @@
-<p align="center"><img src="docs/banner.png" width="100%" alt="Chiaki's Video Skill：让 AI Agent 做动效视频。Motion-graphics video, made by your AI agent."></p>
+<p align="center"><img src="docs/r2-film.webp" width="100%" alt="样片《一个句号》：红色的句号从「一句话」后面砸下来，变成鼓面、进度头、版面里的眼、绕着「动」字转的球，最后变成播放键，旁边写着「一句话，变成片」。"></p>
 
-<p align="center">装进 AI Agent 的一套做片技能：你说想法，它写成网页、渲染成 MP4，再照你在剪辑台里圈出的地方改。</p>
+<h1 align="center">Chiaki Video</h1>
 
-<p align="center"><a href="#快速开始-quick-start">快速开始</a> · <a href="#剪辑台-studio">剪辑台</a> · <a href="docs/install.md">安装说明</a> · <a href="CHANGELOG.md">更新记录</a></p>
+<p align="center"><b>一句话，变成片。</b><br>说完那句话，句号就是播放键。</p>
+
+<p align="center"><a href="#开始">开始</a> · <a href="#审片室">审片室</a> · <a href="#素材库">素材库</a> · <a href="docs/install.md">安装说明</a> · <a href="CHANGELOG.md">更新记录</a> · R2</p>
+
+Chiaki Video 是给 AI Agent 用的做片技能。你说想做什么，Agent 当导演，把片子一格一格写成代码，再渲成带声音的视频。
+
+它不靠模型去猜画面。第几格出现什么字、球走到哪、哪一声鼓落在哪一格，都写在片子里。所以字是清楚的，拍点能卡到格；哪里不对就改哪里，别处一格不动。
+
+上面这支 12 秒的样片就是用它做的，源文件在[这里](packs/平面动画/样片/web/segments/film.js)，装好后一行命令就能放出来。
 
 <details>
-<summary>English</summary>
+<summary><b>English</b></summary>
 
-**Chiaki's-video-skill** lets an AI agent make motion-graphics video: fast-cut promos, lyric videos and openers, in 2D and three.js 3D. You describe the film; the agent writes it as a web page in which every frame is a pure function of time, renders it frame by frame to MP4 with mastered audio, and revises it from the notes you send from the Studio, a review page that runs on your own computer. The agent answers in your language; the Studio's interface and the rest of this page are in Chinese.
+**One sentence in, a film out.** Chiaki Video is a skill for AI agents. You say what you want; the agent directs it, writes the film as code frame by frame, and renders it to a video with sound.
 
-1. **Install it into your agent.** You need Node.js 22 or later, Python 3.10 or later, and Chrome or Edge. Clone this repository (that takes git) and run `python -X utf8 scripts/install.py --target claude` (or `codex`, or `antigravity`; on macOS and Linux, `python` may need to be `python3`). Any other agent that can run Node and Python works by reading [`SKILL.md`](SKILL.md).
-2. **Say what you want.** Type `/chiaki new` and your idea; in Codex it is `$chiaki new`.
-3. **Review the cut in the Studio.** Say "打开剪辑台" (open the Studio), pause, click or circle the picture, write a line, press Enter, and press "发送给 Agent" (send to agent).
+Nothing is guessed by an image model. Which word appears on which frame, where the ball is, which drum hit lands where: it is all written down. Type stays sharp, cuts land on the beat, and a change to one place leaves every other frame as it was.
+
+1. **Install.** You need Node.js 22+, Python 3.10+ and Chrome or Edge. Clone this repository and run `python -X utf8 scripts/install.py claude` (or `codex`, `antigravity`, or any folder your agent reads skills from).
+2. **Try the sample.** `python -X utf8 scripts/cut.py demo ../my-first-film` puts the 12-second film above into a folder; the command prints how to play and render it.
+3. **Say your sentence.** Start a new conversation: "Make a 20-second opener for this song, black and white, one red accent."
+4. **Review.** Ask for the review room (审片室), pause, circle what is wrong, write a line, send it. The agent gets your note with a marked-up picture of that frame.
+
+Output is 16:9 at 24 fps: a 720p preview and a 2560×1440 master. 140 transparent overlays (transitions, light, textures) download on demand under CC BY 4.0. One agent can do the whole film, or two can share it. The manuals and the review room are in Chinese; the agent will talk to you in your language. Tested end to end on Windows only.
 
 </details>
 
-## 快速开始 Quick start
+## 开始
 
-需要一个装在你自己电脑上、能运行命令的 Agent 应用；电脑上还要有 Node.js 22 或更高版本、Python 3.10 或更高版本、Chrome 或 Edge，以及第 1 步用的 git。技能不收费，做片用的是 Agent 的额度。
+电脑上要有 Node.js 22 以上、Python 3.10 以上、Chrome 或 Edge，还要一个能在本机运行命令的 Agent。
 
-1. **装进你的 Agent**。把这个仓库的地址发给它，请它运行下面三行，或者自己在终端里运行。这里以 Claude Code 为例，Codex 把末尾的 `claude` 换成 `codex`，Antigravity 换成 `antigravity`。
-
-   ```bash
-   git clone https://github.com/qianqiucn/Chiakis-video-skill.git
-   cd Chiakis-video-skill
-   python -X utf8 scripts/install.py --target claude
-   ```
-
-   macOS 和 Linux 上，`python` 可能要写成 `python3`。装完它会用英文列出电脑上还缺什么：缺 FFmpeg 和 Python 包是正常的，第 2 步里 Agent 问过你再装；缺 Node.js、Chrome 或 Edge、Python 的话，要先自己装上，见[安装说明](docs/install.md)。
-
-2. **说你想做什么**。在 Agent 里输入 `/chiaki new` 加一句想法（Codex 里是 `$chiaki new`），比如「用这首歌做一支 30 秒的歌词 PV，暗色，衬线字」，再告诉它歌在哪个文件。
-
-   第一次用，它先检查电脑上缺什么，问过你装哪一套依赖（做片要用的工具包）、装到哪里，再动手装。给现成的歌做片要装带人声分离的那一套，下载量大；每一套装什么、多大，见[安装说明](docs/install.md)。
-
-   每支片开工前选一档额度（Lite、Pro、Ultra，默认 Pro）；默认档给两三个方向让你挑，再出一版 720p 的动态预演（用简单形状把节奏和运镜先排出来），你看过才出画面和成片。
-
-3. **在剪辑台里看片、提意见**。对 Agent 说「打开剪辑台」。暂停，在画面上点一下或圈一块，写一句话按回车，再按「发送给 Agent」；它照着改，再请你看。
-
-别的 Agent 没有安装器：把仓库放在任意位置，让它读里面的 [`SKILL.md`](SKILL.md)，能运行 Node.js 和 Python 就能用。没有 git、想三个应用一起装，或要升级、卸载、自己装依赖，见[安装说明](docs/install.md)。
-
-如果你是被派来安装的 AI Agent：照第 1 步装好，先读安装器在 `Skill:` 那一行给出的 `SKILL.md`，再照它的第 0 步检查依赖，缺的问过用户、用 `scripts/setup_env.py` 装。完整做法在那里，本页只是入口。
-
-## 剪辑台 Studio
-
-剪辑台是开在你自己电脑上的一个本地网页，看片和收发批注只需要 Node.js。它不剪片子，只做三件事：播放、收批注、渲预览。改片子的是 Agent。
-
-<p align="center"><img src="docs/studio-v2.1.webp" width="100%" alt="动图：剪辑台正在播放新工程自带的样片，点一下画面暂停，在第二张卡片上画一个圈，写下「这张黄色太跳，压一点」，按「发送给 Agent」，在确认窗里点「确认发送」，批注清单发给了正在待命的 Claude Code。"><br><sub>一次批注的全过程：暂停，圈一块，写一句，发送。</sub></p>
-
-按播放就播：渲过的帧从缓存里放，流畅；没渲的帧由片子的网页当场画，跟不上就跳帧，声音不停。时间轴上的渲染条标出每一段的状态：绿色是渲过而且最新，黄色是渲过之后文件又改了，红色是还没渲；顶上的状态行用一句话说渲到了哪里，点它就渲。看节奏和动作，以渲过的帧为准。
-
-Agent 改了片子，剪辑台两三秒内就知道：停着的那一帧按新版本重画，改过的那几段在后台自动重渲，渲好一段换一段。不想要自动重渲，在「详情」里关掉。
-
-快捷键照剪辑软件的习惯：<kbd>Space</kbd> 播放，<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> 倒放、停、正放，<kbd>I</kbd> <kbd>O</kbd> 标一段的入点和出点，<kbd>Enter</kbd> 渲染（标了就只渲这一段），<kbd>?</kbd> 看全部快捷键。入点出点在画面下也有按钮，时间轴上的「入」「出」可以拖。
-
-批注分三步：
-
-1. 暂停，在画面上点一下或圈一块，写一句话，按回车保存。点一下落一个点，按住拖是画一个圈；那句话可以不写，回车照按。写完的批注带那一帧的小图，字可以再改。
-2. 按「发送给 Agent」。确认窗写明发给谁、它什么时候看到、发的是什么，点「确认发送」才发出。
-3. Agent 收到这份批注清单，每条批注附一张带标记的截图，都存在 Agent 为这支片建的工程文件夹的 `work/review/` 里。它逐条复述、修改，渲出新的预览再请你看。
-
-批注栏上方写着有没有 Agent 正在待命：有，批注一发出它就收到；没有，发出后回到 Agent 那里说一句「看批注」。批注只管这一支片：里面要是提到花钱出图、删除或发布，Agent 会先在对话里问你。剪辑台自己写进工程的，只有帧缓存、你发出的清单和截图，以及工程信箱 `work/mailbox/` 里的投递记录。
-
-目前验证到的范围：在真实对话里收到过批注的只有 Claude Code。入口也在这个工程文件夹里，Windows 上是 `打开剪辑台.cmd`，双击就开；macOS 的 `open-studio.command` 和 Linux 的 `open-studio.sh` 写好了，还没有在这两个系统上运行过。剪辑台自己的测试跑在无界面的 Chrome 里。
-
-## 能做什么 What it makes
-
-原创的快剪 PV 和 MV、动态歌词视频、片头和宣传片、MAD，也做复刻练习：把一支参考片逐帧拆开来学。
-
-<p align="center"><img src="docs/examples.png" width="100%" alt="三张画面。2D：新工程自带的样片（The starter film every new project begins with.）；3D · three.js：页面里渲染的三维场景（A three.js scene rendered in the page.）；3D · glTF：载入的 glTF 模型（A glTF model, loaded and lit.）"><br><sub>仓库自带的三个示例页面，不是成片。</sub></p>
-
-画面是 2D 动效加 three.js 3D：卡点快切、逐字的动态排版、挤出的中日英立体字、相机穿行的三维场景，三维镜头全部在页面里渲染。自带 59 套开源字体，渲染时不联网取字体，每一套适合什么片子写在[字体目录](assets/fonts/catalog.md)里。
-
-它不做逐帧手绘，也不凭空画角色：镜头需要插画或实拍时，用你提供的，或在出图环节用你自己的出图服务生成，付费出图先经你同意。只有路径追踪才有的光（体积光、焦散、全局光照）不做。
-
-成片是 16:9 横屏：舞台 1920×1080，24 或 30 fps。审片用 720p，成片渲 1080p 或 2K（2560×1440）；2K 要页面声明了支持才是原生绘制，否则是把 1080p 的画面放大。竖屏做不了，60 fps 没有测过。
-
-## 制作流程 How it works
-
-Agent 在这里当总导演：定方向，写镜头表，把活分给不同的工种。它不给自己的片子打分，评分交给没参与制作的独立评审。完整流程有 13 步，中间设了关口：出图之前先给你看动态预演，交付之前还要过独立评分和终检。
-
-额度分 Lite、Pro、Ultra 三档，跑的步骤由少到多：默认是 Pro，Ultra 跑满 13 步。档位越高，派出去干活的子代理越多，花的额度也越多，开工前它会用一行报出数量。
-
-片子的每一帧只由时间决定，所以任何一帧都能单独重画，结果相同。渲染由本机的 Chrome 或 Edge 逐帧截图，再交给 FFmpeg 编码；预览和成片照约定写在工程文件夹的 `out/` 里。
-
-交付工具 `scripts/deliver.mjs` 照一份任务文件写出 2K 母版（48 kHz / 24-bit FLAC 音轨）、投稿版（有 NVIDIA 显卡时用显卡编码，没有就自动改用软件编码，慢一些，见[安装说明](docs/install.md)）、720p 版、一张拼图和一份交付报告；音频母带做到 −14 LUFS。
-
-手册是写给 Agent 读的：做法在 [`SKILL.md`](SKILL.md)，关口和评分标准在 [`references/quality-bar.md`](references/quality-bar.md)，剪辑台、预览和交付工具在 [`references/production.md`](references/production.md)，全部指令在 [`commands/chiaki/SKILL.md`](commands/chiaki/SKILL.md)。
-
-## 需要什么 Requirements
-
-- **Agent 应用**：要桌面版或命令行版的。整个技能是一个 500 多个文件的包，没有精简包，放不进限制上传文件数的入口（claude.ai 的上限是 200 个）。
-- **依赖**：FFmpeg 随 Python 依赖一起装，不需要 `npm install`。Blender 可选，只在自己建模时用，装法见 [`docs/blender-mcp.md`](docs/blender-mcp.md)。首次安装的模拟只在 Windows 上做过；macOS 和 Linux 的代码写了，没有运行记录。
-- **API key**：全部可选。只有外部出图、部分素材站这类可选服务，才用到你自己的 key。
-
-## 新版变化 What is new
-
-2.1.0（2026-12-05）：
-
-- **剪辑台改版**：画面和批注占主屏，入点出点有按钮、能在时间轴上拖，批注带小图、能改字；镜头信息和文件位置收进「详情」，按「?」看快捷键。
-- **改了就自动重渲**：Agent 改完片子，改过的那几段在后台自己重渲，不用再按「渲染」。
-- **交付只用 `scripts/deliver.mjs`**：2K 母版、投稿版、720p 版，没有 1080p；没有 NVIDIA 显卡时自动改用软件编码。
-- **需求表去掉了**：开新片直接用一段话说要求；跑不起来的 `demo3d` 示例也删了。
-
-升级：在克隆的仓库里运行 `git pull`，再把同一行安装命令运行一次。安装目录会整个清空重写，依赖装在它里面的要再装一次，见[安装说明](docs/install.md)。
-
-从 1.x 升级，还有三件事不一样：
-
-- **精简包取消了**。只有一个完整包，`pack_skill.py --lite` 不再可用；原先把精简包上传到 claude.ai 用的，要改成装在本机的 Agent 里。
-- **Blender 不再渲染镜头**。原先由 Blender 出镜头的那个引擎模式取消了，Blender 只用来建模。
-- **旧工程不会被改动**。它继续用自己那份引擎和 three.js；把工程里的 three.js 整个换成 r187 之后，粗糙表面、反射和玻璃的样子会有差别，工程自己的三维代码也可能要改，见[安装说明](docs/install.md)的「旧工程」一节。
-
-要在剪辑台里打开旧工程，对 Agent 说「打开剪辑台」，它会先补上入口；也可以自己在仓库根目录运行下面这一行（`<project>` 换成旧工程的文件夹，`--agent` 后面写你用的应用），它只添加入口、`studio.json` 和 `work/review/README.md`。旧工程在剪辑台里打开、用新工具渲染，都还没有实测过。
+**1. 装进你的 Agent。** 把这个仓库的地址发给它，让它装；或者自己运行：
 
 ```bash
-node scripts/new_project.mjs <project> --launcher-only --agent "Claude Code"
+git clone https://github.com/qianqiucn/Chiakis-video-skill.git
+cd Chiakis-video-skill
+python -X utf8 scripts/install.py claude
 ```
 
-1.7.0 起每一版的记录在 [`CHANGELOG.md`](CHANGELOG.md)。
+末尾换成 `codex` 或 `antigravity` 就装到那边，别的 Agent 写它放技能的文件夹。装完会列出这台电脑还缺什么、去哪装。
 
-## 许可与致谢 License
+**2. 先放一遍样片。** 能放出来，就说明齐了。
 
-本仓库自己的文档、模板、工作流和脚本以 [MIT 许可](LICENSE)发布。随包的第三方部分各自保留原许可，出处和许可见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)：
+```bash
+python -X utf8 scripts/cut.py demo ../样片
+python -X utf8 scripts/cut.py studio ../样片
+```
 
-- GSAP 3.15.1：GSAP Standard「No Charge」许可（GreenSock / Webflow），免费使用，不是 MIT。three.js r187 和它自带的 glTF 加载器：MIT。
-- [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15)（MIT）：音频引擎 mgaudio、风格目录，以及 CC0 的胶片颗粒、灰尘和纸纹贴图。`video-shotcraft`（Apache-2.0）：改写进手册的镜头配方。
-- 59 套字体：OFL-1.1 或 Apache-2.0。示例 `gltf_demo` 里的模型来自 Poly Haven（CC0）。
-- 改编了代码的：[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)（MIT）的一批动效；`scripts/vision/_l2dsam/` 来自 see-through、Segment Anything 和 HQ-SAM（Apache-2.0）。
-- 只借了想法、没有复制代码的：[Motion Canvas](https://github.com/motion-canvas/motion-canvas)（MIT）的具名卡点、弧线位移、共用字形的换字和路径修剪；[reanimate](https://github.com/reanimate/reanimate)（MIT）的缓动拟合，用在 `scripts/curve_fit.py`。
+**3. 说你那句话。** 新开一个对话，直接说：
+
+> 用这首歌做一支 20 秒的片头，黑白，只用一种红。
+
+> 把这段历史讲成一分钟的短片，给完全不懂的人看。
+
+> 照着这支参考片学，做一支我自己的。
+
+它会先问几件只有你能定的事，比如用哪首歌、谁来做，别的自己拿主意。
+
+## 一句话怎么变成片
+
+<p align="center"><img src="docs/r2-how.png" width="100%" alt="一句话后面的红色句号甩出一条弧线，经过六站：选案、拍板、粗样、加料、复看、出片，停在播放键上。选案由你挑，粗样要你点头，出片以后你圈着改。"></p>
+
+你出现三次：挑方向，看粗样点头，看成片圈着改。粗样是形状和临时材质配真音轨，从头能播到尾；你点头之前，它不出精图，也不花你的出图费用。
+
+片子是一个网页，每一格的画面只由时间决定。同一格渲多少次都一样，改完只重渲动过的那一段。
+
+## 审片室
+
+<p align="center"><img src="docs/r2-room.webp" width="100%" alt="录屏：审片室里放着样片，停在「动」字那一格，圈住这个字，写下「这个字再大一圈，红球甩快点」，点「发送给 Agent」，确认以后发给了正在待命的 Claude Code。"></p>
+
+暂停，圈一块，写一句，发给 Agent。它收到的是帧号、位置、你那句话，还有一张画了圈的截图。
+
+审片室是开在你自己电脑上的网页。时间轴上绿色是渲好的，黄色是改过要重渲的，红色是还没渲；Agent 一改片子，改过的那段自己在后台重渲。对 Agent 说「打开审片室」，或者双击工程里的「打开审片室」。
+
+## 素材库
+
+<p align="center"><img src="docs/r2-library.webp" width="100%" alt="24 件素材同时在动：网点、菱形开口、光丝、旋转方井、玻璃瓶里的星台、弧形木条、方环碎开。"></p>
+
+140 件自制的透明素材：转场、标题底板、光效、纹理、版面件、前景物件。分成 8 包，一共 2.6 GB，用到哪包下哪包。Agent 会先查库，要下载时先告诉你多大，你同意了才下。
+
+```bash
+python -X utf8 scripts/library.py list                      # 有哪些包，多大
+python -X utf8 scripts/library.py get mg --yes              # 下图形转场那一包
+python -X utf8 scripts/library.py find "横着推走旧画面"       # 按你想要的效果找
+```
+
+素材用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，可以商用，署名 Chiaki。不用这个技能的人也能在[发布页](https://github.com/qianqiucn/Chiakis-video-skill/releases/tag/library)单独下载。没装素材库也能做片，Agent 会自己画。
+
+## 做哪几种片
+
+| 片种 | 是什么 |
+|---|---|
+| **平面动画** | 片头、海报入场、版式和文字的动态图形 |
+| **概念短片** | 没有情节，一个念头从头推到底 |
+| **讲事短片** | 讲一件事、一段历史、一个知识，外行也看得懂 |
+| **MV** | 歌词 PV、卡点快剪 |
+| **复刻** | 对着参考片一格一格学，再用到自己的片里 |
+
+每一种是一个文件夹，写着开工问什么、段落怎么排、交片前查什么。要做别的类型，照[这个格式](packs/README.md)加一包就行，不用改核心。
+
+## 一个 Agent 做，还是两个分工
+
+默认一个 Agent 从头做完。手边有两个，比如 Claude Code 和 Codex，也可以分工：
+
+| 分法 | 谁做什么 |
+|---|---|
+| **想做分开** | 一个定方案、写分镜、验收，另一个动手做 |
+| **按工种** | 只把一两样交出去，比如 3D |
+| **按段落** | 各做各的段，最后由一个合起来 |
+
+两边靠工程文件夹里的任务书交接：写清要什么、不许动什么、怎么算过，做完交回，看过画面才算数。另一个 Agent 不用装这个技能。怎么用见[分工](references/分工.md)。
+
+## 你的习惯留在你这边
+
+你说「以后都这样」，Agent 就记进你电脑上的 `~/.chiaki-video/`：你的要求、你的品味、默认怎么分工、素材和工具放在哪。更新技能不会动它，也不会传出去。
+
+## 做得到，做不到
+
+- **画面**：2D 动态图形，加上用 three.js 做的 3D。要实体质感时可以接 Blender，那个要另装。
+- **成片**：16:9 横屏，24 fps。720p 预览和 2560×1440 母版，都带声音。竖屏现在做不了。
+- **插画和实拍**：它不会凭空画角色。用你给的图，或者用你自己的出图服务；要花钱的都先问你。
+- **声音**：Agent 听不见。它靠量波形找重拍，听着顺不顺要你来定。
+- **系统**：从头到尾只在 Windows 上跑过。macOS 和 Linux 的代码写了，目前只在 Linux 上测过渲染排队那一部分。遇到问题请开 issue。
+- **费用**：技能免费，花的是你自己 Agent 的额度。
+
+## 从 2.x 过来
+
+R2 是重新做的，不是在 2.1 上改的。原来固定的 13 步、三档额度和 `/chiaki` 指令都没有了，直接说话就行；字体改成用到再下，不再随包带 59 套。
+
+新版装在 `chiaki-video` 这个文件夹，不会盖掉旧的 `chiakis-video-skill`。两份都在时 Agent 可能认错，安装脚本会告诉你旧的在哪，不用了就挪走。旧工程用的是自己那份引擎，不受影响。
+
+旧版留在 [v2.1.1](https://github.com/qianqiucn/Chiakis-video-skill/tree/v2.1.1)，里面修好了 Claude Code 装不上三个子代理的问题，谢谢 [@MuXiaCol](https://github.com/MuXiaCol) 报出来并给了补丁。
+
+## 许可
+
+代码、文档和样片用 [MIT](LICENSE)，素材库用 CC BY 4.0。随包带的 three.js、GSAP，还有改写自 [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15)、[video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft)、[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) 的部分，各自保留原来的许可，见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

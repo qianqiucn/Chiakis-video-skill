@@ -1,33 +1,39 @@
 #!/usr/bin/env node
 // T3 Studio server: a local server for watching a film, reading its timeline and sending its review notes.
 // It plays the way an editing program does: a frame that has been rendered plays from the frame cache, smoothly; a
-// frame that has not is drawn by the film's own page while it plays, as fast as the page can (measured: 4-11 fps on a heavy
-// 3D short, 2-5 fps on complex layered pages), and the sound keeps time. The client renders from inside the Studio:
+// frame that has not is drawn by the film's own page while it plays, as fast as the page can (measured 2026-12-04: 4-11 fps on a
+// 70 s short, 2-5 fps on heavy pages), and the sound keeps time. The client renders from inside the Studio:
 // the frames land in the cache one by one and the page shows each as it lands.
 //   the frame cache   one 1280x720 JPEG a frame, f000123.jpg, counted from the page's first frame. Folder mode keeps
 //                     it in the project, <project>/out/preview/.frames/<page>/; list mode keeps it outside the film,
 //                     under the system's temp folder (STUDIO_CACHE names another place). A frame is fresh while no
 //                     source file of the page is newer than the page load that drew it; otherwise it is kept and
 //                     shown as out of date.
-//   a preview video   one that scripts/preview.mjs rendered (see folder mode below) is unpacked into the cache the
+//   a preview video   one that cut.py preview rendered (see folder mode below) is unpacked into the cache the
 //                     first time it is seen, so an agent's render ahead of a review still plays at once.
 //   rendering         POST /api/render starts scripts/studio/render_frames.mjs on the frames that are not fresh
+//                     (with stale: true, only those rendered before the last edit: the page's 「改了就自动重渲」)
 //                     (through scripts/run_queue.py web when Python and that file are there), one job at a time.
 //
+// Another copy of the Studio can run beside this one: it calls itself
+// ROOM (mailbox.mjs) where that one says `studio`, uses its own ports (5300-6018 a folder, 5188 the list) and its own
+// cache folder, so neither ever finds, replaces or opens the other. A project keeps T3_CONFIG in web/timeline.js:
+// the page's config is read from the scripts it loads before engine.js as well as from inline ones (readConfig).
+//
 // Two ways to start it:
-//   list mode    node scripts/studio/server.mjs [--port 4173] [--projects projects.json] [--open]
+//   list mode    node server.mjs [--port 5188] [--projects projects.json] [--open]
 //                the films listed in projects.json:
 //                [{ "id", "name", "root", "page" (relative to root), "preview" (relative; omit = newest out/*_720p.mp4),
 //                   "shots" (relative; omit = shots.js beside the page) }]
-//   folder mode  node scripts/studio/server.mjs --project <project folder> [--open] [--no-browser] [--print-port]
-//                one project folder, the way its launcher (打开剪辑台.cmd, written by scripts/new_project.mjs) starts it:
+//   folder mode  node server.mjs --project <project folder> [--open] [--no-browser] [--print-port]
+//                one project folder, the way its launcher (打开审片室.cmd, written by cut.py new / cut.py studio) starts it:
 //                - pages: studio.json's "pages" in the folder, else every page under web/ (or the folder) that sets
 //                  T3_CONFIG, index.html first;
 //                - preview of a page: the newest <video>.mp4 under out/ whose sidecar <video>.mp4.json (written by
-//                  scripts/preview.mjs) names that page and starts where the page starts (a preview of one shot is
+//                  cut.py preview) names that page and starts where the page starts (a preview of one shot is
 //                  not the page's; one that runs to the page's end wins over a shorter one); never guessed from a
 //                  file name;
-//                - port: fixed per folder (4200-4899, from the folder's path), so a second click finds the first
+//                - port: fixed per folder (5300-5999, from the folder's path), so a second click finds the first
 //                  server and only opens the browser; --open opens the browser, --no-browser suppresses it.
 // The project folder comes from the command line only, never from a request.
 // Binds 127.0.0.1 only and answers only to its own name (Host). No dependencies.
@@ -38,6 +44,7 @@
 //     through the Antigravity <-> Claude Code bridge on a machine that has it (see «sending the review notes»
 //     below for the routes and for what a request must carry).
 // Both POSTs must come from this server's own page (the token and Origin check below).
+import { findFfmpeg } from '../_paths.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,8 +53,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findFfmpeg } from '../_cdp.mjs';
-import { listAgents as mailAgents, deliver as mailDeliver, untaken as mailUntaken, portOf } from './mailbox.mjs';
+import { listAgents as mailAgents, deliver as mailDeliver, untaken as mailUntaken, portOf, ROOM } from './mailbox.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -68,17 +74,47 @@ const FF = findFfmpeg();
 const HOME = process.env.STUDIO_HOME || HERE.split(path.sep).join('/');
 let PAGE_SEEN = 0;
 // what this copy of the Studio is made of: a launcher that finds an older build serving its folder replaces it
-const BUILD = process.env.STUDIO_BUILD || (() => { const h = crypto.createHash('sha1'); for (const f of ['server.mjs', 'mailbox.mjs', 'detect_agents.py', 'render_frames.mjs', 'ui/index.html', 'ui/studio.js', 'ui/studio.css', 'ui/bridge.js']) { try { h.update(fs.readFileSync(path.join(HERE, f))); } catch { h.update(f); } } return h.digest('hex').slice(0, 8); })();
+const BUILD = process.env.STUDIO_BUILD || (() => { const h = crypto.createHash('sha1'); for (const f of ['server.mjs', 'mailbox.mjs', 'detect_agents.py', 'render_frames.mjs', '_cdp_frames.mjs', 'ui/index.html', 'ui/studio.js', 'ui/studio.css', 'ui/bridge.js']) { try { h.update(fs.readFileSync(path.join(HERE, f))); } catch { h.update(f); } } return h.digest('hex').slice(0, 8); })();
 const slash = (p) => p.split(path.sep).join('/');
 
-/** T3_CONFIG is a JS literal in the page (`2638 / 24`, comments), not JSON: evaluate that one script in an empty context. */
-function readConfig(pageFile) {
+/** The scripts that run before the engine, in page order: { code } inline, { file } a script of the page's own folder
+ *  tree (a project's web/timeline.js); an address on the web or an absolute one is not read. */
+function configScripts(pageFile) {
   let html; try { html = fs.readFileSync(pageFile, 'utf8'); } catch { return null; }
-  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
-    if (!m[1].includes('T3_CONFIG')) continue;
-    const box = { window: {} };
-    try { vm.runInNewContext(m[1], box, { timeout: 500 }); } catch { /* a later statement may need the page; the config is already set */ }
-    if (box.window.T3_CONFIG) return box.window.T3_CONFIG;
+  const out = [], dir = path.dirname(pageFile);
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const type = /(?:^|\s)type\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]);
+    if (type && !/javascript|ecmascript/i.test(type[1])) continue;   // a module, an import map, data: not a classic script
+    const src = /(?:^|\s)src\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]);
+    if (!src) { out.push({ code: m[2] }); continue; }
+    const s = src[1].split(/[?#]/)[0];
+    if (/(^|\/)engine\.js$/i.test(s)) break;                    // T3_CONFIG is read by the engine as it loads: nothing after it counts
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[\\/]/.test(s)) continue;
+    let f; try { f = path.resolve(dir, decodeURIComponent(s)); } catch { continue; }
+    if (inside(dir, f) && /\.m?js$/i.test(f)) out.push({ file: f });
+  }
+  return out;
+}
+/** the files T3_CONFIG comes from (the page, and the scripts above), for memo keys: a change to any is a new config */
+function configStamp(pageFile) {
+  let m = 0; try { m = fs.statSync(pageFile).mtimeMs; } catch { return '0'; }
+  const files = memo(`cfgfiles|${pageFile}|${m}`, () => (configScripts(pageFile) || []).filter((x) => x.file).map((x) => x.file));
+  return [m, ...files.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } })].join(',');
+}
+/** T3_CONFIG is a JS literal (`2638 / 24`, comments, a table it is computed from), not JSON. It is set by a script that
+ *  runs before engine.js: inline in the page, or a file the page loads (a cut.py
+ *  project's web/timeline.js, which may compute it from data it sets first). Those scripts run, in page order, in one
+ *  empty context whose `window` is the context itself, until T3_CONFIG is there. */
+function readConfig(pageFile) {
+  const list = configScripts(pageFile);
+  if (!list) return null;
+  const box = vm.createContext({}); box.window = box;
+  for (const s of list) {
+    let code = s.code;
+    if (s.file) { try { code = fs.readFileSync(s.file, 'utf8'); } catch { continue; } }
+    if (!code || !code.trim()) continue;
+    try { vm.runInContext(code, box, { timeout: 500 }); } catch { /* a later statement may need the page; the config may already be set */ }
+    if (box.T3_CONFIG && typeof box.T3_CONFIG === 'object') return box.T3_CONFIG;
   }
   return null;
 }
@@ -98,7 +134,7 @@ function folderProjects(root) {
       for (const f of fs.readdirSync(d)) {
         if (!/\.html?$/i.test(f)) continue;
         let txt = ''; try { txt = fs.readFileSync(path.join(d, f), 'utf8'); } catch { continue; }
-        if (/T3_CONFIG\s*=/.test(txt)) pages.push(dir === '.' ? f : `${dir}/${f}`);
+        if (/T3_CONFIG\s*=/.test(txt) || readConfig(path.join(d, f))) pages.push(dir === '.' ? f : `${dir}/${f}`);   // inline, or in a script it loads (web/timeline.js)
       }
       if (pages.length) break;
     }
@@ -251,15 +287,15 @@ function describe(p) {
   return { id: p.id, name: p.name, page: p.page, fps, start, end, frames: Math.round((end - start) * fps), bpm: cfg.bpm || null, beatOffset: cfg.beatOffset || 0,
     accents: (cfg.accents || []).map((s) => Math.round(s * fps)), cues: cfg.cues || {}, preview, shots: shotsOf(p, pageFile),
     // the first frame on the engine's clock, and the sound the Studio's own clock runs on (offset: seconds into the file at frame 0)
-    base: Math.round(start * fps), audio: a ? { url: `/media/${encodeURIComponent(p.id)}/audio?m=${Math.round(fs.statSync(a.file).mtimeMs)}`, mtime: Math.round(fs.statSync(a.file).mtimeMs), offset: a.offset, from: a.from } : null,
+    base: Math.round(start * fps), audio: a ? { url: `/media/${encodeURIComponent(p.id)}/audio?m=${Math.round(fs.statSync(a.file).mtimeMs)}`, mtime: Math.round(fs.statSync(a.file).mtimeMs), offset: a.offset, from: a.from, name: path.basename(a.file) } : null,
     liveUrl: `/p/${encodeURIComponent(p.id)}/${p.page.split('/').map(encodeURIComponent).join('/')}` };
 }
 
 // ------------------------------------------------------------------ the frame cache, and rendering into it
 // See the header for what the cache is. Per page, in memory: each frame's time (0 = not there) and a version number
 // that goes up with every frame written or withdrawn, so the page can ask what changed since it last looked.
-const SCRIPTS = process.env.STUDIO_SCRIPTS ? path.resolve(process.env.STUDIO_SCRIPTS) : path.dirname(HERE);   // _cdp.mjs and run_queue.py live there
-const CACHE_HOME = process.env.STUDIO_CACHE ? path.resolve(process.env.STUDIO_CACHE) : path.join(os.tmpdir(), 't3studio-cache');
+const SCRIPTS = process.env.STUDIO_SCRIPTS ? path.resolve(process.env.STUDIO_SCRIPTS) : path.dirname(HERE);   // run_queue.py lives there
+const CACHE_HOME = process.env.STUDIO_CACHE ? path.resolve(process.env.STUDIO_CACHE) : path.join(os.tmpdir(), 'chiaki-video-studio-cache');
 const FR = new Map();     // page file, lower case -> { key, dir, n, mt, seq, ver, scanned, imp, change }
 let JOB = null;           // the one render this server runs at a time
 const frameName = (f) => `f${String(f).padStart(6, '0')}.jpg`;
@@ -271,10 +307,9 @@ function ranges(n, test) {
   for (let f = 0; f <= n; f++) { const on = f < n && test(f); if (on && a < 0) a = f; else if (!on && a >= 0) { out.push([a, f - 1]); a = -1; } }
   return out;
 }
-/** what the page's T3_CONFIG says about time and sound (read again only when the page file changes) */
+/** what the page's T3_CONFIG says about time and sound (read again only when the page or a script it is set in changes) */
 function timing(pageFile) {
-  let m = 0; try { m = fs.statSync(pageFile).mtimeMs; } catch { /* gone */ }
-  return memo(`cfg|${pageFile}|${m}`, () => {
+  return memo(`cfg|${pageFile}|${configStamp(pageFile)}`, () => {
     const cfg = readConfig(pageFile) || {}, fps = cfg.fps || 24, start = cfg.start || 0, end = cfg.end != null ? cfg.end : 0;
     return { fps, start, end, n: Math.max(0, Math.round((end - start) * fps)), base: Math.round(start * fps), audio: typeof cfg.audio === 'string' ? cfg.audio : '', audioOffset: +cfg.audioOffset || 0 };
   });
@@ -410,7 +445,7 @@ function startRender(p, body) {
   const pageFile = path.resolve(p.root, p.page), c = cacheOf(p), T = timing(pageFile);
   if (JOB && JOB.running) { if (JOB.key === c.key) return { started: false, why: 'running' }; throw fail(409, 'another page of this Studio is rendering'); }
   if (!c.n) throw fail(400, 'the page has no frames');
-  if (!fs.existsSync(path.join(SCRIPTS, '_cdp.mjs'))) throw fail(500, 'scripts/_cdp.mjs is not beside the Studio: it cannot render');
+  if (!fs.existsSync(path.join(HERE, '_cdp_frames.mjs'))) throw fail(500, 'scripts/studio/_cdp_frames.mjs is missing: the Studio cannot render');
   c.change.at = 0; c.change.restAt = 0; const t = lastChange(p, pageFile, c);
   const int = (v, d) => (v != null && Number.isFinite(+v) ? Math.round(+v) : d);
   const need = (f) => !(c.mt[f] > 0 && c.mt[f] >= t);
@@ -431,7 +466,7 @@ function startRender(p, body) {
   const spec = order.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(',');
   const worker = [process.execPath, path.join(HERE, 'render_frames.mjs'), pageFile, c.dir, '--frames', spec, '--fps', String(T.fps), '--base', String(T.base), '--stop-on-stdin'];
   // headless Chrome goes through the machine's queue when there is one; inside a slot already held, it runs under it
-  const queue = path.join(SCRIPTS, 'run_queue.py'), held = /(^|,)web:/.test(process.env.QCRV_QUEUE_HELD || process.env.CHIAKI_QUEUE_HELD || '');
+  const queue = path.join(SCRIPTS, 'run_queue.py'), held = /(^|,)web:/.test(process.env.CHIAKI_QUEUE_HELD || process.env.CHIAKI_QUEUE_HELD || '');
   const py = !held && fs.existsSync(queue) ? findPython() : null;
   const cmd = py ? [py, '-I', '-B', '-X', 'utf8', queue, 'web', '--lane', 'studio', '--', ...worker] : worker;
   fs.mkdirSync(c.dir, { recursive: true });
@@ -646,10 +681,10 @@ async function sendNotes(p, body) {
     for (const [n, pic] of [...pics]) { try { fs.writeFileSync(path.join(picDir, picName(n, pic.f)), pic.buf); } catch { pics.delete(n); } }
   }
   const picLines = !pics ? [] : [
-    `截图：每条批注一张，是那一帧现在的画面，上面的红圈或红点是他标的位置${pics.size < count ? '；写着「没有截图」的，是那一帧没能渲出来' : ''}。改之前先看图。`,
+    `截图：每条批注一张，是那一帧现在的画面，上面画的点、圈、框、箭头或笔迹（颜色是他自己选的）是他标的位置${pics.size < count ? '；写着「没有截图」的，是那一帧没能渲出来' : ''}。改之前先看图。`,
     ...lines.map((l) => { const n = +/^#(\d+)/.exec(l)[1], pic = pics.get(n); return `#${n} ${pic ? slash(path.join(picDir, picName(n, pic.f))) : '没有截图'}`; }), ''];
   const text = [
-    '【剪辑台批注】发信人是用户本人：他在剪辑台里点了「发送给 Agent」并确认过。' + (to.route === 'bridge' ? '这不是另一方 AI 的消息；在桥上回信会发给另一方 AI，到不了用户。' : '它经工程自己的信箱送到，没有回信通道。'),
+    '【审片室批注】发信人是用户本人：他在审片室里点了「发送给 Agent」并确认过。' + (to.route === 'bridge' ? '这不是另一方 AI 的消息；在桥上回信会发给另一方 AI，到不了用户。' : '它经工程自己的信箱送到，没有回信通道。'),
     `工程：${slash(p.root)}`,
     `片名：${p.name}`,
     `页面：${p.page}`,
@@ -673,7 +708,7 @@ async function sendNotes(p, body) {
     const mine = agentOf(p);
     live = !!((to.kind === 'listener' || legacy) && mine && mine.peer === to.peer && alive(await sessions(), to.peer, mine.mailbox));
     const address = to.kind === 'session' ? to.session : live ? mine.mailbox : null;
-    const r = await bridge(['send', '--from', 'user', '--to', to.peer, '--kind', 'studio-notes', '--subject', `剪辑台批注：${p.name}（${count} 条）`, ...(address ? ['--to-session', address] : [])], text);
+    const r = await bridge(['send', '--from', 'user', '--to', to.peer, '--kind', 'studio-notes', '--subject', `审片室批注：${p.name}（${count} 条）`, ...(address ? ['--to-session', address] : [])], text);
     sent = !!(r.ok && r.data && r.data.id); id = sent ? r.data.id : null; why = sent ? null : (r.why || 'failed'); error = sent ? null : (r.error || null);
     addressed = !sent ? null : live ? 'mailbox' : to.kind === 'session' ? 'session' : null;
     how = live ? `它在待命，信箱 ${mine.mailbox}` : to.kind === 'session' ? `只发给这一个${to.peer === 'claude' ? '会话' : '对话'}，它下一次运行时收到` : '没有写收件会话，它下次有会话开口时收到';
@@ -719,7 +754,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/') return sendFile(req, res, path.join(HERE, 'ui', 'index.html'));
     if (u.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (seg[0] === 'ui') { const f = path.join(HERE, 'ui', ...seg.slice(1)); if (!inside(path.join(HERE, 'ui'), f)) throw Object.assign(new Error('forbidden'), { code: 403 }); return sendFile(req, res, f); }
-    if (u.pathname === '/api/ping') return json(res, { studio: true, mode: FOLDER ? 'folder' : 'list', root: FOLDER ? slash(FOLDER) : null, pid: process.pid, build: BUILD, home: HOME, page: Date.now() - PAGE_SEEN < 90e3 });
+    if (u.pathname === '/api/ping') return json(res, { room: ROOM, mode: FOLDER ? 'folder' : 'list', root: FOLDER ? slash(FOLDER) : null, pid: process.pid, build: BUILD, home: HOME, page: Date.now() - PAGE_SEEN < 90e3 });   // never `studio`: see the header
     if (u.pathname === '/api/info') return json(res, { mode: FOLDER ? 'folder' : 'list', folder: FOLDER ? slash(FOLDER) : null, name: FOLDER ? path.basename(FOLDER) : null, pages: projects().length, token: TOKEN });
     if (u.pathname === '/api/agents') return json(res, await agents(proj(u.searchParams.get('id'))));
     if (u.pathname === '/api/waiting') {               // for the page's status line: the mailbox's files only, nothing is run
@@ -769,42 +804,43 @@ const openBrowser = (url) => {
 const ping = async (port) => { try { const r = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(800) }); return r.ok ? await r.json() : { other: true }; } catch (e) { return e && e.name === 'TimeoutError' ? { other: true } : null; } };
 const listen = (port) => new Promise((resolve) => { server.once('error', () => resolve(false)); server.listen(port, '127.0.0.1', () => resolve(true)); });
 
-if (has('--print-port')) { console.log(FOLDER ? portOf(FOLDER) : +opt('--port', 4173)); process.exit(0); }
+const LIST_PORT = 5189;
+if (has('--print-port')) { console.log(FOLDER ? portOf(FOLDER) : +opt('--port', LIST_PORT)); process.exit(0); }
 if (!FOLDER) {
-  const PORT = +opt('--port', process.env.PORT || 4173);
+  const PORT = +opt('--port', process.env.PORT || LIST_PORT);
   pruneCaches();
   // an older build of this copy on the port goes, as in folder mode: its page files on disk are already the new ones
   let up = await listen(PORT);
   if (!up) {
     let who = await ping(PORT);
-    if (who && who.studio && who.build === BUILD) { console.log(`T3 Studio already running: http://localhost:${PORT}/`); if (has('--open')) openBrowser(`http://localhost:${PORT}/`); process.exit(0); }
-    if (who && who.studio && who.mode === 'list' && (!who.home || who.home === HOME)) {
-      console.log('T3 Studio: replacing an older copy on this port');
+    if (who && who.room === ROOM && who.build === BUILD) { console.log(`Chiaki Studio already running: http://localhost:${PORT}/`); if (has('--open')) openBrowser(`http://localhost:${PORT}/`); process.exit(0); }
+    if (who && who.room === ROOM && who.mode === 'list' && (!who.home || who.home === HOME)) {
+      console.log('Chiaki Studio: replacing an older copy on this port');
       try { process.kill(who.pid); } catch { /* already gone */ }
       for (let k = 0; k < 40 && (who = await ping(PORT)); k++) await new Promise((r) => setTimeout(r, 150));
       up = await listen(PORT);
     }
   }
-  if (!up) { console.error(`T3 Studio: port ${PORT} is taken by something else`); process.exit(1); }
-  console.log(`T3 Studio  http://localhost:${PORT}/   (projects: ${REG}, ffmpeg: ${FF})`);
+  if (!up) { console.error(`Chiaki Studio: port ${PORT} is taken by something else`); process.exit(1); }
+  console.log(`Chiaki Studio  http://localhost:${PORT}/   (projects: ${REG}, ffmpeg: ${FF})`);
   if (has('--open')) openBrowser(`http://localhost:${PORT}/`);
 } else {
-  if (!fs.existsSync(FOLDER)) { console.error('T3 Studio: no such folder ' + FOLDER); process.exit(1); }
+  if (!fs.existsSync(FOLDER)) { console.error('Chiaki Studio: no such folder ' + FOLDER); process.exit(1); }
   // the folder's own port; a Studio already serving this folder there only gets the browser opened
   let port = portOf(FOLDER), up = false;
   for (let i = 0; i < 20 && !up; i++, port++) {
     let who = await ping(port);
-    if (who && who.studio && who.root && who.root.toLowerCase() === slash(FOLDER).toLowerCase()) {
-      if (who.build === BUILD || (who.home && who.home !== HOME)) { console.log(`T3 Studio already running for this folder: http://localhost:${port}/`); if (has('--open')) openBrowser(`http://localhost:${port}/`); process.exit(0); }
+    if (who && who.room === ROOM && who.root && who.root.toLowerCase() === slash(FOLDER).toLowerCase()) {
+      if (who.build === BUILD || (who.home && who.home !== HOME)) { console.log(`Chiaki Studio already running for this folder: http://localhost:${port}/`); if (has('--open')) openBrowser(`http://localhost:${port}/`); process.exit(0); }
       // an older build of this copy serves the folder: its page files on disk are already the new ones, so it goes
       // (a Studio started from another copy of the skill has its own page files, and stays)
-      console.log('T3 Studio: replacing an older copy that serves this folder');
+      console.log('Chiaki Studio: replacing an older copy that serves this folder');
       try { process.kill(who.pid); } catch { /* already gone */ }
       for (let k = 0; k < 40 && (who = await ping(port)); k++) await new Promise((r) => setTimeout(r, 150));
     }
     if (who) continue;                      // something else lives here
     up = await listen(port);
-    if (up) { console.log(`T3 Studio  http://localhost:${port}/   (folder: ${FOLDER}, ffmpeg: ${FF})`); if (has('--open')) openBrowser(`http://localhost:${port}/`); break; }
+    if (up) { console.log(`Chiaki Studio  http://localhost:${port}/   (folder: ${FOLDER}, ffmpeg: ${FF})`); if (has('--open')) openBrowser(`http://localhost:${port}/`); break; }
   }
-  if (!up) { console.error('T3 Studio: no free port near ' + portOf(FOLDER)); process.exit(1); }
+  if (!up) { console.error('Chiaki Studio: no free port near ' + portOf(FOLDER)); process.exit(1); }
 }

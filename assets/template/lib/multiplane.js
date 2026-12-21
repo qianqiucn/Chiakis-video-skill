@@ -1,7 +1,6 @@
 // WARNING: never set opacity / filter / mask on mp.world or any preserve-3d node — it flattens the 3D; fade or filter the planes (mp.items[i].e) or mp.view.
 /* multiplane.js — "multiplane camera": separate layers (background / mid / character / foreground)
  * placed at different depths in real CSS 3D, then the camera trucks, dollies, orbits through them.
- * Use when you have the scene as separate transparent PNG layers (ask GPT for each layer
  * separately, or cut the character out) — occlusion is perfect, unlike a single depth map.
  *
  *   const mp = T3.multiplane(layer, [

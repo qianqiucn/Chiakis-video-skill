@@ -13,7 +13,6 @@
  *                                       .from(chars, { y: 80, opacity: 0, stagger: 0.03 }, 0.2); }
  *   render(t, lt) { T3.gsapSeek(tl, lt); }          // lt = seconds since the segment started
  *
- * Why this is deterministic (each point fixed a failure in the 2026-11-05 test, where frames rendered
  * forwards vs backwards first differed in 14 of 16 frames):
  *  - the global timeline is paused and every bridge timeline is created paused → nothing advances alone;
  *  - `lazy: false` for all tweens → a tween's first render is written immediately (GSAP otherwise defers
@@ -25,7 +24,7 @@
  * Still prefer explicit values: function-based props with T3.rand, e.g. x: (i) => 200 + 400 * T3.rand(i, 3).
  * ScrambleTextPlugin is not vendored.
  * Ease names: the named house curves are lib/motion/ez.js (T3.EZ, loaded after this file; which genre takes which:
- * style-grammar §6b). A timeline takes the same GSAP strings, e.g. 'expo.out', 'back.out(1.7)', 'elastic.out(1,0.45)',
+ * A timeline takes the same GSAP strings, e.g. 'expo.out', 'back.out(1.7)', 'elastic.out(1,0.45)',
  * 'steps(8)' (ASCII/mechanical), or a path through T3.EZ.get('M0,0 C0.05,0.9 0.1,1 1,1').
  */
 (function () {

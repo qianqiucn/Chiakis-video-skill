@@ -32,7 +32,6 @@
  *       falloff, denoises via two-pass separable depth+normal bilateral blur, and composites or exposes `aoTexture`.
  *   T3.fx.colorWave3d.{ at, material, update }
  *       fx.color-wave3d (`styles/memphis-diorama/demo/memphis.js` + `styles/precise-mechanism/demo/film.js`): shares the
- *       EXACT parameter schema of 2D `fx.color-wave` (`at, dur, origin, maxRadius, radius, feather, rimWidth, rimColor, rimMix, ease`),
  *       sweeping a 3D spherical (`origin = [x,y,z]`) or ground-ring (`origin = [x,z]`) wavefront across dual-colour materials.
  *   T3.fx.lineart.create(renderer, scene, camera, { width = 1920, height = 1080, ssaa = 2, jitterPasses = 4,
  *                                                   paper = '#f6f5f0', silhouetteInk = '#141414',
@@ -57,7 +56,6 @@
  * Units: f/at/dur in frames, width/height/maxCoc/rSilhouette in stage px, focus/radius/thickness in world units.
  * Load order: engine.js, ez.js, moves.js, cuts.js (optional shared colorWaveAt), then this module; load `lib/three/three.min.js` before calling 3D factories.
  * Cost per frame at 1920 x 1080 (GPU): envSweep ~0.9 ms; dof3d ~2.8 ms; ao3d ~2.1 ms; colorWave3d ~0.2 ms; lineart ~3.6 ms (4x jitter).
- * Source / approval: adapted from Lemo-Opuscar (MIT), house tooling, 2026-11-29; no film has used it yet.
  * Tests: assets/examples/motion/test_three_post.mjs, assets/examples/tools/test_r6_b4_pixels.mjs.
  */
 (function () {
@@ -800,7 +798,7 @@
   }
 
   // ============================================================================
-  // 4. fx.color-wave3d (Shares exact parameter schema with Batch 2 `fx.color-wave`)
+  // 4. fx.color-wave3d (Shares exact parameter schema with Batch 2 `2D colour-wave (old cuts.js)`)
   // ============================================================================
   function colorWave3dAt(f, opts = {}) {
     if (!Number.isFinite(f)) throw err('colorWave3d.at: f must be a finite frame number');

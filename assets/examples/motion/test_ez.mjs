@@ -37,7 +37,7 @@ T.ok('EZ.bump == back.out(1.7) − power4.out', mb <= 1e-9, `max |diff| ${mb.toE
 T.ok('clamped below 0 and above 1', EZ.names.every((nm) => EZ[nm](-0.3) === EZ[nm](0) && EZ[nm](1.4) === EZ[nm](1)));
 T.ok('all start at 0 and end at 1 (bump at 0 and 0)', EZ.names.every((nm) => Math.abs(EZ[nm](0)) < 1e-12 && Math.abs(EZ[nm](1) - (nm === 'bump' ? 0 : 1)) < 1e-12));
 
-// the house reading of the curves (style-grammar §6b, 11-18 rule): arrivals front-loaded, exits back-loaded
+// the house reading of the curves: arrivals front-loaded, exits back-loaded
 const head = EZ.snap(2 / 12), head3 = EZ.snap(3 / 12);
 T.ok('snap: 70–90 % of the travel by 2 f of 12', head >= 0.7 && head <= 0.9, `${(100 * head).toFixed(1)} % at 2 f, ${(100 * head3).toFixed(1)} % at 3 f`);
 T.ok('p3in and expoIn: under 10 % of the travel by mid-move', EZ.p3in(0.5) < 0.1 && EZ.expoIn(0.5) < 0.1, `p3in ${EZ.p3in(0.5).toFixed(4)}, expoIn ${EZ.expoIn(0.5).toFixed(4)}`);

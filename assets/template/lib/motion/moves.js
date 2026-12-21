@@ -1,4 +1,4 @@
-/* lib/motion/moves.js — the approved and house moves as pure frame functions (motion library, releases R1 and R2)
+/*
  *
  * Library ids: move.rise, move.arrive, move.leave, move.settle, move.stagger (R1); type.chars, type.roll (R2)
  *   Index: references/motion-library.md (the entries say when to use which, and what a film may vary).
@@ -35,7 +35,7 @@
  *       + span = 48, ramp = 3, decay = 120 (frames: the speed's rise and fall times).
  *   T3.mv.stagger(i, n, { from = 8, to = 3 }) → frame offset of item i (0-based) of n
  *       move.stagger: the gap between items shrinks geometrically from `from` to `to` frames (dealt, poured, stamped:
- *       give the batch a cause). The parts of one move use a small from / to (style-grammar §6b). Fractional offsets are fine.
+ *       give the batch a cause).Fractional offsets are fine.
  *   T3.mv.css(el, pose)
  *       Writes a pose to an element: opacity (hidden at <= 0.003), transform translate/rotate/scale (none at rest) and,
  *       when the pose has blur, filter blur. Writes only the styles that changed (cached on el.__t3mv); it owns
@@ -78,20 +78,17 @@
  *       A value that changes several times: call roll for the latest change that has begun (its at <= f).
  *       + dec (decimals), minRoll = 0, fadeOut = 3, fadeIn = 4, ease (a T3.EZ curve in place of quad-out).
  *
- * Sources and approval:
  *   rise: the skill's house product-film rise specification (cl, eo, pr, mix :91-97; anim :109-121) and
- *     assets/template/opening/segments/b_open_kit.js:64-95 (OPB.anim :81-87, IN / OUT :89-90), both
- *     locked and left untouched; css from the same files' css / fade / put (house css/fade helper). Grade A: the house motion
- *     sample, approved 2026-11-12 (crafts.md registry v8_motion_b4; preview house motion sample,
+ *     locked and left untouched; css from the same files' css / fade / put (house css/fade helper).
+ *      preview house motion sample,
  *     reference frames). Proven equal to the source formulas: assets/examples/motion/test_rise.mjs (max abs diff <= 1e-9).
- *   arrive, leave, settle, stagger: house rules (H), whose figures live in style-grammar §6b (the 11-18 curve rule,
- *     written into the skill 2026-11-21, decision D1); the defaults here are this file's own reading of them, and
+ *      the defaults here are this file's own reading of them, and
  *     settle's decaying shape is a design choice of this file. Tests: assets/examples/motion/test_moves.mjs.
  *   chars, swap: house prefix-swap specification (cpLen :264, copied as written; the name characters' in / out timings :271-273),
  *     played through rise formulas. roll: quadratic out (q2o), :122-124
  *     (parseNum, parseBar, fixNum), :346 (the pillar value's entrance roll), :505-515 (the footnote row: entrance,
- *     changes, the 3 f / 4 f word change); also the opening's rolls, b_open_kit.js:434 and b_open_cards.js:104.
- *     All locked and left untouched. Grade B: inside the house motion sample approved 2026-11-12 (crafts.md registry
+ *     changes, the 3 f / 4 f word change);
+ *     All locked and left untouched.
  *     v8_motion_b4; previews reference frames, the name swap at f993), never named on its own. Proven equal to the source
  *     formulas: assets/examples/motion/test_type.mjs (poses <= 1e-9, roll text character for character).
  *     Not lifted: the pillar value on a model change (value changes use T3.mv.roll quad-out).
@@ -108,9 +105,9 @@
   const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
   const pr = (f, f0, d) => (d > 0 ? cl((f - f0) / d) : f >= f0 ? 1 : 0);
   const def = (v, d) => (v == null ? d : v);
-  // the approved house curves (classic exponential in, quadratic out), kept as written so rise stays equal to them
-  const expohouse = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
-  const sqhouse = (k) => k * k;
+
+  const expoV8 = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
+  const sqV8 = (k) => k * k;
 
   // ---- move.rise ---------------------------------------------------------------------------------------------------
   function rise(f, o) {
@@ -120,7 +117,7 @@
       const fi = o.fIn == null ? f : o.fIn;
       if (o.cut) op = fi >= o.at ? 1 : 0;
       else {
-        const dur = def(o.dur, 12), ease = o.ease == null ? expohouse : EZ.get(o.ease);
+        const dur = def(o.dur, 12), ease = o.ease == null ? expoV8 : EZ.get(o.ease);
         const k = ease(dur > 0 ? (fi - o.at) / dur : fi >= o.at ? 1 : 0);
         op = pr(fi, o.at, def(o.fade, 6));
         x = def(o.dx, 0) * (1 - k); y = def(o.dy, 18) * (1 - k);
@@ -134,7 +131,7 @@
     if (O && O.at != null && f > O.at - 1e-9) {
       if (O.cut) op = f >= O.at ? 0 : op;
       else {
-        const k = pr(f, O.at, def(O.dur, 6)), q = (O.ease == null ? sqhouse : EZ.get(O.ease))(k), kp = O.pw ? Math.pow(k, O.pw) : k;
+        const k = pr(f, O.at, def(O.dur, 6)), q = (O.ease == null ? sqV8 : EZ.get(O.ease))(k), kp = O.pw ? Math.pow(k, O.pw) : k;
         op *= 1 - kp;
         x += def(O.dx, 0) * q; y += def(O.dy, -14) * q;
         if (O.s != null) s *= 1 + (O.s - 1) * q;
@@ -212,10 +209,10 @@
     return true;
   }
 
-  // ---- type.chars: per-character rise and the word swap (house prefix-swap specification) ----------------------------------------
-  const cpLen = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };   // shared prefix length
+// ---- type.chars: per-character rise and the word swap ----------------------------------------
+  const cpLen = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
   const isWord = (w) => typeof w === 'string' || Array.isArray(w);
-  const glyphs = (w) => (typeof w === 'string' ? [...w] : w);          // one entry per character, as code points
+  const glyphs = (w) => (typeof w === 'string' ? [...w] : w);
   const omit = (o, keys) => { const r = {}; for (const k in o) if (!keys.includes(k)) r[k] = o[k]; return r; };
   function chars(f, n, o) {
     o = o || {};
@@ -257,8 +254,8 @@
     return { prev: chars(f, prev, { out: O }), next: chars(f, next, I), held: cpLen(glyphs(prev), glyphs(next)) };
   }
 
-  // ---- type.roll: the value roll (house value-roll specification) --------------------------------------------
-  const q2o = (k) => { k = cl(k); return 1 - (1 - k) * (1 - k); };                                    // quadratic out
+// ---- type.roll: the value roll --------------------------------------------
+  const q2o = (k) => { k = cl(k); return 1 - (1 - k) * (1 - k); };
   const parseNum = (s) => { if (s == null || /^\d{4}\.\d\d\.\d\d$/.test(s)) return null; const m = /^([^\d]*)(\d+(?:\.(\d+))?)(.*)$/.exec(String(s)); return m ? { pre: m[1], v: +m[2], dec: m[3] ? m[3].length : 0, suf: m[4] } : null; };   // :122
   const fixNum = (v, dec) => { const t = v.toFixed(dec); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };   // :124
   function numOf(x) {

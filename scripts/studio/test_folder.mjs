@@ -1,6 +1,6 @@
 // Studio test, folder mode: a project opened from its own folder, before anything of it is rendered.
-//   node scripts/studio/test_folder.mjs --url http://localhost:<port>/ [--json out.json] [--shot out.png] [--expect-empty]
-// The folder's server must be running (its launcher, or `node scripts/studio/server.mjs --project <folder>`); run through run_queue.py web.
+//   node test_folder.mjs --url http://localhost:<port>/ [--json out.json] [--shot out.png] [--expect-empty]
+// The folder's server must be running (its launcher, or `node server.mjs --project <folder>`); run through run_queue.py web.
 // Pass lines: nothing rendered -> play is there, the page's own frame is on screen and steps frame by frame, the line at
 // the top says nothing is rendered yet, 0 failed requests; --expect-empty: a folder with no page shows the plain notice
 // instead. Exit 0 / 2.
@@ -8,12 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CHROME } from '../_cdp.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const URL0 = opt('--url', '');
-if (!URL0) { console.log('usage: node scripts/studio/test_folder.mjs --url http://localhost:<port>/ [--json out.json] [--shot out.png] [--expect-empty]'); process.exit(1); }
+if (!URL0) { console.log('usage: node test_folder.mjs --url http://localhost:<port>/ [--json out.json] [--shot out.png] [--expect-empty]'); process.exit(1); }
+import { CHROME } from '../_paths.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));

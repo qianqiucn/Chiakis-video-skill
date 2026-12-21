@@ -2,8 +2,8 @@
 r"""fonts.py — 字体库工具（平面设计师用）：在线搜字 → 下载入库（记作者、授权）→ 放进项目（子集 + 页面加载代码）→ 样张。
 
 只收能免费商用、能做进视频的字体：OFL-1.1、Apache-2.0、UFL-1.0、CC0、MIT、Unlicense、IPA。不登录、不买、不碰授权不明的站。
-库：默认 <skill>/assets/fonts（环境变量 CHIAKI_FONTS 可改）。<家族>\ 放字体文件和授权原文；catalog.json 是索引，catalog.md 是给人看的
-目录（按风格组），specimen\ 是样张。运行：python -X utf8 scripts/fonts.py <子命令> …
+库：~/.chiaki-video/fonts（环境变量 CHIAKI_FONTS 或 config.json 的 fonts 可改）。<家族>\ 放字体文件和授权原文；catalog.json 是索引，catalog.md 是给人看的
+目录（按风格组），specimen\ 是样张。运行：python -I scripts\fonts.py <子命令> …
 
   search [关键词] [--group 组] [--cat serif|sans|display|handwriting|mono] [--script zh|tc|jp|ko|latin]
          [--tag Techno] [--var] [--color] [-n 30] [--refresh]
@@ -36,9 +36,6 @@ r"""fonts.py — 字体库工具（平面设计师用）：在线搜字 → 下�
       catalog_all.md 一致，画完把页码写回 catalog_all.md。中日韩字体排本文字（下面一行小字英文）；拉丁字母齐全的排一句
       英文，Google 记的主文字是别的（天城、泰、阿拉伯…）就在下面小一行排它自己的字母；其余文字用它自己的字母
   credits <项目>        片尾鸣谢（中英）
-  glyph3d <项目> <家族[:字重]> <文字> [--alias key] [--out 文件.js]
-      从本地开源字库抽取指定汉字/日文/英文的干净矢量轮廓（经 skia-pathops 合并重叠笔画），输出轻量 classic 脚本
-      <项目>/web/assets/fonts/glyph3d.js（window.T3_GLYPHS_3D），供 lib/three_kit.js 的 T3.three.extrudeText 做真 3D 挤压立体字
   groups                风格组一览
   catalog [--rescan]    重写 catalog.md（精选架 + 各组概览）和 catalog_all.md（全量索引）（--rescan 重新读字体文件）；
                         同时重算保留名、核对全库授权，有核对不过的退出码 1
@@ -74,9 +71,10 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:  # noqa: BLE001
         pass
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _paths
+LIB = str(_paths.folder('fonts', 'fonts'))
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
-LIB = os.environ.get('CHIAKI_FONTS') or os.environ.get('CHIAKI_FONTS') or os.path.join(SKILL, 'assets', 'fonts')
 STARTER = os.path.join(HERE, 'fonts_starter.json')
 LIB_JS = os.path.join(SKILL, 'assets', 'template', 'lib', 'fonts.js')
 CDP = os.path.join(HERE, '_cdp.mjs')
@@ -85,7 +83,7 @@ _RQ = None
 
 def run_queue():
     """scripts/run_queue.py, the machine-wide queue every headless Chrome goes through (production.md Toolkit «Rules»),
-    loaded by its path: python -X utf8 keeps this folder off sys.path."""
+    loaded by its path: python -I keeps this folder off sys.path."""
     global _RQ
     if _RQ is None:
         spec = importlib.util.spec_from_file_location('run_queue', os.path.join(HERE, 'run_queue.py'))
@@ -103,7 +101,7 @@ SPEC_PAGES = os.path.join(SPECIMEN_ALL, '_pages.json')     # family → sheet na
 CACHE = os.path.join(LIB, '_cache')
 LOGS = os.path.join(LIB, '_logs')
 CMAP_INDEX = os.path.join(LIB, '_index', 'cmaps.json')    # every face's character set, so --text needs no font parsing
-UA = 'chiaki-video-fonts/1.0 (local 2D video pipeline)'
+UA = 'qcrv-fonts/1.0 (local video pipeline)'
 GF_META = 'https://fonts.google.com/metadata/fonts'
 GF_LIST = 'https://fonts.google.com/download/list?family='
 GF_TAGS = 'https://raw.githubusercontent.com/google/fonts/main/tags/all/families.csv'
@@ -202,8 +200,8 @@ WEIGHT_WORDS = [('extralight', 200), ('ultralight', 200), ('semibold', 600), ('d
                 ('ultrabold', 800), ('hairline', 100), ('thin', 100), ('light', 300), ('regular', 400), ('book', 400),
                 ('normal', 400), ('medium', 500), ('bold', 700), ('black', 900), ('heavy', 900)]
 SAMPLES = {
-    'zh': ('排行榜第一名 谁最强', '数据雷达 综合得分 98.7 · AI 模型 2026 年度榜单'),
-    'tc': ('排行榜第一名 誰最強', '數據雷達 綜合得分 98.7 · AI 模型 2026'),
+    'zh': ('清晨第一班车 谁在窗边', '远山灯火 风起时 98.7 · 2026 年春 第一章'),
+    'tc': ('清晨第一班車 誰在窗邊', '遠山燈火 風起時 98.7 · 2026'),
     'jp': ('最強ランキング 第一位', 'ひらがな カタカナ 漢字 98.7 · AI 2026'),
     'latin': ('GEMINI No.1 Argon', 'The quick brown fox jumps over 0123456789 · 98.7%'),
     'digits': ('88:88 98.7', '-1234.5 0123456789'),
@@ -1942,10 +1940,6 @@ def make_static(f, pin):
     contours merged. Variable fonts draw a stroke over a stroke (the bar of an A over its legs); filled that is
     invisible, but -webkit-text-stroke / ctx.strokeText outline every contour and the overlaps show as seams inside the
     letters. A static font is only merged. Needs skia-pathops (pip install skia-pathops). → notes for the report."""
-    try:
-        import pathops  # noqa: F401
-    except ImportError:
-        raise SystemExit('--static 要合并轮廓，需要 skia-pathops：pip install skia-pathops')
     from fontTools.ttLib.removeOverlaps import removeOverlaps
     notes = []
     if 'fvar' in f:
@@ -1958,6 +1952,10 @@ def make_static(f, pin):
                 notes.append(f'{ax.axisTag} {v} 超出范围，用了 {limits[ax.axisTag]:g}')
         instancer.instantiateVariableFont(f, limits, inplace=True, overlap=instancer.OverlapMode.KEEP_AND_DONT_SET_FLAGS)
         notes.append('切自可变字体：' + '，'.join(f'{k} {v:g}' for k, v in limits.items()))
+    try:
+        import pathops  # noqa: F401
+    except ImportError:
+        raise SystemExit('--static 要合并轮廓，需要 skia-pathops：python -m pip install skia-pathops')
     try:
         removeOverlaps(f)
     except Exception as ex:  # noqa: BLE001 — a glyph pathops cannot merge: keep it as drawn, say which
@@ -2171,143 +2169,6 @@ def check_stale(man, chars):
         say(f'  过期 {fam} {w}：新文字里有 {len(need)} 个字不在子集里：{need[:40]}')
     say('需要重跑 fonts.py use <项目>' if stale else '子集是最新的')
     return 1 if stale else 0
-
-
-def cmd_glyph3d(a):
-    """Export clean, overlap-removed 3D vector glyph contours (window.T3_GLYPHS_3D) for T3.three.extrudeText."""
-    from fontTools.pens.basePen import BasePen
-    from fontTools.ttLib import TTFont
-
-    class _Glyph3DPen(BasePen):
-        def __init__(self, glyph_set, scale):
-            super().__init__(glyph_set)
-            self.s = scale
-            self.cmds = []
-
-        def _r(self, v):
-            return round(v * self.s, 1)
-
-        def _moveTo(self, pt):
-            self.cmds.append(['M', self._r(pt[0]), self._r(pt[1])])
-
-        def _lineTo(self, pt):
-            self.cmds.append(['L', self._r(pt[0]), self._r(pt[1])])
-
-        def _qCurveToOne(self, pt1, pt2):
-            self.cmds.append(['Q', self._r(pt1[0]), self._r(pt1[1]), self._r(pt2[0]), self._r(pt2[1])])
-
-        def _curveToOne(self, pt1, pt2, pt3):
-            self.cmds.append(['C', self._r(pt1[0]), self._r(pt1[1]), self._r(pt2[0]), self._r(pt2[1]), self._r(pt3[0]), self._r(pt3[1])])
-
-        def _closePath(self):
-            self.cmds.append(['Z'])
-
-        def _endPath(self):
-            self.cmds.append(['Z'])
-
-    web, index = web_root(a.project)
-    fdir = os.path.join(web, 'assets', 'fonts')
-    os.makedirs(fdir, exist_ok=True)
-    cat = load_catalog()
-    fam, sel = parse_spec(a.family)
-    e = find_family(cat, fam)
-    if not e:
-        say(f'  库里还没有「{fam}」，先下载入库…')
-        starter = {x['family'].lower(): x for x in load_starter()}
-        done, failed = fetch_many([resolve_target(fam, starter)])
-        if failed or not done:
-            raise SystemExit(f'「{fam}」下载失败')
-        for entry in done:
-            cat['families'][entry['family']] = entry
-        save_catalog(cat)
-        write_md(cat)
-        e = find_family(cat, fam)
-    faces = select_faces(e, sel)
-    if not faces:
-        raise SystemExit(f'找不到字重：{a.family}')
-    face = faces[0]
-    src = os.path.join(LIB, face['file'])
-    want_w = int(re.sub(r'\D', '', sel) or 0) if sel else 0
-    pin = {'wght': want_w or int(float(face['weight'].split()[0]))}
-
-    f = TTFont(src)
-    # Subset strictly to requested chars first so skia-pathops overlap removal runs in milliseconds even on huge CJK fonts
-    chars = list(dict.fromkeys(ch for ch in a.text if ch not in ('\r', '\n', '\t')))
-    try:
-        from fontTools import subset as fts
-        o = fts.Options()
-        o.layout_features = []
-        o.hinting = False
-        sub = fts.Subsetter(o)
-        sub.populate(text=''.join(chars))
-        sub.subset(f)
-    except Exception:
-        pass
-    notes = []
-    try:
-        notes = make_static(f, pin)
-    except SystemExit:
-        pass  # if skia-pathops missing, fall back to raw contours cleanly
-
-    upm = float(f['head'].unitsPerEm or 1000)
-    scale = 1000.0 / upm
-    asc = round(float(f['hhea'].ascent) * scale, 1)
-    desc = round(float(f['hhea'].descent) * scale, 1)
-    cmap = f.getBestCmap() or {}
-    gset = f.getGlyphSet()
-    hmtx = f['hmtx'].metrics
-    glyphs, missing = {}, []
-    for ch in chars:
-        gname = cmap.get(ord(ch))
-        if not gname or gname not in gset:
-            if ch != ' ':
-                missing.append(ch)
-            glyphs[ch] = {'w': round(520.0 if ch == ' ' else 1000.0, 1), 'cmds': []}
-            continue
-        pen = _Glyph3DPen(gset, scale)
-        gset[gname].draw(pen)
-        adv = round(float(hmtx.get(gname, (upm, 0))[0]) * scale, 1)
-        glyphs[ch] = {'w': adv, 'cmds': pen.cmds}
-    f.close()
-
-    key = a.alias or e['family']
-    out_path = os.path.abspath(a.out) if a.out else os.path.join(fdir, 'glyph3d.js')
-    existing = {}
-    if os.path.exists(out_path):
-        raw = open(out_path, encoding='utf-8').read()
-        for m in re.finditer(r'window\.T3_GLYPHS_3D\[(.*?)\]\s*=\s*(\{.*?\});', raw, re.S):
-            try:
-                existing[json.loads(m.group(1))] = json.loads(m.group(2))
-            except Exception:
-                pass
-    existing[key] = {'family': e['family'], 'weight': str(pin['wght']), 'upm': 1000, 'asc': asc, 'desc': desc, 'glyphs': glyphs}
-    lines = [
-        '// Auto-generated by scripts/fonts.py glyph3d — clean 3D extruded glyph contours for T3.three.extrudeText',
-        'window.T3_GLYPHS_3D = window.T3_GLYPHS_3D || {};',
-    ]
-    for k, payload in existing.items():
-        lines.append(f'window.T3_GLYPHS_3D[{json.dumps(k, ensure_ascii=False)}] = {json.dumps(payload, ensure_ascii=False, separators=(",", ":"))};')
-    write_atomic(out_path, ('\n'.join(lines) + '\n').encode('utf-8'))
-
-    # Auto-wire script tag into index.html if present and using default path
-    if not a.out and index and os.path.exists(index):
-        ih = open(index, encoding='utf-8').read()
-        tag = '<script src="assets/fonts/glyph3d.js"></script>'
-        if 'glyph3d.js' not in ih:
-            anchor = '<script src="assets/fonts/fontpack.js"></script>'
-            if anchor in ih:
-                ih = ih.replace(anchor, anchor + '\n' + tag, 1)
-            elif '<script src="engine.js"></script>' in ih:
-                ih = ih.replace('<script src="engine.js"></script>', '<script src="engine.js"></script>\n' + tag, 1)
-            write_atomic(index, ih.encode('utf-8'))
-
-    sz_kb = os.path.getsize(out_path) / 1024.0
-    say(f'glyph3d OK: {key} ({e["family"]} wght={pin["wght"]}) -> {out_path} ({len(glyphs)} chars, {sz_kb:.1f} KB)')
-    if notes:
-        say('  note: ' + '；'.join(notes))
-    if missing:
-        say('  ！缺字：' + ''.join(missing))
-    return 0
 
 
 def cmd_credits(a):
@@ -2631,7 +2492,7 @@ console.log('@@DONE@@');
 """
 
 ALL_SAMPLES = {'latin': 'The Quick Brown Fox Jumps Over the Lazy Dog 0123456789',
-               'zh': '排行榜第一名 谁最强 数据雷达 综合得分 98.7', 'tc': '排行榜第一名 誰最強 數據雷達 綜合得分 98.7',
+               'zh': '清晨第一班车 谁在窗边 远山灯火 98.7', 'tc': '清晨第一班車 誰在窗邊 遠山燈火 98.7',
                'jp': '最強ランキング 第一位 ひらがな カタカナ 漢字', 'ko': '최강 랭킹 제1위 데이터 레이더 종합 점수',
                'digits': '88:88 98.7 -1234.5 0123456789'}
 # main letters of a script (ISO 15924, Google's primaryScript) → where to take a sample from the font itself
@@ -2867,12 +2728,6 @@ def main(argv=None):
     sp.add_argument('--per-page', type=int)
     c = sub.add_parser('credits', help='片尾鸣谢')
     c.add_argument('project')
-    g3 = sub.add_parser('glyph3d', help='导出 Three.js 3D 挤压字矢量轮廓 (glyph3d.js)')
-    g3.add_argument('project')
-    g3.add_argument('family', help='字体家族或 家族:字重，例如 "Smiley Sans" 或 "Montserrat:900"')
-    g3.add_argument('text', help='要做成 3D 挤压立体字的汉字/日文/英文字符串')
-    g3.add_argument('--alias', help='存入 window.T3_GLYPHS_3D 的键名（默认家族名）')
-    g3.add_argument('--out', help='自定义输出 JS 路径（默认 <project>/web/assets/fonts/glyph3d.js）')
     sub.add_parser('groups', help='风格组一览')
     ca = sub.add_parser('catalog', help='重写 catalog.md')
     ca.add_argument('--rescan', action='store_true')
@@ -2880,7 +2735,7 @@ def main(argv=None):
     if not a.cmd:
         say(__doc__)
         return 0
-    return {'search': cmd_search, 'get': cmd_get, 'use': cmd_use, 'glyph3d': cmd_glyph3d, 'specimen': cmd_specimen, 'credits': cmd_credits,
+    return {'search': cmd_search, 'get': cmd_get, 'use': cmd_use, 'specimen': cmd_specimen, 'credits': cmd_credits,
             'groups': cmd_groups, 'catalog': cmd_catalog}[a.cmd](a) or 0
 
 

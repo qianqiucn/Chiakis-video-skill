@@ -1,4 +1,4 @@
-/* lib/motion/blur.js — client-approved motion blur as frame functions on a 2D canvas (motion library, release R2)
+/*
  *
  * Library ids: fx.shutter, fx.radial
  *   Index: references/motion-library.md (the entries' «Timing (here)» numbers are this file's defaults).
@@ -44,17 +44,8 @@
  *       carries the cut's momentum while the radial blur dies (house's 7 % exponential settle; multiply it into the
  *       shot's own scale).
  *
- * Sources (read only; the shapes are reproduced as they are, never re-curved; proven equal in
- * assets/examples/motion/test_blur.mjs, max abs diff <= 1e-9 on the numbers and the same canvas operations):
- *   shutter 180°: house shutter-blur reference (mblur; the TMP / SUB pair, lighter × 1/n).
- *   shutter 360°: house 360-degree opaque shutter reference (NS = 10, accumulate with
- *     the destination-over backing), :999 (picture pass, opaque, only while it moves) and :1004 (type pass, not opaque).
  *   radial: house radial push-blur reference (zoomBlur), used at :540-544 (spread
  *     0.22·e^(−0.55k) for the 9 f after the cut) with the push H1S at :523.
- * Approval: fx.shutter grade A: the client asked for visible drag in the house sample (v5/v6, handoff
- *   trailing opaque backing so full-frame motion stays solid).
- *   fx.radial grade A: the client's remarks on house's last shot and H1 (recorded at intro_gpt.js:478, 521); house v11
- *   signed off as final (memory house-final-test).
  */
 (function () {
   'use strict';
@@ -62,8 +53,6 @@
   const T3 = window.T3;
   if (!T3) throw err('engine.js is not loaded: load it first (motion-library «Setup»)');
   const def = (v, d) => (v == null ? d : v);
-  const rs = () => (window.T3 && T3.RS) || 1;
-  const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs(), 0, 0, rs(), 0, 0));
 
   // ---- numbers -----------------------------------------------------------------------------------------------------
   function conf(o) {
@@ -79,8 +68,8 @@
     for (let i = 0; i < n; i++) {
       let fs, dt;
       if (n === 1) { fs = f; dt = 0; }
-      else if (align === 'center') { dt = -S / 2 + S * (i + 0.5) / n; fs = f + dt; }     // house: f + (−0.25 + 0.5·(i + ½)/n)
-      else { fs = f - S + S * (i + 1) / n; dt = fs - f; }                                 // house: f − 1 + (i + 1)/n
+      else if (align === 'center') { dt = -S / 2 + S * (i + 0.5) / n; fs = f + dt; }
+      else { fs = f - S + S * (i + 1) / n; dt = fs - f; }
       out.push({ f: fs, dt, w: 1 / n });
     }
     return out;
@@ -132,19 +121,18 @@
     o = o || {};
     if (typeof draw !== 'function') throw err('T3.blur.shutter(ctx, f, draw, …): draw(c, fs, dt) must be a function');
     const [W, H] = sizeOf(ctx), ts = times(f, o), n = ts.length, op = def(o.op, 'source-over'), alpha = def(o.alpha, 1);
-    const R = rs();
     const lvl = depth++;
     try {
       const sub = scratch('sub', lvl, W, H), S = sub.getContext('2d');
       if (n <= 1) {
-        reset(S); S.clearRect(0, 0, W, H); if (R !== 1) setBase(S); draw(S, ts[0].f, ts[0].dt); reset(S);
+        reset(S); S.clearRect(0, 0, W, H); draw(S, ts[0].f, ts[0].dt); reset(S);
         put(ctx, sub, op, alpha);
         return sub;
       }
       const acc = scratch('acc', lvl, W, H), A = acc.getContext('2d');
       reset(A); A.clearRect(0, 0, W, H);
       for (const s of ts) {
-        reset(S); S.clearRect(0, 0, W, H); if (R !== 1) setBase(S); draw(S, s.f, s.dt); reset(S);
+        reset(S); S.clearRect(0, 0, W, H); draw(S, s.f, s.dt); reset(S);
         A.globalCompositeOperation = 'lighter'; A.globalAlpha = 1 / n; A.drawImage(sub, 0, 0);
       }
       if (o.opaque) { reset(A); A.globalCompositeOperation = 'destination-over'; A.drawImage(sub, 0, 0); }
@@ -165,8 +153,7 @@
       reset(s); s.globalCompositeOperation = 'copy'; s.drawImage(ctx.canvas, 0, 0); s.globalCompositeOperation = 'source-over';
       img = snap;
     }
-    const R = rs();
-    const cx = o.cx == null ? W / 2 : o.cx * R, cy = o.cy == null ? H / 2 : o.cy * R;
+    const cx = def(o.cx, W / 2), cy = def(o.cy, H / 2);
     for (const L of radialLayers(sp, o.copies)) {
       const sc = L.s;
       ctx.save(); ctx.globalAlpha = L.a; ctx.setTransform(sc, 0, 0, sc, cx - sc * cx, cy - sc * cy); ctx.drawImage(img, 0, 0); ctx.restore();

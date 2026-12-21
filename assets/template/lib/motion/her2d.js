@@ -1,15 +1,13 @@
-/* lib/motion/her2d.js — her 2D shot: the approved hair and veil wave, the two-pass alpha warp, eye states, the group
+/*
  * camera and the dust motes, as pure frame functions (motion library, release R2)
  *
  * Library ids: her.wave, her.eyes, her.camera, her.motes
  *   her.wave = T3.her.wave + T3.her.warp2 · her.eyes = T3.her.eyes · her.camera = T3.her.cam · her.motes = T3.her.motes.
- *   Index: references/motion-library.md (group her). The measured reference and what the approved sample proved at 1:1
- *   (plate softened under the veil, difference-matte fringe, static trim in front): style-grammar §6d.
+ *   Index: references/motion-library.md (group her).
  *
  * Load (in the template's default tags since R2): after engine.js; T3.her.warp2 also needs lib/meshwarp.js
  *   (load order between the two does not matter). Without engine.js this file throws T3MotionError at load. Without
  *   meshwarp.js it loads fine and only T3.her.warp2 throws T3MotionError when called. No GSAP needed: the shapes here are
- *   the approved sample's own cosine and smoothstep, kept as written (never re-curved onto T3.EZ).
  *
  * Every function is pure in the frame: f is a frame number (fractional allowed for sub-frame samples), nothing is kept
  * between calls except T3.her.warp2's cache of each picture's two opaque copies (derived pixels, so the output never
@@ -22,7 +20,7 @@
  *       whose picture fills its canvas in layer px: mw.render((u, v) => field(u * 1920, v * 1080)).
  *       rig: { root: [[x, y], …] the root polyline in layer px (2+ points); fan: [x, y] (hair) the point the strands
  *         fan out from, whose angle picks each strand's phase; len (veil) the root-to-tail length in px }.
- *       o.preset 'hair' (default) or 'veil'; any field below overrides the preset. Defaults = the approved sample:
+ *       o.preset 'hair' (default) or 'veil'; any field below overrides the preset.
  *       hair: period 33 f; tx 26, ty 25.4 (frames of the leftmost and highest swing at s = ref px from the root);
  *         lagX 0.036, lagY 0.0125 f per px further out (3.6 and 1.25 f per 100 px); ref 75; yr 0.4 (vertical =
  *         0.4 × sideways); amp [1.45, 5.2] half-amplitude px, root side → free, over ampLen 520 px (smoothstep);
@@ -47,7 +45,6 @@
  *       field: T3.her.wave's field, any (x, y) → [dx, dy] in layer px, or null.
  *       Throws T3MotionError when lib/meshwarp.js is not loaded.
  *   T3.her.eyes(f, events) → opacity 0..1 of one aligned eye edit (closed eyes, a new gaze), drawn whole over the
- *       picture: the edit differs from it only around the eyes, so the eyes alone change (style-grammar §6d).
  *       events: one event or an array, any order:
  *         { blink: at }  the closed-eyes edit at 50 %, 100 %, 100 %, 50 % on frames at … at + 3; never stretched with the
  *           song. Fractional f holds the frame it falls in (floor).
@@ -72,7 +69,7 @@
  *       her.motes: dust specks drifting with the wind, each fading in and out over 4 f, wobbling 2.2 px across its path
  *       every 26 f and drawn as 5 samples over ± 1/4 f (its own shutter), so the fast ones streak a little.
  *       Which motes: o.list if given; else, with o.seed, n motes generated from the seed (+ see below); else the
- *       approved sample's eight (T3.her.motes.S9). Positions are in the ctx's current coordinates (the sample draws
+ *       Positions are in the ctx's current coordinates (the sample draws
  *       with the identity transform on a 1920 × 1080 canvas); + cam: a T3.her.cam pose, so the motes ride the camera.
  *       + list: [{ x, y, vx, vy, r, a, f0, f1, flake }]: (x, y) layer px at frame f0, (vx, vy) px per frame, radius,
  *         opacity, visible f0 … f1 with the fades inside; flake: a small flat flake instead of a round speck.
@@ -83,19 +80,9 @@
  *       + T3.her.motes.at(f, o) → [{ i, flake, x, y, r, al, rot }]: the samples it would draw, in draw order (al = each
  *         sample's opacity, rot = a flake's turn in radians). + T3.her.motes.S9: the sample's eight motes (frozen).
  *
- * Sources (read-only, copied as written; constants that were the shot's own became options with the shot's values):
- *   house 2D hair/veil wave reference: camera 39-46 (cosE, camera, scr),
- *     dist 48-59, hairSway 61-74, veilSway 76-89, motes 91-127, mover (two-pass warp) 129-159, blink 178-182;
- *     the rig it reads is s9_rig.js (window.S9_RIG).
- *   gaze and glance: house eye-state sample:532 (smoothstep over 3 f) and :558 (one 50 % frame), the
- *     4-frame blink again at :560; the same shapes in house character-intro samples.
- * Approval: A. The sample her_2d_motion_v1 is approved in crafts.md's registry (her small moves: hair and veil wave, the
- *   eased blink and every eye change; style-grammar §6d). The eye states: house review notes (blink
- *   and gaze eased like the sample, gaze cross-dissolved with no middle drawing).
  * Tests: assets/examples/motion/test_her2d.mjs (equal to the source formulas, copied verbatim, max abs diff <= 1e-9 on a
  *   frame grid; the warp's mesh and the motes through a recording canvas). Pixel test, kept outside the skill because it
  *   verify visually on separated 2D illustration layers (plate + hair + veil + eyes) on this file
- *   against the approved page).
  */
 (function () {
   'use strict';
@@ -108,7 +95,6 @@
   }
   const TAU = Math.PI * 2;
   const def = (v, d) => (v == null ? d : v);
-  const rs = () => (window.T3 && T3.RS) || 1;
   const sm = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };   // s9_shot.js:23
   const pair = (v, name) => {
     if (typeof v === 'number') return [v, v];
@@ -208,8 +194,8 @@
   const ZERO = Object.freeze([0, 0]);
   const off = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const copies = new WeakMap();                            // img → Map(key → its two opaque copies and warpers)
-  function layer(img, box, cols, rows, seam, W, H, fresh, stageW, stageH) {
-    const key = box.join(',') + '|' + cols + 'x' + rows + '|' + seam + '|' + W + 'x' + H + (stageW != null && (stageW !== W || stageH !== H) ? '@' + stageW + 'x' + stageH : '');
+  function layer(img, box, cols, rows, seam, W, H, fresh) {
+    const key = box.join(',') + '|' + cols + 'x' + rows + '|' + seam + '|' + W + 'x' + H;
     let m = copies.get(img);
     if (!m) copies.set(img, (m = new Map()));
     let L = fresh ? null : m.get(key);
@@ -223,7 +209,6 @@
     ic.fillStyle = '#000'; ic.fillRect(0, 0, cw, ch); ic.drawImage(tmp, 0, 0);
     const outC = off(W, H), outI = off(W, H), mo = { cols, rows };
     if (seam != null) mo.seam = seam;
-    if (stageW != null && (stageW !== W || stageH !== H)) { mo.width = stageW; mo.height = stageH; }
     L = { outC, outI, mwC: T3.meshwarp(null, Object.assign({ img: col, canvas: outC }, mo)), mwI: T3.meshwarp(null, Object.assign({ img: inv, canvas: outI }, mo)) };
     if (!fresh) m.set(key, L);
     return L;
@@ -238,17 +223,14 @@
     mesh = mesh || {};
     const box = mesh.box || [0, 0, iw, ih];
     if (!Array.isArray(box) || box.length !== 4 || !(box[2] > box[0] && box[3] > box[1])) throw err('T3.her.warp2: mesh.box must be [x0, y0, x1, y1] with x1 > x0, y1 > y0');
-    const R = rs();
     const W = ctx.canvas.width, H = ctx.canvas.height;
-    const stageW = R === 1 ? W : Math.max(1, Math.round(W / R));
-    const stageH = R === 1 ? H : Math.max(1, Math.round(H / R));
-    const sc = mesh.scale == null ? [stageW / iw, stageH / ih] : pair(mesh.scale, 'mesh.scale'), KX = sc[0], KY = sc[1];
-    const L = layer(img, box, def(mesh.cols, 12), def(mesh.rows, 12), mesh.seam, W, H, !!mesh.fresh, stageW, stageH);
+    const sc = mesh.scale == null ? [W / iw, H / ih] : pair(mesh.scale, 'mesh.scale'), KX = sc[0], KY = sc[1];
+    const L = layer(img, box, def(mesh.cols, 12), def(mesh.rows, 12), mesh.seam, W, H, !!mesh.fresh);
     const x0 = box[0], y0 = box[1], cw = box[2] - x0, ch = box[3] - y0, c = mesh.cam || null;
     const fn = (u, v) => {
       const lx = (x0 + u * cw) * KX, ly = (y0 + v * ch) * KY, d = field ? field(lx, ly) : ZERO;
       const p = pt(c, lx + d[0], ly + d[1]);
-      return [p[0] - u * stageW, p[1] - v * stageH];
+      return [p[0] - u * W, p[1] - v * H];
     };
     L.mwC.render(fn); L.mwI.render(fn);
     ctx.save();
@@ -259,7 +241,7 @@
     return true;
   }
 
-  // ---- her.eyes (s9_shot.js:178; house eye-state sample :532, 558, 560) --------------------------------------------
+// ---- her.eyes -------------------------------------------------
   const BLINK = [0.5, 1, 1, 0.5];
   function event(e) {
     if (!e || typeof e !== 'object') throw err('T3.her.eyes: an event is { blink: at }, { gaze: at, dur, to }, { glance: at, to } or { kind, at, … }');
@@ -287,8 +269,8 @@
     for (const e of steps) {
       if (f < e.at) break;
       let w;
-      if (e.kind === 'gaze') { const t = Math.min(1, Math.max(0, (f - e.at) / e.dur)); w = t * t * (3 - 2 * t); }   // house :532
-      else w = f >= e.at + 1 ? 1 : 0.5;                                                                     // house :558
+      if (e.kind === 'gaze') { const t = Math.min(1, Math.max(0, (f - e.at) / e.dur)); w = t * t * (3 - 2 * t); }
+      else w = f >= e.at + 1 ? 1 : 0.5;
       v = v + (e.to - v) * w;
     }
     return v > blink ? v : blink;

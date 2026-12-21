@@ -22,9 +22,6 @@
  *   window.__T3_PROBES = { id: { id, f0, f1, fn, meta } }: the registry (tools read it; segments write only through T3.motionProbe).
  *   Sampling only calls fn: it never seeks the page or touches the DOM. fn must be pure in f (no state, no Math.random).
  *
- * Source: house 2D motion curve-sheet probe helper
- *   (window.__GEM_PRINT_V10.curves(), quarter-frame samples) and its reader work\gem_print\v9_curves.mjs (via scripts/_cdp.mjs).
- * Approval: house rule (H): the 11-18 curve rule asks for a curve sheet before delivery (in the skill since 2026-11-21, D1).
  *   Tests: assets/examples/motion/test_moves.mjs (probe part).
  */
 (function () {

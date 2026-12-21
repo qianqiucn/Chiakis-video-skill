@@ -1,7 +1,10 @@
 // Studio test: playing the way an editing program does. Frames that are not rendered are drawn by the page while it
 // plays; 「渲染」 renders into the frame cache; rendered frames play from the cache; an edit of the page's files turns
 // them out of date; a preview video is unpacked into the cache.
-//   node scripts/studio/test_realtime.mjs [--new-project <new_project.mjs>] [--preview <preview.mjs>] [--json out.json] [--shots <folder>] [--keep]
+//   node test_realtime.mjs [--cut <cut.py> | --new-project <new_project.mjs> --preview <preview.mjs>] [--json out.json] [--shots <folder>] [--keep]
+
+// preview by cut.py preview (which writes the note beside the video that the Studio reads). --new-project and --preview
+
 // Self-contained: it scaffolds a scratch project in a temp folder, gives it a page whose every frame names itself (one
 // white block, column f % 16, row floor(f / 16) % 9 of a 16x9 grid) and a short sound, and starts its own Studio
 // server on it. Run through run_queue.py web (it starts a Chrome, and the Studio's renders run under the same slot).
@@ -32,8 +35,10 @@ import { CHROME } from '../_cdp.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const NEWPROJ = path.resolve(opt('--new-project', path.join(HERE, '..', 'new_project.mjs')));
+const NEWPROJ = opt('--new-project', '') ? path.resolve(opt('--new-project', '')) : '';
 const PREVIEW = path.resolve(opt('--preview', path.join(HERE, '..', 'preview.mjs')));
+const CUT = path.resolve(opt('--cut', path.join(HERE, '..', 'cut.py')));
+const PY = process.platform === 'win32' ? 'python' : 'python3';
 const SERVER = path.join(HERE, 'server.mjs');
 const SHOTS = opt('--shots', '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,12 +51,13 @@ let code = 0;
 const check = (name, ok, got) => { out.checks.push({ name, ok: !!ok, got }); if (!ok) code = 2; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  ' + JSON.stringify(got)}`); };
 const kids = [];
 
+const CONFIG = `window.T3_CONFIG = { fps: ${FPS}, start: 0, end: ${SECS}, audio: '../music/tone.wav', audioOffset: 0.5, bpm: 120, cues: { a: 0, b: 96, c: 144, d: 240 } };`;
 const PAGE = `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>probe</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#wrap{position:relative;margin:0 auto;overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#000;overflow:hidden}
 #bar{height:56px}body.bare #bar{display:none}</style>
-<script>window.T3_CONFIG = { fps: ${FPS}, start: 0, end: ${SECS}, audio: '../music/tone.wav', audioOffset: 0.5, bpm: 120, cues: { a: 0, b: 96, c: 144, d: 240 } };</script>
+${NEWPROJ ? `<script>${CONFIG}</script>` : '<script src="timeline.js"></script>'}
 </head><body>
 <div id="wrap"><div id="stage"></div></div>
 <div id="bar"><button id="t3-play">播放</button><input id="t3-seek" type="range"><span id="t3-time"></span></div>
@@ -101,9 +107,12 @@ const raw = (port, { method = 'GET', pathName, headers = {}, body = '' }) => new
 
 let chrome, ws, prof;
 try {
-  const np = spawnSync(process.execPath, [NEWPROJ, project, '--name', '实时测试', '--agent', 'claude'], { encoding: 'utf8' });
-  if (np.status !== 0) throw new Error('new_project failed: ' + np.stderr + np.stdout);
+  const np = NEWPROJ ? spawnSync(process.execPath, [NEWPROJ, project, '--name', '实时测试', '--agent', 'claude'], { encoding: 'utf8' })
+    : spawnSync(PY, ['-I', '-X', 'utf8', CUT, 'new', project, '实时测试', '--agent', 'claude', '--name', '实时测试'], { encoding: 'utf8' });
+  if (np.status !== 0) throw new Error('scaffold failed: ' + np.stderr + np.stdout);
   fs.writeFileSync(path.join(web, 'index.html'), PAGE);
+  if (!NEWPROJ) fs.writeFileSync(path.join(web, 'timeline.js'), CONFIG + '\n');
+  fs.mkdirSync(path.join(project, 'music'), { recursive: true });
   fs.writeFileSync(path.join(web, 'segments', 'probe.js'), PROBE);
   fs.writeFileSync(path.join(web, 'cost.js'), costJs(0, 40));
   fs.rmSync(path.join(web, 'shots.js'), { force: true });           // the probe page has no shot table: shots come from its cues
@@ -115,7 +124,10 @@ try {
   const base = `http://localhost:${srv.port}`, own = { Host: `localhost:${srv.port}` };
 
   prof = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));
-  chrome = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
+  // --disable-audio-output: a fake sound output that keeps real time. Without it the test measures this machine's sound
+
+  // froze on it); the Studio now carries the picture on the wall clock when that happens (studio.js clock()).
+  chrome = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
     `--user-data-dir=${prof}`, '--remote-debugging-port=0', '--window-size=1600,1000', 'about:blank'], { stdio: 'ignore' });
   let dport = 0;
   for (let i = 0; i < 150 && !dport; i++) { try { dport = +fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* not yet */ } if (!dport) await sleep(100); }
@@ -335,8 +347,10 @@ try {
   await ev(`__studioTest.setAuto(false); return 1`);
 
   // ---- 8. a preview video is unpacked into the cache
-  const pv = spawnSync(process.execPath, [PREVIEW, path.join(web, 'index.html'), path.join(project, 'out', 'preview', 'index.mp4'), '--force'], { encoding: 'utf8', timeout: 240000 });
-  check('scripts/preview.mjs renders the page', pv.status === 0 && fs.existsSync(path.join(project, 'out', 'preview', 'index.mp4.json')), (pv.stderr || pv.stdout || '').slice(-300));
+  const pv = NEWPROJ ? spawnSync(process.execPath, [PREVIEW, path.join(web, 'index.html'), path.join(project, 'out', 'preview', 'index.mp4'), '--force'], { encoding: 'utf8', timeout: 240000 })
+    : spawnSync(PY, ['-I', '-X', 'utf8', CUT, 'preview', project, 'index', '--silent'], { encoding: 'utf8', timeout: 400000 });
+  const sidecar = NEWPROJ ? path.join(project, 'out', 'preview', 'index.mp4.json') : path.join(project, 'out', 'index_720p.mp4.json');
+  check(NEWPROJ ? 'scripts/preview.mjs renders the page' : 'cut.py preview renders the page and writes the note the Studio reads', pv.status === 0 && fs.existsSync(sidecar), (pv.stderr || pv.stdout || '').slice(-300));
   check('the Studio unpacks it without being asked: every frame is fresh', await until(`(() => { const k = __studioTest.cache(); return k.fresh === ${N} && !(k.unpack && k.unpack.running); })()`, 60000, 250), await cache().then((k) => ({ fresh: k.fresh, stale: k.stale, unpack: k.unpack })));
   const wrong8 = [];
   for (const f of [5, 77, 150, 287]) { if (!(await goto(f, 'cache')) || brightest(await T('__studioTest.grid()')) !== f % 144) wrong8.push(f); }
@@ -345,7 +359,7 @@ try {
   // ---- 9. the notes still name the frame
   await ev(`__studioTest.clearNotes(); __studioTest.addNote({ f: 100, x: 0.5, y: 0.5, text: '试一条' }); return 1`);
   const list = await T('__studioTest.fixList()');
-  check('a note names its frame and shot', /^实时测试 index\.mp4 [0-9a-f]{8}\n#1 f100（4\.17 s，b）位置 50%, 50%：试一条$/.test(list), list);
+  check('a note names its frame and shot', /^实时测试 index(_720p)?\.mp4 [0-9a-f]{8}\n#1 f100（4\.17 s，b）位置 50%, 50%：试一条$/.test(list), list);
   await ev(`__studioTest.clearNotes(); return 1`);
 
   // ---- 10. a render of a page that has a preview mode stays final (the renderer loads the page without the bridge)

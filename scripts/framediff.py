@@ -8,27 +8,17 @@
         max / mean difference, the share of pixels that moved by more than 6 levels, the changed area's bbox, and
         an optional heat map (look.py pair --diff draws the same side by side).
 """
-import os, shutil
 import argparse, glob, os, re, shutil, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
+
+
 def ffmpeg():
-    for env in ("CHIAKI_FFMPEG", "FFMPEG_PATH", "QCRV_FFMPEG"):
-        v = os.environ.get(env)
-        if v and os.path.exists(v):
-            return v
-    w = shutil.which("ffmpeg")
-    if w:
-        return w
-    try:
-        import imageio_ffmpeg
-        p = imageio_ffmpeg.get_ffmpeg_exe()
-        if p and os.path.exists(p):
-            return p
-    except Exception:
-        pass
-    sys.exit("ffmpeg not found: install ffmpeg on PATH or `pip install imageio-ffmpeg`, or set CHIAKI_FFMPEG")
+    return _paths.ffmpeg()
+
 
 def ranges(nums):
     out = []

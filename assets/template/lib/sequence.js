@@ -11,31 +11,27 @@
  * multiply | overlay | normal), opacity, loop ('none' | 'loop' | 'pingpong'), filter (CSS filter,
  * e.g. 'saturate(.7) hue-rotate(-10deg)' to keep it in the piece's grade), x/y/width/height.
  * render(k, opts) also accepts { opacity, transform } per frame (e.g. scale the plume as it grows).
- * frac: true → render(x) with a fractional x blends frames floor(x) and floor(x) + 1 (retimed image sequences
- * that must never park or stutter).
+ * frac: true → render(x) with a fractional x blends frames floor(x) and floor(x) + 1 (retimed Blender renders
+ * that must never park or stutter: references/3d.md §6).
  * mask: 'assets/rel/C10_mask' → keep only what the frame-aligned grey mask sequence shows white (same count and
  * names; maskExt defaults to ext): her, cut out of her own shot frame by frame. Type behind her = the shot, then the
  * type, then the same shot again with `mask` and blend 'normal', rendered with the same frame index and the same
  * transform as the shot underneath (references/graphic-design.md §2).
  */
 (function () {
-  function lumToAlpha() {                                // one SVG filter per page: alpha = the mask's brightness
+  function lumToAlpha() {                                // one SVG filter per page: alpha = the mask's brightness over black, so a white mask with its own alpha keeps its soft edge
     if (document.getElementById('t3-l2a')) return;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
-    svg.innerHTML = '<filter id="t3-l2a" color-interpolation-filters="sRGB"><feColorMatrix type="luminanceToAlpha"/></filter>';
+    svg.innerHTML = '<filter id="t3-l2a" color-interpolation-filters="sRGB"><feFlood flood-color="#000" result="k"/><feMerge result="m"><feMergeNode in="k"/><feMergeNode in="SourceGraphic"/></feMerge><feColorMatrix in="m" type="luminanceToAlpha"/></filter>';
     document.body.appendChild(svg);
   }
   T3.sequence = function (layer, o) {
     o = Object.assign({ ext: 'jpg', pad: 3, blend: 'screen', opacity: 1, loop: 'none', filter: '', x: 0, y: 0, width: 1920, height: 1080 }, o || {});
-    const rs = (window.T3 && T3.RS) || 1;
-    const setBase = (c) => (window.T3 && T3.baseTransform ? T3.baseTransform(c) : c.setTransform(rs, 0, 0, rs, 0, 0));
     const cv = T3.el('canvas', { position: 'absolute', left: o.x + 'px', top: o.y + 'px', width: o.width + 'px', height: o.height + 'px',
       mixBlendMode: o.blend, opacity: o.opacity, filter: o.filter || 'none', pointerEvents: 'none' }, layer);
-    if (rs === 1) { cv.width = o.width; cv.height = o.height; }
-    else { cv.width = Math.max(1, Math.round(o.width * rs)); cv.height = Math.max(1, Math.round(o.height * rs)); }
+    cv.width = o.width; cv.height = o.height;
     const ctx = cv.getContext('2d');
-    if (rs !== 1) setBase(ctx);
     const hold = T3.el('div', { display: 'none' }, layer);
     const frames = [], masks = [];
     const load = (dir, ext, arr) => {
@@ -58,28 +54,23 @@
     const need = (ia, ib) => (o.mask ? [frames[ia], frames[ib], masks[ia], masks[ib]] : [frames[ia], frames[ib]]);
     function cut(ia, ib, fr) {                            // keep only where the mask is white, blended like the frames
       if (!o.mask) return;
-      const w = rs === 1 ? cv.width : o.width, h = rs === 1 ? cv.height : o.height;
       let src = masks[ia];
       if (fr > 0) {
-        if (!mc) { mc = document.createElement('canvas'); mc.width = w; mc.height = h; }
+        if (!mc) { mc = document.createElement('canvas'); mc.width = cv.width; mc.height = cv.height; }
         const m = mc.getContext('2d');
         m.globalAlpha = 1; m.drawImage(masks[ia], 0, 0, mc.width, mc.height);
         m.globalAlpha = fr; m.drawImage(masks[ib], 0, 0, mc.width, mc.height); m.globalAlpha = 1;
         src = mc;
       }
       ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.filter = 'url(#t3-l2a)';
-      ctx.drawImage(src, 0, 0, w, h); ctx.restore();
+      ctx.drawImage(src, 0, 0, cv.width, cv.height); ctx.restore();
     }
     function draw(ia, ib, fr, key) {
-      if (rs !== 1) ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      if (rs !== 1) setBase(ctx);
-      last = -1;
+      ctx.clearRect(0, 0, cv.width, cv.height); last = -1;
       const all = need(ia, ib);
       if (!all.every(ok)) { all.forEach((im) => { if (!ok(im)) im.addEventListener('load', () => { if (last === -1 && all.every(ok)) draw(ia, ib, fr, key); }, { once: true }); }); return; }
-      const w = rs === 1 ? cv.width : o.width, h = rs === 1 ? cv.height : o.height;
-      ctx.globalAlpha = 1; ctx.drawImage(frames[ia], 0, 0, w, h);
-      if (fr > 0) { ctx.globalAlpha = fr; ctx.drawImage(frames[ib], 0, 0, w, h); ctx.globalAlpha = 1; }
+      ctx.globalAlpha = 1; ctx.drawImage(frames[ia], 0, 0, cv.width, cv.height);
+      if (fr > 0) { ctx.globalAlpha = fr; ctx.drawImage(frames[ib], 0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
       cut(ia, ib, fr);
       last = key;
     }

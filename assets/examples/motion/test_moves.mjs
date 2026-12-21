@@ -1,6 +1,6 @@
 // test_moves.mjs — the house moves (move.arrive, move.leave, move.settle, move.stagger), T3.mv.css, the curve probe
 // (curve.probe), purity, and the rules every lib/motion file keeps (no Math.random, no clock, a full header).
-// The house rule being checked has its figures in style-grammar §6b; the thresholds below test this library's defaults.
+// the thresholds below test this library's defaults.
 // Run: node test_moves.mjs   (exit 1 on any failure)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -109,6 +109,6 @@ for (const f of fs.readdirSync(path.join(TPL, 'lib', 'motion')).filter((n) => n.
   const src = fs.readFileSync(path.join(TPL, 'lib', 'motion', f), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   T.ok(`${f}: no Math.random, Date or performance clock in code`, !/Math\.random|\bDate\b|performance\.now/.test(code));
   const head = src.slice(0, src.indexOf('*/'));
-  T.ok(`${f}: header names API, library ids, source, approval`, /API/.test(head) && /Library ids?:/.test(head) && /Source/.test(head) && /Approval|approval/.test(head));
+  T.ok(`${f}: header names API, library ids`, /API/.test(head) && /Library ids?:/.test(head));
 }
 T.done();

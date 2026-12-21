@@ -1,5 +1,7 @@
-// Studio test: 「发送给 Agent」, who it goes to, the confirm step, and what a send needs to be accepted.
-//   node scripts/studio/test_send.mjs [--new-project <new_project.mjs>] [--json out.json] [--shot-one a.png] [--shot-many b.png] [--pics <folder>] [--keep]
+
+//   node test_send.mjs [--cut <cut.py> | --new-project <new_project.mjs>] [--json out.json] [--shot-one a.png] [--shot-many b.png] [--pics <folder>] [--keep]
+
+// web/timeline.js, made 5 s long here);
 // Self-contained and harmless to the real mailboxes: it scaffolds a scratch project in a temp folder, starts its own
 // Studio server on it, points the bridge at a scratch database (AGY_CLAUDE_BRIDGE_DIR) and feeds the detection from a
 // fixture file (STUDIO_AGENTS_FIXTURE), so nothing reaches an agent. Run through run_queue.py web (it starts a Chrome).
@@ -20,7 +22,11 @@
 //   - a picture goes with each note: the frames the notes sit on are rendered first, each picture is a 1280x720
 //     JPEG filed beside the list under a name the server makes, and the list names it; bytes that are not a JPEG,
 //     a picture for a note the list does not have and a file name of the page's own are not filed; a request
-//     without pictures says nothing about them (--pics copies the pictures out to look at).
+//     without pictures says nothing about them (--pics copies the pictures out to look at);
+//   - the marking tools (13): 画笔 P, 箭头 A, 矩形 R, 椭圆 E drawn with the mouse in the rail's colours are stored as
+//     their shapes (a stroke's points, an arrow's tail and head, a box's corners) in picture coordinates; each is drawn
+//     on its frame in its colour, listed with its small picture, and named in the fix list; Ctrl+Z takes back the
+//     last, H hides them; the pictures a send files carry each shape in its colour (decoded and sampled with ffmpeg).
 // A machine without the bridge runs the first, second and last groups only. Exit 0 / 2 (1 = could not run).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,12 +34,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { CHROME } from '../_cdp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const NEWPROJ = path.resolve(opt('--new-project', path.join(HERE, '..', 'new_project.mjs')));
+import { CHROME } from '../_paths.mjs';
+const NEWPROJ = opt('--new-project', '') ? path.resolve(opt('--new-project', '')) : '';
+const CUT = path.resolve(opt('--cut', path.join(HERE, '..', 'cut.py')));
 const SERVER = path.join(HERE, 'server.mjs');
 const BRIDGE = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'claude-bridge', 'bridge');
 const PY = process.platform === 'win32' ? 'python' : 'python3';
@@ -77,8 +84,10 @@ const raw = (port, { method = 'GET', pathName, headers = {}, body = '' }) => new
 
 let chrome, ws, prof;
 try {
-  const np = spawnSync(process.execPath, [NEWPROJ, project, '--name', '发送测试', '--agent', 'claude'], { encoding: 'utf8' });
-  if (np.status !== 0) throw new Error('new_project failed: ' + np.stderr + np.stdout);
+  const np = NEWPROJ ? spawnSync(process.execPath, [NEWPROJ, project, '--name', '发送测试', '--agent', 'claude'], { encoding: 'utf8' })
+    : spawnSync(PY, ['-I', '-X', 'utf8', CUT, 'new', project, '发送测试', '--agent', 'claude', '--name', '发送测试'], { encoding: 'utf8' });
+  if (np.status !== 0) throw new Error('scaffold failed: ' + np.stderr + np.stdout);
+  if (!NEWPROJ) fs.writeFileSync(path.join(project, 'web', 'timeline.js'), 'window.T3_CONFIG = {fps:24, start:0, end:5};\n');   // cut.py new leaves a 1 s stage
   const meta = JSON.parse(fs.readFileSync(path.join(project, 'studio.json'), 'utf8'));
   check('the scaffold records the agent and a mailbox', meta.agent && meta.agent.peer === 'claude' && /^studio-[0-9a-f]{8}$/.test(meta.agent.mailbox), meta.agent);
 
@@ -121,7 +130,7 @@ try {
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); return; } if (m.method === 'Runtime.exceptionThrown') out.errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
   const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pend.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result.result.value; };
-  const key = async (k, c, vk) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: c, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: c, windowsVirtualKeyCode: vk }); };
+  const key = async (k, c, vk, mods = 0) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: c, windowsVirtualKeyCode: vk, modifiers: mods }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: c, windowsVirtualKeyCode: vk, modifiers: mods }); };
   const state = () => ev('return __studioTest.sendState()');
   const until = async (expr, ms = 20000) => { for (let t = 0; t < ms; t += 150) { if (await ev(`return !!(${expr})`).catch(() => false)) return true; await sleep(150); } return false; };
   let noteNo = 0;
@@ -166,7 +175,7 @@ try {
     let box = inbox('claude') || [];
     const sentList = await ev('return __studioTest.fixList()');
     check('sent to that session alone: from user, kind studio-notes', s.last && s.last.sent && s.last.addressed === 'session' && box.length === 1 && box[0].from_peer === 'user' && box[0].kind === 'studio-notes' && box[0].to_session === C1.session, box.map((m) => [m.from_peer, m.kind, m.to_session]));
-    check('the message carries the header and the exact list', box[0] && box[0].content.startsWith('【剪辑台批注】') && box[0].content.includes(sentList) && box[0].content.includes(project.split(path.sep).join('/')) && box[0].content.includes('收件人 Claude Code · 做片的会话'), box[0] && box[0].content.slice(0, 160));
+    check('the message carries the header and the exact list', box[0] && box[0].content.startsWith('【审片室批注】') && box[0].content.includes(sentList) && box[0].content.includes(project.split(path.sep).join('/')) && box[0].content.includes('收件人 Claude Code · 做片的会话'), box[0] && box[0].content.slice(0, 160));
     const filed = review(), fileText = filed.length ? fs.readFileSync(path.join(project, 'work', 'review', filed[0]), 'utf8') : '';
     check('the list is filed with its result', filed.length === 1 && fileText.includes(sentList) && /发送结果：已发给 Claude Code · 做片的会话/.test(fileText), filed);
     check('after a send the dialog shows the result alone', await ev(`return getComputedStyle(document.getElementById('dlg-body')).display === 'none' && getComputedStyle(document.getElementById('dlg-ok')).display === 'none' && getComputedStyle(document.getElementById('dlg-result')).display !== 'none'`), null);
@@ -312,13 +321,13 @@ try {
   check('a tab opened before the server restarted still sends: filed, left in the inbox, and the dialog says how the agent gets it', s.last.saved && s.last.sent && s.last.route === 'mailbox' && !s.last.listening && review().length === before + 1 && /已放进工程信箱/.test(s.result || '') && /看批注/.test(s.result || ''), [s.last, s.result]);
   await close();
   let chk = mail('check', '--app', 'Some Agent');
-  check('an agent told 「看批注」 gets the list with one command', chk.status === 0 && chk.stdout.includes(word2) && chk.stdout.includes('【剪辑台批注】'), chk.stdout.slice(0, 200));
+  check('an agent told 「看批注」 gets the list with one command', chk.status === 0 && chk.stdout.includes(word2) && chk.stdout.includes('【审片室批注】'), chk.stdout.slice(0, 200));
   const second = mail('check', '--app', 'Some Agent').stdout;
   check('the list is handed over once, and a later check names the list already taken', !second.includes(word2) && /没有新的批注/.test(second) && /最近一份已经被取走：work\/review\/.+_index\.md/.test(second), second.slice(0, 200));
 
   let w1 = waiter('Some Agent', '做片的对话'); await armed(w1);
   check('the page says who is waiting, before anything is sent', /Some Agent · 做片的对话 正在待命/.test(await ev('return await __studioTest.refreshWaiting()')), await ev(`return document.getElementById('agent-state').textContent`));
-  { // the same conversation waits again (it re-arms, or asks the client to look): the older wait hands over
+  {  // the same conversation waits again: the older wait hands over
     const again = waiter('Some Agent', '做片的对话'); await armed(again);
     const x = await Promise.race([w1.done, sleep(8000).then(() => 'timeout')]);
     const now = JSON.parse(mail('status', '--json').stdout).agents.filter((a) => a.waiting);
@@ -355,7 +364,7 @@ try {
   try { w1.proc.kill(); } catch { /* gone */ }
   check('no page errors', out.errors.length === 0, out.errors);
 
-  // ---- 11. `wait --open`: asking the client to look and waiting are one command, and the Studio outlives it
+
   {
     srv.proc.kill(); await sleep(700);
     const E2 = { ...ENV, STUDIO_BRIDGE_CLI: 'none' };
@@ -365,7 +374,7 @@ try {
     await sleep(600);
     const m = /studio: http:\/\/localhost:(\d+)\/ \(started for the client\)/.exec(o), port = m ? +m[1] : 0;
     const pingA = port ? JSON.parse((await raw(port, { pathName: '/api/ping', headers: { Host: `localhost:${port}` } })).body || '{}') : {};
-    check('wait --open starts the Studio for the client and says what they will see', !!port && pingA.studio && /preview of web\/index\.html: none/.test(o), o.slice(0, 400));
+    check('wait --open starts the Studio for the client and says what they will see', !!port && pingA.room === 'chiaki-video' && !pingA.studio && /preview of web\/index\.html: none/.test(o), o.slice(0, 400));
     c.kill(); await sleep(1200);
     const pingB = port ? await raw(port, { pathName: '/api/ping', headers: { Host: `localhost:${port}` } }) : { status: 0, body: '{}' };
     check('the Studio it started outlives the command', pingB.status === 200 && JSON.parse(pingB.body).pid === pingA.pid, [pingB.status, pingA.pid]);
@@ -428,6 +437,95 @@ try {
     const r3 = await post({ id: 'index', agent: 'inbox', list: listR, pics: [{ n: 1, f: 3, jpeg: 'A'.repeat(25 << 20) }] });
     check('a body over the cap is refused', r3.status === 413 || r3.status === 0, r3.status);
     s2.proc.kill();
+  }
+
+  // ---- 13. the marking tools: 画笔 P, 箭头 A, 矩形 R (and 椭圆 E), drawn with the mouse, in the colours of the rail;
+  //          撤销 and H; the fix list says what each is; the pictures sent carry each shape in its colour
+  {
+    const s3 = await startServer({ ...ENV, STUDIO_BRIDGE_CLI: 'none' }), base3 = `http://localhost:${s3.port}`;
+    const dirR = path.join(project, 'work', 'review');
+    await send('Page.navigate', { url: base3 + '/' });
+    await until('window.__studio && __studio.proj && window.__studioTest && __studioTest.cache().n');
+    await ev(`__studioTest.forget(); __studioTest.sendPics(true); __studioTest.clearNotes(); __studioTest.setAuto(false); return 1`);
+    const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    const rectOf = (sel) => ev(`const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x:r.left, y:r.top, w:r.width, h:r.height }`);
+    const click = async (sel) => { const r = await rectOf(sel); await mouse('mousePressed', r.x + r.w / 2, r.y + r.h / 2); await mouse('mouseReleased', r.x + r.w / 2, r.y + r.h / 2); await sleep(80); };
+    const drawOn = async (pts) => {
+      const b = await rectOf('#marks'), at = ([u, v]) => [b.x + b.w * u, b.y + b.h * v];
+      await mouse('mousePressed', ...at(pts[0]));
+      for (let i = 1; i < pts.length; i++) for (let k = 1; k <= 5; k++) await mouse('mouseMoved', ...at([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / 5, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / 5]));
+      await mouse('mouseReleased', ...at(pts[pts.length - 1])); await sleep(120);
+    };
+    const words = async (text) => { await send('Input.insertText', { text }); await key('Enter', 'Enter', 13); await sleep(150); };
+    const tool = (k, c, vk) => key(k, c, vk);
+    const YELLOW = '#ffe464', RED = '#ff7048', CYAN = '#47e7df', WHITE = '#ffffff';
+    const PEN = [[0.15, 0.30], [0.22, 0.20], [0.30, 0.18], [0.36, 0.26], [0.38, 0.36]], ARROW = [[0.30, 0.80], [0.50, 0.55]], RECT = [[0.60, 0.20], [0.85, 0.45]], OVAL = [[0.10, 0.60], [0.25, 0.85]];
+    await ev(`await __studioTest.seekAndWait(10); return 1`);
+    await tool('p', 'KeyP', 80); await click(`#tools .tint[data-color="${YELLOW}"]`);
+    check('P picks the pen and a click on a colour picks it', (await ev('return __studio.tool + " " + __studio.color')) === `pen ${YELLOW}`, await ev('return __studio.tool + " " + __studio.color'));
+    await drawOn(PEN); await words('这一笔的弧度再缓一点');
+    await tool('a', 'KeyA', 65); await click(`#tools .tint[data-color="${RED}"]`);
+    await drawOn(ARROW); await words('箭头指的地方加高光');
+    await ev(`await __studioTest.seekAndWait(20); return 1`);
+    await tool('r', 'KeyR', 82); await click(`#tools .tint[data-color="${CYAN}"]`);
+    await drawOn(RECT); await words('这块字太挤');
+    await tool('e', 'KeyE', 69); await click(`#tools .tint[data-color="${WHITE}"]`);
+    await drawOn(OVAL); await words('圈里再亮一点');
+    let nn = await ev('return __studioTest.notes()');
+    const near = (a, b, d = 0.012) => Math.abs(a - b) <= d;
+    const pen = nn.find((n) => n.kind === 'pen'), arrow = nn.find((n) => n.kind === 'arrow'), rect = nn.find((n) => n.kind === 'rect'), oval = nn.find((n) => !n.kind && n.x2 != null);
+    check('the stroke is stored as its points, in picture coordinates, with its bounds and colour', pen && pen.f === 10 && pen.color === YELLOW && pen.pts.length >= 5 && pen.pts.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)
+      && near(pen.x, 0.15) && near(pen.x2, 0.38) && near(pen.y, 0.18) && near(pen.y2, 0.36) && near(pen.pts[0][0], 0.15) && near(pen.pts[0][1], 0.30), pen);
+    check('the arrow is stored from where it starts to its head', arrow && arrow.f === 10 && arrow.color === RED && near(arrow.x, 0.30) && near(arrow.y, 0.80) && near(arrow.x2, 0.50) && near(arrow.y2, 0.55) && !arrow.pts, arrow);
+    check('the box is stored as two corners, the ellipse as before (no kind), each in its colour', rect && rect.f === 20 && rect.color === CYAN && near(rect.x, 0.60) && near(rect.y2, 0.45) && oval && oval.color === WHITE && near(oval.x2, 0.25), [rect, oval]);
+    await ev(`await __studioTest.seekAndWait(10); return 1`);
+    let mk = await ev('return __studioTest.marks()');
+    const strokeOf = (cls) => (mk.find((m) => m.cls === 'shape ' + cls) || {}).stroke;
+    check('on its frame each mark is drawn in its colour, with its number', mk.filter((m) => m.cls === 'pin').length === 2 && strokeOf('pen') === YELLOW && strokeOf('arrow') === RED && /^M[\d. ]+L[\d. ]+M/.test((mk.find((m) => m.cls === 'shape arrow') || {}).d || ''), mk.map((m) => m.cls + ':' + (m.stroke || m.fill)));
+    await ev(`await __studioTest.seekAndWait(20); return 1`);
+    mk = await ev('return __studioTest.marks()');
+    check('the box and the ellipse on theirs', mk.filter((m) => m.cls === 'pin').length === 2 && strokeOf('rect') === CYAN && (mk.find((m) => m.cls === 'ring') || {}).stroke === WHITE, mk.map((m) => m.cls + ':' + (m.stroke || m.fill)));
+    const list13 = await ev('return __studioTest.fixList()');
+    check('the fix list says what each mark is, where, and a colour other than the first', /\n#1 f10（0\.42 s(，[^）]*)?）笔迹 15–38%, 18–36%（明黄）：这一笔的弧度再缓一点\n/.test(list13) && /\n#2 f10（0\.42 s(，[^）]*)?）箭头 从 30%, 80% 指向 50%, 55%：箭头指的地方加高光\n/.test(list13)
+      && /\n#3 f20（0\.83 s(，[^）]*)?）框 60–85%, 20–45%（青绿）：这块字太挤\n/.test(list13) && /\n#4 f20（0\.83 s(，[^）]*)?）圈 10–25%, 60–85%（白色）：圈里再亮一点$/.test(list13), list13);
+    check('the notes column lists them with their small pictures, each shape in its colour', await ev(`const li=[...document.querySelectorAll('#notes li')]; return li.length === 4 && li.map((l) => l.querySelector('.thumb svg').dataset.kind).join() === 'pen,arrow,rect,ring' && li[0].querySelector('.thumb path').getAttribute('stroke') === '${YELLOW}'`), await ev(`return [...document.querySelectorAll('#notes li .thumb svg')].map((s) => s.dataset.kind + ':' + (s.firstElementChild && s.firstElementChild.getAttribute('stroke')))`));
+    await key('z', 'KeyZ', 90, 2); await sleep(150);
+    nn = await ev('return __studioTest.notes()');
+    check('Ctrl+Z takes back the last mark', nn.length === 3 && !nn.some((n) => n.color === WHITE), nn.map((n) => n.kind || 'ring'));
+    await tool('h', 'KeyH', 72); await sleep(80);
+    const hidden = await ev(`const m=document.getElementById('marks'); return m.classList.contains('ink-off') && getComputedStyle(m.firstElementChild || m).display === 'none'`);
+    await tool('h', 'KeyH', 72); await sleep(80);
+    check('H hides the marks and shows them again', hidden && !(await ev(`return document.getElementById('marks').classList.contains('ink-off')`)), hidden);
+    // a pen stroke with the mouse released where it was pressed is a point
+    await tool('p', 'KeyP', 80); await drawOn([[0.5, 0.5], [0.5005, 0.5005]]); await key('Escape', 'Escape', 27); await tool('v', 'KeyV', 86);
+    check('a press of the pen with no stroke, and Esc, leaves nothing', (await ev('return __studioTest.notes().length')) === 3, await ev('return __studioTest.notes().length'));
+    // the send: a picture a note, the shape drawn on it in its colour
+    const before13 = review();
+    s = await openDialog();
+    check('the dialog shows each note with its shape', (await ev(`return [...document.querySelectorAll('#dlg-cards .thumb svg')].map((s) => s.dataset.kind).join()`)) === 'pen,arrow,rect', await ev(`return [...document.querySelectorAll('#dlg-cards .thumb svg')].map((s) => s.dataset.kind).join()`));
+    await ev(`navigator.clipboard.writeText = async () => {}; document.execCommand = () => true; return 1`);   // the machine's clipboard stays as it is
+    await ev(`document.getElementById('dlg-ok').click()`); await until('__studioTest.sendState().done', 150000); s = await state();
+    const md13 = review().filter((n) => !before13.includes(n)), stem13 = md13.length === 1 ? md13[0].replace(/\.md$/, '') : '', dir13 = path.join(dirR, stem13);
+    const names13 = stem13 && fs.existsSync(dir13) ? fs.readdirSync(dir13).sort() : [];
+    const text13 = stem13 ? fs.readFileSync(path.join(dirR, md13[0]), 'utf8') : '';
+    check('the send carries a picture for each of the three, and the list it files names the shapes', s.last && s.last.pics === 3 && names13.join() === 'n01_f000010.jpg,n02_f000010.jpg,n03_f000020.jpg' && /笔迹 15–38%, 18–36%（明黄）/.test(text13) && /箭头 从 30%, 80% 指向 50%, 55%/.test(text13) && /框 60–85%, 20–45%（青绿）/.test(text13) && /点、圈、框、箭头或笔迹/.test(text13), [s.last && s.last.pics, names13, text13.slice(-600)]);
+    // the pixels: decoded whole by ffmpeg; on each shape, the pixel nearest its colour within 3 px; off it, the page (black)
+    const FFM = (await import('../_paths.mjs')).findFfmpeg();
+    const rgbOf = (file) => { const r = spawnSync(FFM, ['-hide_banner', '-loglevel', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 16 << 20 }); return r.stdout && r.stdout.length === 1280 * 720 * 3 ? r.stdout : null; };
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const nearest = (buf, u, v, want) => { let best = 1e9; const cx = Math.round(u * 1279), cy = Math.round(v * 719); for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) { if (x < 0 || y < 0 || x > 1279 || y > 719) continue; const i = (y * 1280 + x) * 3, d = Math.hypot(buf[i] - want[0], buf[i + 1] - want[1], buf[i + 2] - want[2]); if (d < best) best = d; } return Math.round(best); };
+    const px = names13.map((n) => rgbOf(path.join(dir13, n)));
+    const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    const onShape = px.length === 3 && px.every(Boolean) ? {
+      pen: [nearest(px[0], ...pen.pts[Math.floor(pen.pts.length / 2)], hex(YELLOW)), nearest(px[0], ...lerp(PEN[1], PEN[2], 0.5), hex(YELLOW))],
+      arrow: [nearest(px[1], ...lerp(ARROW[0], ARROW[1], 0.5), hex(RED)), nearest(px[1], ...lerp(ARROW[0], ARROW[1], 0.85), hex(RED))],
+      rect: [nearest(px[2], 0.725, 0.20, hex(CYAN)), nearest(px[2], 0.85, 0.325, hex(CYAN)), nearest(px[2], 0.725, 0.45, hex(CYAN))],
+      off: [nearest(px[0], 0.70, 0.70, hex(YELLOW)), nearest(px[1], 0.70, 0.20, hex(RED)), nearest(px[2], 0.725, 0.325, hex(CYAN))],
+    } : null;
+    check('each picture carries its shape in its colour (pen, arrow, box), and the frame elsewhere does not', onShape && [...onShape.pen, ...onShape.arrow, ...onShape.rect].every((d) => d <= 60) && onShape.off.every((d) => d > 150), onShape);
+    if (opt('--pics', '')) { fs.mkdirSync(opt('--pics', ''), { recursive: true }); names13.forEach((n) => fs.copyFileSync(path.join(dir13, n), path.join(opt('--pics', ''), 'shapes_' + n))); }
+    await close();
+    s3.proc.kill();
   }
 } catch (e) { out.fatal = String((e && e.stack) || e); code = 1; }
 

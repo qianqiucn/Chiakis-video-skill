@@ -6,7 +6,6 @@
  *
  * Compatibility:
  *   - Plain <script> (no ES import/export); resolves THREE lazily from window.THREE (chiaki) or
- *     window.THREE3.THREE (quickcut lib/three_boot.mjs).
  *   - Exposes window.T3.three.relief3d (no collision with chiaki T3.three.relief or T3.three.loadGLB).
  *   - Pure function of frame index / t: zero Math.random, Date.now, performance.now, THREE.Clock,
  *     or stateful RNG across frames. Every renderFrame() clears accumulation targets before drawing,

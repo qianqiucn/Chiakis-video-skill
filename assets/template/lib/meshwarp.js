@@ -7,7 +7,7 @@
  *   // in render(t): displacement in px for every grid point (u,v ∈ 0..1 over the image)
  *   tail.render(T3.meshwarp.sway({ t, root: [0.15, 0.2], dir: [0.3, 1], amp: 22, speed: 0.45, lag: 0.9 }));
  *   // or any function: tail.render((u, v) => [dx, dy])
- * T3.meshwarp.sway is a generic sway for soft parts: tails, ribbons, cloth, a strap. Her hair and veil take the approved
+ * T3.meshwarp.sway is a generic sway for soft parts: tails, ribbons, cloth, a strap.
  * rooted travelling wave instead, motion-library `her.wave` (T3.her.wave with T3.her.warp2, lib/motion/her2d.js, which
  * draws through this file: load it whenever a page warps her hair or veil).
  *
@@ -29,22 +29,12 @@
     const b = (dy1 * sy2 - dy2 * sy1) / det, d = (dy2 * sx1 - dy1 * sx2) / det;
     return [a, b, c, d, d0[0] - a * s0[0] - c * s0[1], d0[1] - b * s0[0] - d * s0[1]];
   }
-  function grow(p, cx, cy, bx, by) { const vx = p[0] - cx, vy = p[1] - cy, l = Math.hypot(vx, vy) || 1; return [p[0] + vx / l * bx, p[1] + vy / l * (by == null ? bx : by)]; }
+  function grow(p, cx, cy, by) { const vx = p[0] - cx, vy = p[1] - cy, l = Math.hypot(vx, vy) || 1; return [p[0] + vx / l * by, p[1] + vy / l * by]; }
 
   T3.meshwarp = function (layer, o) {
-    const raw = o || {};
-    const rs = (window.T3 && T3.RS) || 1;
-    o = Object.assign({
-      x: 0, y: 0,
-      width: (rs !== 1 && raw.canvas && raw.width == null) ? Math.max(1, Math.round(raw.canvas.width / rs)) : 1920,
-      height: (rs !== 1 && raw.canvas && raw.height == null) ? Math.max(1, Math.round(raw.canvas.height / rs)) : 1080,
-      cols: 12, rows: 12, seam: 1.2
-    }, raw);
+    o = Object.assign({ x: 0, y: 0, width: 1920, height: 1080, cols: 12, rows: 12, seam: 1.2 }, o || {});
     const cv = o.canvas || T3.el('canvas', { position: 'absolute', left: o.x + 'px', top: o.y + 'px', width: o.width + 'px', height: o.height + 'px' }, layer);
-    if (!o.canvas) {
-      if (rs === 1) { cv.width = o.width; cv.height = o.height; }
-      else { cv.width = Math.max(1, Math.round(o.width * rs)); cv.height = Math.max(1, Math.round(o.height * rs)); }
-    }
+    if (!o.canvas) { cv.width = o.width; cv.height = o.height; }
     const ctx = cv.getContext('2d');
     let img = o.img || null, last = null, asked = false;   // `asked`: render() was called before the image loaded
     if (!img) { img = new Image(); img.onload = () => { if (asked) draw(last); }; img.src = o.src; }
@@ -56,18 +46,16 @@
       ctx.clearRect(0, 0, cv.width, cv.height);
       if (!ready()) return;
       const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;   // image fills the canvas box
-      const sx = rs === 1 ? 1 : cv.width / o.width, sy = rs === 1 ? 1 : cv.height / o.height;
-      const seamX = o.seam * sx, seamY = o.seam * sy;
       const C = o.cols, R = o.rows, P = [];
       for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) {
         const u = i / C, v = j / R, dd = fn ? fn(u, v) : [0, 0];
-        P.push({ s: [u * iw, v * ih], d: [u * cv.width + dd[0] * sx, v * cv.height + dd[1] * sy] });
+        P.push({ s: [u * iw, v * ih], d: [u * cv.width + dd[0], v * cv.height + dd[1]] });
       }
       const at = (i, j) => P[j * (C + 1) + i];
       const tri = (A, B, Cc) => {
         const m = affine(A.s, B.s, Cc.s, A.d, B.d, Cc.d);
         const cx = (A.d[0] + B.d[0] + Cc.d[0]) / 3, cy = (A.d[1] + B.d[1] + Cc.d[1]) / 3;
-        const a = grow(A.d, cx, cy, seamX, seamY), b = grow(B.d, cx, cy, seamX, seamY), c = grow(Cc.d, cx, cy, seamX, seamY);
+        const a = grow(A.d, cx, cy, o.seam), b = grow(B.d, cx, cy, o.seam), c = grow(Cc.d, cx, cy, o.seam);
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); ctx.clip();

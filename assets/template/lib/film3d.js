@@ -449,11 +449,35 @@
   }
 
   // ---- Generic GLTF/GLB normalization & cached loader (zero film-specific manifests) ----
+  // A skinning-safe deep clone (the logic of three's SkeletonUtils.clone): Object3D.clone(true) copies the bones, but each
+  // cloned SkinnedMesh stays bound to the ORIGINAL skeleton, so posing the clone's bones moved nothing (a rigged hand could
+  // only be posed as rigid parts). Here every cloned SkinnedMesh is re-bound to the cloned bones.
+  // a glb's animation clips by its loaded scene (not in userData: Object3D.clone deep-copies userData through JSON)
+  const gltfAnims = new WeakMap();
+  function cloneSkinned(source) {
+    const srcOf = new Map(), cloneOf = new Map();
+    const copy = source.clone(true);
+    (function walk(a, b) {
+      srcOf.set(b, a); cloneOf.set(a, b);
+      for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]);
+    })(source, copy);
+    copy.traverse((node) => {
+      if (!node.isSkinnedMesh) return;
+      const src = srcOf.get(node);
+      const sk = src.skeleton.clone();
+      sk.bones = src.skeleton.bones.map((bone) => cloneOf.get(bone));
+      node.bindMatrix.copy(src.bindMatrix);
+      node.bind(sk, node.bindMatrix);
+      node.frustumCulled = false;            // skinned bounds follow the bind pose, not the posed fingers
+    });
+    return copy;
+  }
+
   function normalizeModel(baseScene, opts) {
     if (!baseScene) return null;
     const THREE = getTHREE();
     const o = opts || {};
-    const clone = o.clone === false ? baseScene : baseScene.clone(true);
+    const clone = o.clone === false ? baseScene : cloneSkinned(baseScene);
     clone.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.castShadow = o.castShadow !== false;
@@ -503,6 +527,13 @@
     wrapper.scale.setScalar(sc);
     wrapper.userData.rawSize = [sz.x, sz.y, sz.z];
     wrapper.userData.appliedScale = sc;
+    // the file's animation clips (e.g. a posed hand's finger taps), for a THREE.AnimationMixer on wrapper; drive it as a
+    // pure function of time: mixer.setTime(t) every subframe, never mixer.update(dt)
+    wrapper.userData.animations = gltfAnims.get(baseScene) || [];
+    // bones by name, for posing joint by joint (bones['index_02_r'].rotation.x = ...)
+    const bones = {};
+    clone.traverse((obj) => { if (obj.isBone && obj.name) bones[obj.name] = obj; });
+    wrapper.userData.bones = bones;
     return wrapper;
   }
 
@@ -518,6 +549,7 @@
         loader.load(
           url,
           (gltf) => {
+            gltfAnims.set(gltf.scene, gltf.animations || []);
             modelCache[url] = gltf.scene;
             resolve(gltf.scene);
           },
@@ -1177,6 +1209,26 @@
       const dofOffU = hash01(frameSeed, 37);
       const dofOffV = hash01(frameSeed, 59);
 
+// Zero-mean sample sets: a finite R2 set has a non-zero centroid, which shifts the
+      // blurred image by centroid x CoC (1.7 px at N 48 vs 96 on a 30 px CoC) and the time blur
+      // by up to 0.5 / N of the shutter. Subtracting each set's mean keeps every N centred on
+      // the pinhole image and on the frame time, so N vs 2N differ only by sampling noise.
+      let dofMX = 0, dofMY = 0, aaMX = 0, aaMY = 0, dtMean = 0;
+      if (subframes > 1) {
+        for (let s = 0; s < subframes; s++) {
+          if (dof) {
+            const kD = permDOF[s] + 1;
+            const d = concentricDisk((dofOffU + kD * R2_A1) % 1, (dofOffV + kD * R2_A2) % 1);
+            dofMX += d[0]; dofMY += d[1];
+          }
+          const kA = permAA[s] + 1;
+          aaMX += ((aaOffX + kA * R2_A1) % 1) - 0.5;
+          aaMY += ((aaOffY + kA * R2_A2) % 1) - 0.5;
+          dtMean += ((permT[s] + hash01(frameSeed * 31 + s, 71)) / subframes - 0.5) * shutter;
+        }
+        dofMX /= subframes; dofMY /= subframes; aaMX /= subframes; aaMY /= subframes; dtMean /= subframes;
+      }
+
       let readAcc = p.accA;
       let writeAcc = p.accB;
 
@@ -1185,7 +1237,7 @@
         if (subframes > 1) {
           const stratum = permT[s];
           const uT = hash01(frameSeed * 31 + s, 71);
-          dtSub = ((stratum + uT) / subframes - 0.5) * shutter;
+          dtSub = ((stratum + uT) / subframes - 0.5) * shutter - dtMean;
         }
         const rawSubFrame = baseFrame + dtSub;
         const subFrame = range ? clampSubframe(rawSubFrame, range[0], range[1]) : rawSubFrame;
@@ -1208,7 +1260,8 @@
           const kD = permDOF[s] + 1;
           const u1 = (dofOffU + kD * R2_A1) % 1;
           const u2 = (dofOffV + kD * R2_A2) % 1;
-          const [dx, dy] = concentricDisk(u1, u2);
+          const [dx0, dy0] = concentricDisk(u1, u2);
+          const dx = dx0 - dofMX, dy = dy0 - dofMY;
           camera.up.copy(p.tmpUp);
           camera.position.copy(p.tmpBasePos)
             .addScaledVector(p.tmpRight, dx * dof.aperture)
@@ -1219,8 +1272,8 @@
         // Decorrelated R2 subpixel AA jitter
         if (subframes > 1) {
           const kA = permAA[s] + 1;
-          const jx = ((aaOffX + kA * R2_A1) % 1) - 0.5;
-          const jy = ((aaOffY + kA * R2_A2) % 1) - 0.5;
+          const jx = ((aaOffX + kA * R2_A1) % 1) - 0.5 - aaMX;
+          const jy = ((aaOffY + kA * R2_A2) % 1) - 0.5 - aaMY;
           camera.setViewOffset(W, H, jx, jy, W, H);
         }
         camera.updateMatrixWorld(true);
@@ -1320,6 +1373,7 @@
     getClay,
     vignette: applyVignette,
     normalizeModel,
+    cloneSkinned,
     loadModel,
     stats: getStats,
     resetStats,

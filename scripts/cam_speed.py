@@ -97,23 +97,14 @@ def _configure_stdio() -> None:
 
 
 # --- BEGIN FFMPEG LOOKUP ---
-def find_ffmpeg() -> str:
-    for env in ("CHIAKI_FFMPEG", "FFMPEG_PATH", "QCRV_FFMPEG"):
-        p = os.environ.get(env)
-        if p and os.path.exists(p):
-            return p
-    w = shutil.which("ffmpeg")
-    if w:
-        return w
-    try:
-        import imageio_ffmpeg
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
 
-        p = imageio_ffmpeg.get_ffmpeg_exe()
-        if p and os.path.exists(p):
-            return p
-    except Exception:
-        pass
-    raise FileNotFoundError("ffmpeg not found (set CHIAKI_FFMPEG / FFMPEG_PATH, install imageio-ffmpeg, or add ffmpeg to PATH)")
+
+def find_ffmpeg() -> str:
+    return _paths.ffmpeg()
+
+
 # --- END FFMPEG LOOKUP ---
 
 
@@ -1611,7 +1602,7 @@ def print_report(res: dict, show_frames: bool = False) -> None:
         print(f"  Cuts measurable:        {sm['n_cuts_measurable']}/{sm['n_cuts_total']} (pre>=6: {sm['pre_cut_moving_ge6_count']}, pre>=20: {sm['pre_cut_fast_ge20_count']})")
         print(f"  Cuts >=20 both sides:   {sm['fast_to_fast_count']}/{sm['n_cuts_measurable']} ({ff_pct}; same-dir {sm['fast_to_fast_same_dir_count']}/{sm['fast_to_fast_count']})   [ref: Yi >= 33% (34-39%)]")
         print(f"  Cut speed ratio (B/A):  both-mov {_med_str(br, '.2f')} | fast->fast {_med_str(ffr, '.2f')}   [ref: calm 0.42-3.6 med 1.14; Yi 0.6-2.0 med 1.28]")
-        print(f"  Cut direction angle:    {_med_str(ang_s, '.1f')} deg (same-dir {sm['both_moving_same_dir_count']}/{sm['both_moving_count']} both-mov)   [ref: calm 15-30 deg; Yi <=45 deg 15/22]")
+        print(f"  Cut direction angle:    {_med_str(ang_s, '.1f')} deg (same-dir {sm['both_moving_same_dir_count']}/{sm['both_moving_count']} both-mov)   [ref: calm 15-30 deg]")
         print(f"  Still-to-rush (<6->20): {sm['still_to_rush_count']}/{sm['n_cuts_measurable']}   [ref: planned accents only; Yi 12/64]")
         print(f"  Braking cuts (20-><6):  {sm['braking_count']}/{sm['n_cuts_measurable']}   [ref: calm 0/12; Yi 1-2/64]")
         print(f"  Weak restarts (<6->6-20): {sm['weak_restart_count']}/{sm['n_cuts_measurable']} | Mid->Mid: {sm['mid_to_mid_count']} | Still->Still: {sm['still_to_still_count']}")

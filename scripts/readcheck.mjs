@@ -4,7 +4,7 @@
 // at >= --opacity continuously for at least max(min, CJK/zh + otherNonSpace/other + pad) seconds.
 //
 // Usage (always run through scripts/run_queue.py web):
-//   python -X utf8 scripts/run_queue.py web --lane agy -- node scripts/readcheck.mjs <page.html>
+//   python -I scripts/run_queue.py web --lane agy -- node scripts/readcheck.mjs <page.html>
 //     [--from s] [--to s] [--zh 4.5] [--other 15] [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 13] [--json out.json]
 //
 // Exemptions:
@@ -18,7 +18,7 @@
 //   2 = no readable/listed text blocks found at all (never a silent pass)
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage } from './_cdp.mjs';
+import { openPage } from './_cdp_readcheck.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
@@ -72,7 +72,7 @@ export function neededSeconds(text) {
 
 // Installed once inside the page; collects all visible DOM & canvas text blocks per frame in chunks.
 function installPageCollector() {
-  if (window.__cvReadCheck) return;
+  if (window.__qcrvReadCheck) return;
   const EPS = 0.5;
   const SKIP_IDS = new Set(['qcrv-label', 't3-bl', 't3-bn']);
 
@@ -384,10 +384,10 @@ function installPageCollector() {
     return out;
   }
 
-  window.__cvReadCheck = {
+  window.__qcrvReadCheck = {
     stepRange(f0, f1, fps, opMin) {
       const T = window.T3 || (typeof T3 !== 'undefined' ? T3 : null);
-      const seek = (t) => (window.__cv ? window.__cv.seek(t) : T.seek(t));
+      const seek = (t) => (window.__qcrv ? window.__qcrv.seek(t) : T.seek(t));
       const frames = [];
       for (let f = f0; f <= f1; f++) {
         seek((f + 0.5) / fps);
@@ -419,7 +419,7 @@ try {
   const CHUNK = 120;
   for (let a = F0; a <= F1; a += CHUNK) {
     const b = Math.min(F1, a + CHUNK - 1);
-    const batch = await pg.evaluate(`window.__cvReadCheck.stepRange(${a}, ${b}, ${fps}, ${opacityMin})`, 60000);
+    const batch = await pg.evaluate(`window.__qcrvReadCheck.stepRange(${a}, ${b}, ${fps}, ${opacityMin})`, 60000);
     for (const { f, items } of batch || []) {
       for (const it of items) {
         let list = byId.get(it.id);

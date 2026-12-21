@@ -1,4 +1,4 @@
-/* lib/motion/timing.js — approved timing mechanisms as pure frame functions (motion library, release R2)
+/*
  *
  * Library ids: time.twos, time.relief, fx.shake, trans.tail
  *   Index: references/motion-library.md (the entries' «Timing (here)» numbers are this file's defaults).
@@ -7,7 +7,6 @@
  * calls, no clock, no Math.random (the shake's jitter is engine.js's hash T3.rand). Load after engine.js; nothing else
  * is needed at load. T3.decay (lib/choreo.js) is optional and looked up only when T3.tail is given a { v0, h } tail:
  * without choreo.js that call throws T3MotionError.
- * These are approved shapes kept as they are, per-frame tables and steps included (motion-library: approved code is
  * lifted, never re-curved); a segment that calls them is not hand-rolling eases.
  *
  * API (frozen in the library plan; extras marked +):
@@ -21,7 +20,7 @@
  *       `reach` frames after a step's start becomes the next step, so with the default reach = n + 1 a one-frame
  *       leftover before an anchor is held by the step before it.
  *       + reach (>= n): reach = n cuts the step before an anchor short instead (a one-frame step).
- *       Only for a PV remake whose original steps (style-grammar §6e); not for shots of ours.
+ *        not for shots of ours.
  *   T3.relX(s, n) → fractional frame index 0 … n − 1
  *       time.relief: undoes Blender's SINE ease of a relief sequence, (n − 1)·acos(1 − 2s)/π with s clamped to
  *       [0, 1], so a camera keyed sine in Blender plays at constant speed through T3.sequence (blend floor and
@@ -41,7 +40,6 @@
  *       kind = { v0, h }: a smooth tail v0·2^(−(f − fCut)/h) after the cut via T3.decay (lib/choreo.js), 0 before.
  *   + T3.tail.tables → { afterimage: [...], afterglow: [...] } (frozen copies of the two tables).
  *
- * Sources (read only; proven equal in assets/examples/motion/test_timing.mjs, max abs diff <= 1e-9):
  *   twos: MV house stepped-clock reference (step) and web\segments\K_drop3.js:192-195 (stepN, stepF,
  *     K1_HOLD: the Drop 3 hold clock); landing anchors and reach n + 1 (its "nx − f <= 3"): house
  *     house multi-anchor stepped clock (STEPS4, stepOf).
@@ -50,9 +48,6 @@
  *   shake: house hit-shake formula (the drop shake, amp 30, 7 f).
  *   tail: house house carry-over tail formula (afterimage) and intro_gpt_handoff.js:10, 22
  *     (afterglow).
- * Approval: time.twos grade A for the MV's stepped Drop 3 (client, 2026-11-14; style-grammar §6e), the landing
- *   re-anchoring B (house sample, never singled out). time.relief, fx.shake, trans.tail grade B: inside house and the
- *   house reference (house checkpoint f4750-4764 for the tails), never named on their own.
  */
 (function () {
   'use strict';

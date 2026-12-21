@@ -1,7 +1,6 @@
 /* card3d.js — Display-space 2D cutout cards inside Three.js r187 Route A 3D sets.
  *
- * Shared plain <script> (NOT an ES module) usable by BOTH ESM three_boot.mjs (window.THREE3.THREE)
- * and Chiaki's-video-skill (classic global window.THREE). Attaches to window.T3.three.card3d.
+ * Attaches to window.T3.three.card3d.
  *
  * Page equivalent of Blender asset_lib.py (emissive_card + contact_shadow) for the Route A chain
  * (16x Halton linear HDR accumulation + AgX tone mapping + PMREM HDRI + PCF shadows + GTAO +
@@ -257,8 +256,8 @@
       vec4 texel = texture2D(uMap, vUv);
       if (texel.a <= 0.0005) discard;
       vec3 mul = mix(vec3(1.0), uTint, uTintStrength) * uBrightness;
-      vec3 col = clamp(texel.rgb * mul, 0.0, 1.0);
-      gl_FragColor = vec4(col * texel.a, texel.a);
+      vec3 col = clamp(texel.rgb * mul, 0.0, texel.a); // texel is premultiplied (uMap.premultiplyAlpha)
+      gl_FragColor = vec4(col, texel.a);
     }
   `;
 
@@ -570,7 +569,7 @@
       tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
+      tex.generateMipmaps = false; tex.premultiplyAlpha = true; // filtered premultiplied: no dark rim at soft edges
       tex.colorSpace = THREE.NoColorSpace; // raw display sRGB bytes, zero GPU round-trip
       tex.needsUpdate = true;
       disposables.push(tex);

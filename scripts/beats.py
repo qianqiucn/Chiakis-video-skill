@@ -1,13 +1,12 @@
 """Beat / accent map for cut timing — standard library only (no numpy).
 
-Claude can't hear music, so this turns the track into numbers: tempo, a beat grid, and
+An agent can't hear music, so this turns the track into numbers: tempo, a beat grid, and
 the strongest onsets (drops, hits) as seconds AND 24 fps frame numbers, so cuts, flashes
 and title slams can be put on the beat.
 
 Usage:
-  python -X utf8 beats.py <audio-or-video> [--from 0] [--to 0] [--fps 24] [--ffmpeg PATH] [--top 40] [--bpm N] [--json PATH]
-Prints the report to stdout only; with --json PATH it also writes the same data to that file. --bpm N forces the
-tempo (skips detection), for when the accents' spacing disagrees with the estimate.
+  python -I beats.py <audio-or-video> [--from 0] [--to 0] [--fps 24] [--ffmpeg PATH] [--top 40]
+Prints a report; also writes <input>.beats.json next to nothing (stdout only) unless --json PATH.
 
 Method: decode mono 11025 Hz via ffmpeg -> RMS energy per 512-sample hop (~46 ms) ->
 onset strength = positive energy rise (log-compressed) -> tempo by autocorrelation over
@@ -20,24 +19,12 @@ SR, HOP = 11025, 512
 sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to GBK and garble "≈"
 
 
-def find_ffmpeg(explicit=""):
-    if explicit and os.path.exists(explicit):
-        return explicit
-    for env in ("CHIAKI_FFMPEG", "FFMPEG_PATH", "QCRV_FFMPEG"):
-        v = os.environ.get(env)
-        if v and os.path.exists(v):
-            return v
-    w = shutil.which("ffmpeg")
-    if w:
-        return w
-    try:
-        import imageio_ffmpeg
-        p = imageio_ffmpeg.get_ffmpeg_exe()
-        if p and os.path.exists(p):
-            return p
-    except Exception:
-        pass
-    sys.exit("ffmpeg not found: install ffmpeg on PATH or `pip install imageio-ffmpeg`, or set CHIAKI_FFMPEG")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
+
+
+def find_ffmpeg(explicit):
+    return _paths.ffmpeg(explicit)
 
 
 def decode(ff, src, t0, t1):

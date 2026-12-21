@@ -1,4 +1,4 @@
-"""cutout.py — flagship MIT-licensed high-resolution foreground & anime cutout for Chiaki's-video-skill.
+"""cutout.py — flagship MIT-licensed high-resolution foreground & anime cutout.
 
 Empirically verified on 2K anime & botanical/prop plates (~0.8-1.0 s/image on RTX GPU FP16):
   - `hr` (default): `ZhengPeng7/BiRefNet_HR` (MIT, native 2048x2048).
@@ -21,6 +21,8 @@ import os
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import _paths; _paths.get("hf_home") and os.environ.setdefault("HF_HOME", _paths.get("hf_home"))
 
 for _s in (sys.stdout, sys.stderr):
     try:

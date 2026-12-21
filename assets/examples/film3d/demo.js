@@ -1,6 +1,6 @@
 // motion-sheet: inline
 // motion: cam.orbit-crane, cam.insert-push, move.arrive, move.settle, move.drift
-/* motion sheet · film3d_demo (3d/edit) · curve family: style-grammar §6b, product/calm · beat: none (48 f showcase & flicker testbed)
+/*
 | moment | element | frames (start / length) | id | ease | stagger / settle | departure and reason |
 |---|---|---|---|---|---|---|
 | orbit push | perspective camera | -8 / 63 (visible 0..47) | cam.orbit-crane, cam.insert-push | T3.EZ.sine | padded 8 f each side so cut opens and exits moving | S-curve orbital dolly keeps focal plane at z=-0.2 across 48 f |

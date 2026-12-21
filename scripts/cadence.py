@@ -1,6 +1,6 @@
 """Measure limited-animation cadence: update rhythm, layer jumps, subject drift.
 
-Run with python -X utf8; needs numpy, cv2, ffmpeg (on PATH or imageio-ffmpeg).
+Run with python -I; needs numpy, cv2, ffmpeg (see _paths.py).
   cadence.py VIDEO START_S DUR_S [--track BOX]... [--subject BOX]... [options]
              [--ref VIDEO START_S DUR_S [--ref-track BOX]... [--ref-subject BOX]...]
 BOX = X,Y,W,H[:FEATURE]: top-left and size as fractions 0-1, cut from the clip's
@@ -294,15 +294,8 @@ def main():
     strips = [] if opts.strips.lower() == "none" else [fractions(s.replace("-", ",")) for s in opts.strips.split(",")]
     if any(a >= b for a, b in strips) or opts.exclude[0] >= opts.exclude[1] or (opts.ref_track or opts.ref_subject) and not opts.ref:
         parser.error("--strips/--exclude bounds must increase; --ref-track/--ref-subject need --ref")
-    ffmpeg = os.environ.get("CHIAKI_FFMPEG") or shutil.which("ffmpeg")
-    if not ffmpeg:
-        try:
-            import imageio_ffmpeg
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:
-            ffmpeg = None
-    if not ffmpeg:
-        raise FileNotFoundError("ffmpeg not found (install ffmpeg on PATH or `pip install imageio-ffmpeg`, or set CHIAKI_FFMPEG)")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _paths
+    ffmpeg = _paths.ffmpeg()
     clips = [(opts.video, opts.start_s, opts.dur_s, opts.track, opts.subject)] + (
         [(opts.ref[0], float(opts.ref[1]), float(opts.ref[2]), opts.ref_track, opts.ref_subject)] if opts.ref else [])
     results = [measure(ffmpeg, *clip, strips, opts) for clip in clips]

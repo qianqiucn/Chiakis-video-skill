@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // T3 Studio's frame renderer: draws frames of one page into the Studio's frame cache, one JPEG a frame, in the order
 // asked, so the Studio can show each frame the moment it lands and play whatever is already there.
-//   node scripts/studio/render_frames.mjs <page.html> <cache dir> --frames "120-300,0-119" [--fps 24] [--base 0]
+//   node render_frames.mjs <page.html> <cache dir> --frames "120-300,0-119" [--fps 24] [--base 0]
 //        [--scale 0.6667] [--quality 84] [--workers 2] [--frame-timeout 60] [--stop-on-stdin]
 // The Studio's server starts it (POST /api/render), through scripts/run_queue.py web when that is there: it starts
-// headless Chrome. By hand it works the same way.
+// headless Chrome. By hand it works the same way. It drives Chrome with _cdp_frames.mjs beside it, not the skill's
+// scripts/_cdp.mjs (see that file's header).
 //   <cache dir>/f000123.jpg   frame 123 of the page, counted from the page's first frame; --base is the page's first
 //                             frame on the engine's clock (round(T3_CONFIG.start * fps)), so the page is sought to
 //                             (base + frame + 0.5) / fps, the middle of the frame, as render_fast.mjs does
@@ -21,7 +22,7 @@
 // Exit 0 = done or stopped; 2 = done, and the page threw on some frames; 1 = could not finish.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage, parseFrames, workerCount, sleep } from '../_cdp.mjs';
+import { openPage, parseFrames, workerCount, sleep } from './_cdp_frames.mjs';   // the Studio's own copy: see its header
 
 const argv = process.argv.slice(2);
 const flagsWithValue = new Set(['--frames', '--fps', '--base', '--scale', '--quality', '--workers', '--frame-timeout']);
@@ -30,7 +31,7 @@ for (let i = 0; i < argv.length; i++) { if (flagsWithValue.has(argv[i])) i++; el
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
 const [page, dir] = pos;
 if (!page || !dir || !opt('--frames', '')) {
-  console.log('usage: node scripts/studio/render_frames.mjs <page.html> <cache dir> --frames "120-300,0-119" [--fps 24] [--base 0] [--scale 0.6667] [--quality 84] [--workers 2] [--stop-on-stdin]');
+  console.log('usage: node render_frames.mjs <page.html> <cache dir> --frames "120-300,0-119" [--fps 24] [--base 0] [--scale 0.6667] [--quality 84] [--workers 2] [--stop-on-stdin]');
   process.exit(1);
 }
 const fps = +opt('--fps', 24), base = Math.round(+opt('--base', 0)), scale = +opt('--scale', 0.6667);

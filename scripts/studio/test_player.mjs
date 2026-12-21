@@ -1,6 +1,6 @@
 // Player test: smoothness and frame mapping of rendered frames, and what the page alone can do, in a real Chrome
 // driven over the DevTools protocol.
-//   node scripts/studio/test_player.mjs [--url http://localhost:4173/?p=fixture] [--spots 120,720,1300] [--secs 20] [--live-secs 8] [--json out.json]
+//   node test_player.mjs [--url http://localhost:4173/?p=linjiexian] [--spots 120,720,1300] [--secs 20] [--live-secs 8] [--json out.json]
 // Run through scripts/run_queue.py web (it starts a Chrome). The studio server must be running, on a film that has a
 // preview video: the Studio unpacks it into its frame cache, and this test plays the cache.
 // Pass lines: at every spot the frames come from the cache, at most 1 % of them skipped between the first and the last
@@ -13,17 +13,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CHROME } from '../_cdp.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const URL0 = opt('--url', 'http://localhost:4173/');
 const SPOTS = opt('--spots', '120,720,1300').split(',').map(Number);
 const SECS = +opt('--secs', 20), LIVE = +opt('--live-secs', 0);
+import { CHROME } from '../_paths.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));
-const proc = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
+// --disable-audio-output: a fake sound output that keeps real time, so the test measures the Studio and not this machine's
+// sound card.
+const proc = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
   `--user-data-dir=${prof}`, '--remote-debugging-port=0', '--window-size=1600,1000', 'about:blank'], { stdio: 'ignore' });
 let port = 0;
 for (let i = 0; i < 150 && !port; i++) { try { port = +fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {} if (!port) await sleep(100); }
