@@ -7,7 +7,7 @@ timelapses), automatically cached, prepared (`prep_texture.py` / FFmpeg `T3.sequ
 and credited in `<project>/work/media_used.json`.
 
 Zero-API-key providers (work immediately out of the box):
-  - bundled    : 9 built-in CC0 2K/4K grain, dust, paper & washi overlays (`assets/textures/`)
+  - bundled    : your own textures in `~/.chiaki-video/library/textures/`, if you put any there
   - ambientcg  : 2,000+ CC0 2K tactile textures & surface imperfections (ambientCG API v2)
   - polyhaven  : 870+ CC0 2K tactile textures (Poly Haven API, single-file direct download)
   - archive    : CC0 / Public Domain / Free Stock MP4 footage on Internet Archive (`stock_footage`)
@@ -18,7 +18,7 @@ Optional free-key pro stock providers (30-second free signup for massive 4K over
   - pexels     : Pexels Video & Photo API (`PEXELS_API_KEY` — light leaks, ink, smoke, bokeh, city)
   - pixabay    : Pixabay Video & Photo API (`PIXABAY_API_KEY` — black-bg VFX overlays & footage)
 
-Cache dir: `~/.cache/chiaki-video/media` (override with `CHIAKI_MEDIA_CACHE`).
+Cache dir: `~/.chiaki-video/media` (override with `CHIAKI_MEDIA_CACHE`, or `_paths.py set media <folder>`).
 
 Usage:
   python -X utf8 scripts/media_lib.py sources
@@ -46,6 +46,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _paths
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -99,10 +102,6 @@ def local_dir() -> Path | None:
             return p
     d = _paths.get("footage")
     return Path(d) if d and Path(d).exists() else None
-
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _paths
 
 
 def find_ffmpeg() -> str:
@@ -699,7 +698,7 @@ def main() -> int:
     if args.cmd == "sources":
         print(f"=== Media library (cache: {cache_root()}) ===")
         print("Zero-Key (ready immediately out of the box):")
-        print(f"  [OK] bundled    : 9 built-in CC0 textures ({BUNDLED_TEX})")
+        print(f"  [{'OK' if BUNDLED_TEX.exists() else '--'}] bundled    : your own textures ({BUNDLED_TEX})")
         print("  [OK] ambientcg  : 2,000+ CC0 2K tactile textures & surface imperfections")
         print("  [OK] polyhaven  : 870+ CC0 2K tactile textures (direct single-file download)")
         print("  [OK] archive    : Internet Archive CC0/PD stock_footage MP4 clips (ink, smoke, timelapses, film burn)")

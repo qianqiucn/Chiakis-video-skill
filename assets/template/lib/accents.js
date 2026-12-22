@@ -1,4 +1,4 @@
-/* accents.js — "polygon accents" for fast cuts (graphic-design §5, layer 4): meaningless bright shapes that
+/* accents.js — "polygon accents" for fast cuts: meaningless bright shapes that
  * add energy on strobe runs — the reference throws 4–6 thin outlined bars at random diagonals over a
  * brand-tinted frame. Deterministic: the same frame always draws the same shapes (T3.rand), so scrubbing,
  * snap.mjs and render_fast.mjs agree.
@@ -21,7 +21,7 @@
  * Impact frames (冲击帧) — 1–2 frames where the current shot turns into a stark two-tone image on a big hit:
  *   T3.impact(el, kind)   kind = 'ink' (hard black-and-white), 'neg' (the same, inverted), 'tint' (amber duotone), null = off
  *   e.g. in render: T3.impact(shotDiv, f === 549 ? 'neg' : f === 550 ? 'ink' : null)
- * Sparingly, only on the strongest hits: overuse kills the impact (how many per intro: house-style §6, the effects budget).
+ * Sparingly, only on the strongest hits: overuse kills the impact.
  */
 (function () {
   const IMPACT = {

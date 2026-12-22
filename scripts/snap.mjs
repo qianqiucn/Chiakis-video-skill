@@ -6,9 +6,7 @@
 // Prints the page's errors: RENDER ERRORS (a segment's render(t) threw: which segment, which frames, the message and
 // file:line) and PAGE ERRORS. Exit code 0 = clean, 2 = shots written but the page threw (fix that before judging the
 // shots: the layer that threw is half drawn and the layers above it were not drawn), 1 = usage or Chrome failure.
-// Use this in the build/review loop instead of compare.ps1 (which relaunches Chrome per shot); keep compare.ps1 for
-// side-by-side with a source video.
-// Run it through scripts/run_queue.py web (production.md Toolkit «Rules»).
+// Run it through scripts/run_queue.py web (references/开工与下限.md「渲染」).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

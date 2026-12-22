@@ -1,9 +1,12 @@
 # 动效索引
 
-沿用原模块的调用名。LIB 为 `lib/motion/` 里的模块，EXISTING 为 `lib/` 里的可选脚本（哪些要自己加载、按什么次序，见 [T3 工作台「加载顺序」](stage.md#load)），PROSE 为画面做法，LOCKED 表示旧整段模板的入口名。字母记录旧来源类型。按本片实际观感选择、改编或自制，次数与旧式样不限制创作。未指定还原时不要求照搬示例参数。
+沿用原模块的调用名。LIB 为 `lib/motion/` 里的模块，EXISTING 为 `lib/` 里的可选脚本（哪些要自己加载，见下面「Setup」），PROSE 为画面做法。单个大写字母是来源的旧标记，不用管。按本片实际观感选择、改编或自制，次数与旧式样不限制创作。未指定还原时不要求照搬示例参数。
 
 自制动作可直接用 original.加英文短名，如 original.tide。标明动作交给谁，写到同一份分镜或动效表。没有现成编号也能拍。只有调用现成库时才核实它确实提供该函数。
 
+## Setup
+
+加载次序见 [T3 工作台「加载顺序」](stage.md#load)。模板默认已带 rs2k、gsap、ez、probe、parts、moves、blur、timing、her2d，其余用到再加；没按次序加，库会直接报错。
 
 ### curve
 
@@ -21,7 +24,7 @@
 - **`move.leave`** · accelerating exit into the cut · H · craft · edit, design · LIB moves.js T3.mv.leave
   把加速留到切口。传 to 让字或物离开原位，别忘了原本贴着它的线。若整版已经切走，硬切也成立。
 - **`move.settle`** · after-landing drift, parts apart · H · craft · edit, design · LIB moves.js T3.mv.settle
-  需要到达后的余势时用。传 pxPerSec、方向和尺度增量，核对停下是否更清楚。
+  需要到达后的余势时用。传 pxPerSec、方向和尺度增量，核对停下是否更清楚。默认 2 px/秒，每格不到 0.1 px，只够给单独一张字卡收尾；连着几版的平面动画别用 arrive 接 settle，改用 `T3.flow`，见[平面动画的速度](分镜与运镜.md#plane-speed)。
 - **`move.stagger`** · shrinking-interval stagger with a cause · H · craft · edit, design · LIB moves.js T3.mv.stagger
   按组长自适应缩短间隔，允许邻项重叠。让同组先后仍能和各自的声头对应。
 - **`move.decay`** · landing without bounce · H · craft · edit, design · EXISTING choreo.js T3.decay
@@ -48,6 +51,8 @@
   同词头保持可读，后续字分批进出。旧示例每格进一字，退场间隔约 0.4 格，换词约 0.5 格。按当前语速与末笔留读重排。
 - **`type.roll`** · instrument-like value roll · B · craft · design · LIB moves.js T3.mv.roll
   计数器可用等宽数字和减速。旧例约 12–24 格，非数字切换另做显隐。真实读数优先揭示终值，缺值保留缺测，不用过渡值解释事实。
+- **`type.letter-land`** · letter landing with a bump and an ink splash · R · craft · design · PROSE
+  落字后小幅压印和溅墨。旧轮廓还可追时安排下一个动作。
 
 ### her
 
@@ -121,9 +126,13 @@
 - **`trans.mg-columns`** · columns rush in, close, hold a title, rush out · R · craft · edit · EXISTING mgcut.js T3.mg.columns
   栏要横向盖满 0–1920，否则换底的一格会从边上露出。plan(o).swapAt 给出底图换镜的格。
 - **`trans.mg-aperture`** · a small shape grows into the opening onto the next page · R · craft · edit · EXISTING mgcut.js T3.mg.aperture
-  六边形、圆、星、多边形。半径按约 1.8 倍逐拍生长，盖满按内切半径算。
+  六边形、圆、星、多边形。半径每格乘 1.8 左右，倍数越往后越小；盖满按内切半径算。
 - **`trans.mg-sweep`** · one object crossing the cut at one speed on both sides · R · craft · edit · EXISTING mgcut.js T3.mg.match, T3.mg.sweep
   进段 p3in、出段 p4out 时，出段路程 = 进段路程 × 4 × 出段格数 ÷ (5 × 进段格数)，切点两侧每格同速。
+- **`trans.sheet`** · shared-plane rotation transition · R · craft · edit · PROSE
+  两处同时进入同一视野，再把观察方向交给后一处。留给关系可见的时间比旋转角度更重要。
+- **`trans.ground-walk`** · ground colour walked in OKLCH across a transition · R · craft · edit · PROSE
+  底色可沿 OKLCH 变化，运动中保持对比和主体身份。回访可以共用颜色或借形认回。
 
 ### fx
 
@@ -173,7 +182,7 @@
   drawn at `T3.RS` above 1 keeps the glow's width (a star field at 4/3: worst 16 × 9 cell 1.6, flicker within 1 %).
 - **`fx.soft-knee`** · a soft knee for highlights ahead of the bloom threshold · H · craft · 3d, edit · LIB three_post.js T3.fx.softKnee
   Look: compresses the brights above a knee (start 0.88, ceiling 1.22, both adjustable) and keeps their hue, so a
-  brightening sky does not pop through the threshold in blocks (3d.md §5g); as a scalar, an RGB function, a
+  brightening sky does not pop through the threshold in blocks; as a scalar, an RGB function, a
   `ShaderPass` or GLSL. Off unless a shot asks for it; kept clear of the threshold itself.
 
 - **`fx.leak`** · light leak pinned to one side of the frame · R · craft · edit, design · LIB light.js T3.fx.leak
@@ -206,6 +215,8 @@
   k 为 0.35 左右，zoom 'fit' 时四角不露边。一遍 WebGL。
 - **`fx.prism3d`** · real-time dispersing glass bars refracting a 2D frame · R · craft · 3d, edit · LIB prism3d.js T3.three.prismOverlay
   要先载 three r187。条从画外横移进来、refract 从大回落，别常驻不动。
+- **`fx.loupe`** · a true magnifier that redraws the scene · R · craft · edit · PROSE
+  让镜内图像以新的观察尺度重绘。需要看清网点时从高清原件取料。
 
 ### time
 
@@ -213,18 +224,6 @@
   原创和还原都能用。以 T3.twos(f, anchors, {n,end}) 控一层的时钟。落地、松手可重新起格。摄影、光、口型按需要各自取真实时间。
 - **`time.relief`** · relief playback that undoes Blender's SINE keys · B · craft · 3d, edit · LIB timing.js T3.relX
   Blender SINE 出图的逆向取样。判断机位能否匀速通过，从屏幕投影看。
-
-### locked
-
-- **`locked.opening`** · the film opening, section card and outro · A · craft · main · LOCKED
-  保留旧片头、章节卡和片尾模块作可选材料。按本片内容决定沿用与拆分，核实原素材供给。
-- **`trans.sheet`** · shared-plane rotation transition · R · craft · edit · PROSE
-- **`fx.loupe`** · a true magnifier that redraws the scene · R · craft · edit · PROSE
-  让镜内图像以新的观察尺度重绘。需要看清网点时从高清原件取料。
-- **`trans.ground-walk`** · ground colour walked in OKLCH across a transition · R · craft · edit · PROSE
-  底色可沿 OKLCH 变化，运动中保持对比和主体身份。回访可以共用颜色或借形认回。
-- **`type.letter-land`** · letter landing with a bump and an ink splash · R · craft · design · PROSE
-  落字后小幅压印和溅墨。旧轮廓还可追时安排下一个动作。
 
 ## 制图和星轨构图件
 

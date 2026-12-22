@@ -1,20 +1,24 @@
-// Opt-in reading-time checker for lyric videos, intros, and title cards (never run by default).
+// Reading check: is every text block on screen long enough to read, and big enough?
 // Opens a template page at 1:1 (bare=1, still=1) over CDP, steps every frame in [from, to), and verifies
 // that every readable text block (DOM or T3.read() canvas report) stays wholly inside the 1920x1080 stage
 // at >= --opacity continuously for at least max(min, CJK/zh + otherNonSpace/other + pad) seconds.
 //
 // Usage (always run through scripts/run_queue.py web):
-//   python -I scripts/run_queue.py web --lane agy -- node scripts/readcheck.mjs <page.html>
-//     [--from s] [--to s] [--zh 4.5] [--other 15] [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 13] [--json out.json]
+//   python -I scripts/run_queue.py web --lane <who> -- node scripts/readcheck.mjs <page.html>
+//     [--from s] [--to s] [--zh 4.5] [--other 15] [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 43] [--main-px 65] [--json out.json]
+//
+// Size: must-read text (data-read="main" / { role: 'main' }) needs --main-px (65 px = 6 % of the height), any other
+//   text --min-px (43 px = 4 %). 0 switches a size check off.
+// Text drawn on a canvas is only seen when the segment reports it on every frame it draws it:
+//   T3.read('id', 'text', [x0, y0, x1, y1], { fontPx, role })   (assets/template/engine.js)
 //
 // Exemptions:
-//   data-read="texture" (DOM) / { role: 'texture' } (T3.read): listed in the report, never failed for duration
-//     (still checked against --min-px when specified, per house-style §5 / graphic-design §8).
+//   data-read="texture" (DOM) / { role: 'texture' } (T3.read): listed in the report, never failed.
 //   data-read="skip"    (DOM) / { role: 'skip' }    (T3.read): ignored completely.
 //
 // Exit codes:
-//   0 = all non-texture blocks OK (and all listed blocks >= --min-px when --min-px is set)
-//   1 = at least one block is SHORT, NEVER FULLY VISIBLE, or TOO SMALL (< --min-px)
+//   0 = all non-texture blocks OK
+//   1 = at least one block is SHORT, NEVER FULLY VISIBLE, or TOO SMALL
 //   2 = no readable/listed text blocks found at all (never a silent pass)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +31,7 @@ const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && i + 1 < args
 if (!args.length || has('-h') || has('--help') || args[0].startsWith('-')) {
   console.log(
     'usage: node scripts/readcheck.mjs <page.html> [--from s] [--to s] [--zh 4.5] [--other 15]\n' +
-    '       [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 13] [--json out.json]'
+    '       [--pad 1.5] [--min 1.5] [--opacity 0.6] [--min-px 43] [--main-px 65] [--json out.json]'
   );
   process.exit(has('-h') || has('--help') ? 0 : 1);
 }
@@ -38,15 +42,14 @@ const otherRate = +opt('--other', 15);
 const padS = +opt('--pad', 1.5);
 const minS = +opt('--min', 1.5);
 const opacityMin = +opt('--opacity', 0.6);
-const minPxRaw = opt('--min-px', null);
-const minPx = minPxRaw !== null ? +minPxRaw : null;
+const minPx = +opt('--min-px', 43), mainPx = +opt('--main-px', 65);
 const jsonOut = opt('--json', '');
 const query = opt('--query', '');
 
 if (
   !(zhRate > 0) || !(otherRate > 0) || !(minS >= 0) || !(padS >= 0) ||
   !(opacityMin >= 0 && opacityMin <= 1) ||
-  (minPx !== null && !(Number.isFinite(minPx) && minPx >= 0))
+  !(minPx >= 0) || !(mainPx >= 0)
 ) {
   console.error('readcheck: invalid numeric option');
   process.exit(1);
@@ -226,14 +229,14 @@ function installPageCollector() {
       }
       const cs = getComputedStyle(el);
       if (cs.display === 'none') {
-        const v = { displayNone: true, visible: false, opacity: 0, skip: false, role: dr === 'texture' ? 'texture' : ps.role, childClip: ps.childClip, cs, mat: ps.mat };
+        const v = { displayNone: true, visible: false, opacity: 0, skip: false, role: dr === 'texture' || dr === 'main' ? dr : ps.role, childClip: ps.childClip, cs, mat: ps.mat };
         stateCache.set(el, v);
         return v;
       }
       const vis = cs.visibility !== 'hidden' && cs.visibility !== 'collapse';
       const opVal = parseFloat(cs.opacity);
       const opacity = ps.opacity * (Number.isFinite(opVal) ? opVal : 1);
-      const role = dr === 'texture' ? 'texture' : ps.role;
+      const role = dr === 'texture' || dr === 'main' ? dr : ps.role;
       let [cx0, cy0, cx1, cy1] = ps.childClip;
       const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip' || cs.overflowX === 'scroll' || cs.overflowX === 'auto';
       const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip' || cs.overflowY === 'scroll' || cs.overflowY === 'auto';
@@ -292,7 +295,7 @@ function installPageCollector() {
         const explicitId = blkEl.getAttribute && blkEl.getAttribute('data-read-id');
         g = {
           id: explicitId ? 'dom:' + explicitId : domPath(blkEl, stage),
-          role: st.role === 'texture' || blkSt.role === 'texture' ? 'texture' : 'normal',
+          role: [st.role, blkSt.role].includes('texture') ? 'texture' : [st.role, blkSt.role].includes('main') ? 'main' : 'normal',
           parts: [],
           hasNonSpace: false,
           minFontPx: Infinity,
@@ -301,7 +304,7 @@ function installPageCollector() {
         };
         groups.set(blkEl, g);
       }
-      if (st.role === 'texture') g.role = 'texture';
+      if (st.role === 'texture' || (st.role === 'main' && g.role === 'normal')) g.role = st.role;
       g.parts.push(raw);
       if (/\S/u.test(raw)) {
         range.selectNodeContents(tn);
@@ -347,7 +350,8 @@ function installPageCollector() {
     }
 
     const T = window.T3 || (typeof T3 !== 'undefined' ? T3 : null);
-    const cList = T && typeof T.readNow === 'function' ? T.readNow() : [];
+    // one report per id and frame: text drawn inside T3.blur.shutter is painted, and reported, several times
+    const cList = T && typeof T.readNow === 'function' ? [...new Map(T.readNow().filter(Boolean).map((r) => [String(r.id), r])).values()] : [];
     for (const item of cList) {
       if (!item || item.role === 'skip') continue;
       const rawText = String(item.text ?? '');
@@ -374,7 +378,7 @@ function installPageCollector() {
       out.push({
         id: 'canvas:' + String(item.id),
         text,
-        role: item.role === 'texture' ? 'texture' : 'normal',
+        role: item.role === 'texture' || item.role === 'main' ? item.role : 'normal',
         onScreen,
         readable: whollyInside,
         minFontPx: cFontPx,
@@ -428,7 +432,7 @@ try {
         if (prev && prev.text === it.text && f === prev.lastSeenF + 1) {
           prev.lastSeenF = f;
           if (it.onScreen) prev.anyOnScreen = true;
-          if (it.role === 'texture') prev.role = 'texture';
+          if (it.role === 'texture' || (it.role === 'main' && prev.role === 'normal')) prev.role = it.role;
           if (it.minFontPx != null && it.minFontPx < prev.minFontPx) {
             prev.minFontPx = it.minFontPx;
             prev.approx = !!it.approx;
@@ -495,7 +499,7 @@ try {
     const heldFrames = bestRun ? (bestRun[1] - bestRun[0] + 1) : 0;
     const heldS = heldFrames / fps;
     const blockMinPx = Number.isFinite(ep.minFontPx) ? +ep.minFontPx.toFixed(2) : null;
-    const tooSmall = minPx !== null && blockMinPx !== null && blockMinPx + 1e-3 < minPx;
+    const tooSmall = ep.role !== 'texture' && blockMinPx !== null && blockMinPx + 1e-3 < (ep.role === 'main' ? mainPx : minPx);
     let verdict;
     if (ep.role === 'texture') {
       verdict = 'OK';
@@ -520,11 +524,9 @@ try {
       needed_s: +needed.toFixed(3),
       verdict,
     };
-    if (minPx !== null) {
-      blk.min_font_px = blockMinPx;
-      if (ep.approx) blk.approx = true;
-      blk.too_small = tooSmall;
-    }
+    blk.min_font_px = blockMinPx;
+    if (ep.approx) blk.approx = true;
+    blk.too_small = tooSmall;
     blocks.push(blk);
   }
 
@@ -535,8 +537,7 @@ try {
   if (jsonOut) {
     const absJson = path.resolve(jsonOut);
     fs.mkdirSync(path.dirname(absJson), { recursive: true });
-    const optsOut = { zh: zhRate, other: otherRate, pad: padS, min: minS, opacity: opacityMin };
-    if (minPx !== null) optsOut.min_px = minPx;
+    const optsOut = { zh: zhRate, other: otherRate, pad: padS, min: minS, opacity: opacityMin, min_px: minPx, main_px: mainPx };
     fs.writeFileSync(absJson, JSON.stringify({
       page: path.resolve(pageFile),
       fps,
@@ -549,17 +550,17 @@ try {
     }, null, 2));
   }
 
-  const minPxHdr = minPx !== null ? ` min-px>=${minPx}` : '';
+  const minPxHdr = ` px>=${minPx} (main ${mainPx})`;
   console.log(`readcheck: ${path.basename(pageFile)}  f${F0}..f${F1} (${fromS}..${toS}s @ ${fps} fps)  [zh=${zhRate}/s other=${otherRate}/s pad=${padS}s min=${minS}s opacity>=${opacityMin}${minPxHdr}]`);
   if (blocks.length === 0) {
-    console.log('  no readable text blocks found -> exit 2');
+    console.log('  no readable text blocks found -> exit 2（画布上的字要在段落里用 T3.read 报，见本文件开头）');
     process.exit(2);
   }
   for (const b of blocks) {
     const span = b.first_frame != null ? `f${b.first_frame}–f${b.last_frame}`.padEnd(13) : 'never inside '.padEnd(13);
-    const tag = b.role === 'texture' ? `${b.verdict} (texture)` : b.verdict;
+    const tag = b.role === 'normal' ? b.verdict : `${b.verdict} (${b.role})`;
     const pxText = b.min_font_px != null ? `${b.min_font_px.toFixed(1)}px${b.approx ? ' approx' : ''}` : 'n/a';
-    const pxCol = minPx !== null ? `  ${pxText.padStart(14)}` : '';
+    const pxCol = `  ${pxText.padStart(14)}`;
     console.log(`  ${span} held ${b.held_s.toFixed(2).padStart(5)}s / need ${b.needed_s.toFixed(2).padStart(5)}s${pxCol}  ${tag.padEnd(20)} "${b.display_text}"  [${b.id}]`);
   }
   const fails = blocks.filter((b) => b.verdict !== 'OK').length;

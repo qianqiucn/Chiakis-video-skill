@@ -9,7 +9,6 @@ Writes an L mask (0/255, optional dilate + feather) and, with --preview, a red o
 """
 import argparse, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import _paths; _paths.get("hf_home") and os.environ.setdefault("HF_HOME", _paths.get("hf_home"))
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
 sys.stdout.reconfigure(encoding="utf-8")
 import numpy as np
 import torch

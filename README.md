@@ -42,11 +42,12 @@ python -X utf8 scripts/install.py claude
 
 末尾换成 `codex` 或 `antigravity` 就装到那边，别的 Agent 写它放技能的文件夹。装完会列出这台电脑还缺什么、去哪装。
 
-**2. 先放一遍样片。** 能放出来，就说明齐了。
+**2. 先放一遍样片。** 能放、能渲，就说明齐了。
 
 ```bash
 python -X utf8 scripts/cut.py demo ../样片
 python -X utf8 scripts/cut.py studio ../样片
+python -X utf8 scripts/cut.py preview ../样片 样片
 ```
 
 **3. 说你那句话。** 新开一个对话，直接说：

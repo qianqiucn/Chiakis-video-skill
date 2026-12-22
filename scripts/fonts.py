@@ -9,7 +9,7 @@ r"""fonts.py — 字体库工具（平面设计师用）：在线搜字 → 下�
          [--tag Techno] [--var] [--color] [-n 30] [--refresh]
          搜在线目录：Google Fonts 全部（带官方风格标签）+ Fontsource 独有的 + fonts_starter.json 里的 GitHub 字体
   search --local [关键词] [--group 组] [--tag Techno] [--script zh|tc|jp|ko|latin|cyrillic|arabic…] [--cat …] [--var]
-         [--text "谁最强"] [-n 50]   只搜库里的（精选架 ★ 在前，其余按 Google 热度）；--text 按缺字多少排，列出缺哪些字
+         [--text "第一班车"] [-n 50]   只搜库里的（精选架 ★ 在前，其余按 Google 热度）；--text 按缺字多少排，列出缺哪些字
          --tag 写英文或中文都行（Techno = 科技；写「衬线」= 中文名里带衬线的几个标签）；关键词也搜标签的中文名
   get <家族 …|starter> [--group 组] [--fits "适合什么片子、怎么用"] [--pick 文件名,…] [--designers-en "A,B"] [--force]
       写了 --fits 的家族上精选架（catalog.md 带用法说明的那部分）；没写的进全量索引（catalog_all.md）
@@ -82,7 +82,7 @@ _RQ = None
 
 
 def run_queue():
-    """scripts/run_queue.py, the machine-wide queue every headless Chrome goes through (production.md Toolkit «Rules»),
+    """scripts/run_queue.py, the machine-wide queue every headless Chrome goes through (references/开工与下限.md「渲染」),
     loaded by its path: python -I keeps this folder off sys.path."""
     global _RQ
     if _RQ is None:
@@ -202,8 +202,8 @@ WEIGHT_WORDS = [('extralight', 200), ('ultralight', 200), ('semibold', 600), ('d
 SAMPLES = {
     'zh': ('清晨第一班车 谁在窗边', '远山灯火 风起时 98.7 · 2026 年春 第一章'),
     'tc': ('清晨第一班車 誰在窗邊', '遠山燈火 風起時 98.7 · 2026'),
-    'jp': ('最強ランキング 第一位', 'ひらがな カタカナ 漢字 98.7 · AI 2026'),
-    'latin': ('GEMINI No.1 Argon', 'The quick brown fox jumps over 0123456789 · 98.7%'),
+    'jp': ('夜明けの電車 第一章', 'ひらがな カタカナ 漢字 98.7 · 2026'),
+    'latin': ('MIDNIGHT No.7 Argon', 'The quick brown fox jumps over 0123456789 · 98.7%'),
     'digits': ('88:88 98.7', '-1234.5 0123456789'),
 }
 
@@ -1696,8 +1696,8 @@ def write_md(cat):
          '（Google Fonts 全部家族 + 精选架），每个家族一行的紧凑索引在 `catalog_all.md`，分页样张在 `specimen\\all\\`。'
          '先在精选架里挑，没有合适的再翻全量。', '',
          '## 怎么用', '',
-         '1. 挑字：先看 `specimen\\<风格组>.png`（精选架）。排具体的标题先跑 `fonts.py specimen --text "谁最强"`（缺的字标红）'
-         '或 `fonts.py search --local --text "谁最强"`（只列缺字）。精选架里没有合适的：翻全量——`catalog_all.md`（每组精选在前、'
+         '1. 挑字：先看 `specimen\\<风格组>.png`（精选架）。排具体的标题先跑 `fonts.py specimen --text "第一班车"`（缺的字标红）'
+         '或 `fonts.py search --local --text "第一班车"`（只列缺字）。精选架里没有合适的：翻全量——`catalog_all.md`（每组精选在前、'
          '其余按 Google 热度排，带官方风格标签和样张页码）和 `specimen\\all\\<风格组>_<页>.png`（每张几十个家族，字名写在左边），'
          '或 `fonts.py search --local --group script --tag Handwritten`、`--script zh`、`--tag Techno --var`。'
          '库里也没有的：`fonts.py search --group blackletter` 搜在线目录，`fonts.py get "家族名"` 入库。',
@@ -1767,7 +1767,7 @@ def write_all_md(cat, order, pages, counts, per, rendered, when):
                                                    if when else '还没出全量样张：`fonts.py specimen --all`。'), '',
          '找字：Ctrl+F 搜家族名或官方风格标签（英文，见下表）；命令行 `fonts.py search --local --tag Techno --script latin`'
          '（--tag 也认中文名：`--tag 科技`），'
-         '`--text "谁最强"` 按缺字多少排。用：`fonts.py use <项目> "家族名"`；描边、空心字 `fonts.py use <项目> "家族名:900" --static`。', '',
+         '`--text "第一班车"` 按缺字多少排。用：`fonts.py use <项目> "家族名"`；描边、空心字 `fonts.py use <项目> "家族名:900" --static`。', '',
          '各栏：**官方风格标签** = Google Fonts 的分类（Sans Serif / Serif / Display / Handwriting / Monospace）+ 分数 ≥ 60 的风格标签'
          '（只写最后一段，/Sans/Geometric → Geometric），最多 5 个；**文字集**：拉丁、简中、繁中、日文、韩文按字体里实际有的字算'
          '（简中 = GB2312 一级字齐全，缺字 = 只有一部分），其余按 Google 的子集；**字重 / 可变**：「100–900 可变」= 一个可变字体文件包含'
@@ -2493,7 +2493,7 @@ console.log('@@DONE@@');
 
 ALL_SAMPLES = {'latin': 'The Quick Brown Fox Jumps Over the Lazy Dog 0123456789',
                'zh': '清晨第一班车 谁在窗边 远山灯火 98.7', 'tc': '清晨第一班車 誰在窗邊 遠山燈火 98.7',
-               'jp': '最強ランキング 第一位 ひらがな カタカナ 漢字', 'ko': '최강 랭킹 제1위 데이터 레이더 종합 점수',
+               'jp': '夜明けの電車 第一章 ひらがな カタカナ 漢字', 'ko': '새벽 첫차 창가에 앉은 사람 98.7',
                'digits': '88:88 98.7 -1234.5 0123456789'}
 # main letters of a script (ISO 15924, Google's primaryScript) → where to take a sample from the font itself
 SCRIPT_BLOCK = {'Arab': (0x0620, 0x064A), 'Hebr': (0x05D0, 0x05EA), 'Deva': (0x0904, 0x0939), 'Beng': (0x0985, 0x09B9),

@@ -1,7 +1,7 @@
 /* depth3d.js — 2.5D camera moves on a single illustration using its depth map (WebGL2, no library).
  *
  *   <script src="lib/depth3d.js"></script>            (after engine.js)
- *   <script src="assets/tex/E.tex.js"></script>       (window.TEX.E = data-URI; made by scripts/texjs.ps1)
+ *   <script src="assets/tex/E.tex.js"></script>       (window.TEX.E = data-URI; made by scripts/vision/depth.py --tex)
  *   <script src="assets/tex/E_depth.tex.js"></script>
  *
  *   const sc = T3.depth3d(layer, { color: 'E', depth: 'E_depth' });   // in init()

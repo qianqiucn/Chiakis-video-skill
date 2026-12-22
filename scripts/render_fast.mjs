@@ -1,8 +1,8 @@
 // Fast frame-by-frame render: N persistent headless Chrome pages (scripts/_cdp.mjs) pull frames from a shared
-// queue;
+// queue; finished frames are re-ordered in memory and piped straight into ONE ffmpeg that writes the 1080p MP4 and
 // the 720p MP4 in the same pass (GPU NVENC when the ffmpeg build has it, else libx264). No frame files on disk.
 // Workers: each one is a whole headless Chrome (1–3 GB of RAM on a page with the template's WebGL); the default is 2.
-// Run it through scripts/run_queue.py web (production.md Toolkit «Rules»): it caps --workers at 2 and sets
+// Run it through scripts/run_queue.py web (references/开工与下限.md「渲染」): it caps --workers at 2 and sets
 // CHIAKI_MAX_WORKERS, which this script obeys too, so a render that qa.mjs starts inside the slot stays capped; a
 // --workers that is missing, valueless, not a number or below 1 means 2 (never 0 workers left waiting forever).
 // Page errors: a segment's render(t) that throws is printed the first time it happens and summed up at the end
@@ -15,8 +15,7 @@
 //        [--errors-json f]
 //   --scale 0.5  half-size draft (motion checks, QA): one small MP4 only (<out>_720p.mp4)
 //   --2k         the delivery at 2560×1440: frames captured at 4/3 scale, one MP4 (<out>_2k.mp4) whose bitrate is capped
-//                at 15 Mbps, or lower so the file stays under --max-mb (default 480: the desktop's 500 MB upload limit; the phone
-//                gets the 2K through a private page: references/production.md «Delivery to a phone»)
+//                at 15 Mbps, or lower so the file stays under --max-mb (default 480: the desktop's 500 MB upload limit)
 //   --cpu        libx264 instead of NVENC (smaller files, slower)
 //   --disk       old mode: frames to <out dir>/_frames_<name>/ (resumable; --keep keeps them, --png = PNG frames)
 import fs from 'node:fs';

@@ -3,14 +3,14 @@
 A style library for choosing the visual form (medium) of a 15–20 s character intro, and later for any motion-design job. Condensed from mg-styles-15 by Vincentwei1021 (MIT licence), https://github.com/Vincentwei1021/mg-styles-15; rewritten in our own words.
 
 
-本册为 R2 技术资料。示例时长、风格和轨道按本题选用。
+这里只取画法和材质。速度和主色照[要求库](要求库.md)：进场不用匀速和对称缓动，平面件先定一个主色；时长、帧率、声音按本片定。
 
 ## Finder
 By tone, the character an intro might want; a style may sit under several.
 - **Precise / technical / mechanical**: 3 Isometric, 8 Morph, 9 Bauhaus, 13 Sticker Explainer, 15 HUD.
 - **Playful / comic / bouncy**: 1 Flat, 5 Cel, 6 Collage, 12 Hanazi, 14 Pixel.
 - **Literary / handmade / analogue**: 2 Line Art, 5 Cel, 6 Collage.
-- **Retro / an era quoted**: 10 Retro (synthwave, VHS, Y2K), 14 Pixel (8-bit), 6 Collage (Monty Python, Constructivist posters), 9 Bauhaus (Bauhaus and Swiss).
+- **Retro / an era quoted**: 10 Retro (synthwave, VHS, Y2K), 14 Pixel (8-bit), 6 Collage (Constructivist posters), 9 Bauhaus (Bauhaus and Swiss).
 - **Luxury / minimal / premium**: 2 Line Art, 4 3D Render, 8 Morph, 11 Aurora Glass.
 - **Data / HUD / explainer**: 15 HUD, 13 Sticker Explainer, 3 Isometric.
 - **Sci-fi / cyber / neon**: 15 HUD, 10 Retro.
@@ -30,11 +30,11 @@ By medium, what the picture is made of (its route in the entry):
 - **Pixels** (low-res Canvas, nearest-neighbour): 14 Pixel.
 - **A whole era's media** (VHS, CRT, chrome): 10 Retro, 14 Pixel.
 
-**★ ranking**: 5 Cel (anime and manga energy), 8 Morph (one shape becoming the next, a possible hand-off), 10 Retro (cyber night-city glitch), 14 Pixel (one medium), 15 HUD (the tech skin, an RPG status UI).
+- **Fast-cut character pieces**: 5 Cel (anime and manga energy), 8 Morph (one shape becoming the next, a possible hand-off), 10 Retro (cyber night-city glitch), 14 Pixel (one medium), 15 HUD (the tech skin, an RPG status UI).
 
 ## 1. 扁平矢量动画 Flat / Vector 2D Motion Graphics
 **1 Flat** · tone: playful, bright · medium: flat vector shapes (SVG)
-- **Used for**: the everyday MG baseline (SaaS promos, science explainers, annual-report films); grew out of Google Material and the corporate explainer tradition.
+- **Used for**: the everyday MG baseline (SaaS promos, science explainers, annual-report films); grew out of flat interface design and the corporate explainer tradition.
 - **Signatures**: solid colour blocks, geometric characters, no or almost no gradients, clean negative space, saturated brand palette, elastic entrances and exits
 - **Techniques**:
   - Elastic ease carries the style: overshoot `cubic-bezier(0.34,1.56,0.64,1)` (AE: Bezier handles at 70–85 % influence); every entry is anticipation → burst → rebound.
@@ -75,7 +75,7 @@ By medium, what the picture is made of (its route in the entry):
 
 ## 4. 3D 渲染系（C4D/Blender 质感） 3D Render / CGI Motion Design
 **4 3D Render** · tone: luxury, tactile, organic · medium: 3D and CGI (Blender)
-- **Used for**: high-end product films (phones, drinks, sneakers) and brand idents; tactile soft rubber, glass, metal, cloth with clone arrays and physics; Maxon's yearly demo reel sets the trend.
+- **Used for**: high-end product films (phones, drinks, sneakers) and brand idents; tactile soft rubber, glass, metal, cloth with clone arrays and physics.
 - **Signatures**: PBR materials, shallow depth of field, soft studio lighting, cloner arrays, soft-body collisions, candy-coloured gummy surfaces
 - **Techniques**:
   - MoGraph core: a cloner array animated in waves by Random/Plain effectors (Blender: a geometry-nodes grid).
@@ -87,8 +87,8 @@ By medium, what the picture is made of (its route in the entry):
 - **Sound**: ASMR-style soft thuds, squishes and bubbly pops over an airy cinematic pad; hits frame-synced to impacts.
 
 ## 5. 逐帧手绘 / 线条沸腾 Cel Animation / Frame-by-Frame & Line Boil
-**5 Cel** · ★ ranking · tone: handmade, playful, anime · medium: hand-drawn frame by frame (Canvas2D brush)
-- **Used for**: anti-digital, hand-made charm, either fully frame-by-frame or as frame-by-frame texture over vector animation; Giant Ant and Buck accent their work with cel FX (smoke, splashes, speed lines).
+**5 Cel** · tone: handmade, playful, anime · medium: hand-drawn frame by frame (Canvas2D brush)
+- **Used for**: anti-digital, hand-made charm, either fully frame-by-frame or as frame-by-frame texture over vector animation; studios accent vector work with cel FX (smoke, splashes, speed lines).
 - **Signatures**: lines that keep quivering (boil), on-2s / on-3s timing, smear frames, hand-drawn smoke and splash accents, paper-texture ground
 - **Techniques**:
   - Timing at 24 fps: on 2s (effectively 12 fps) by default, on 1s for fast action, on 3s for holds.
@@ -101,7 +101,7 @@ By medium, what the picture is made of (its route in the entry):
 
 ## 6. 拼贴剪贴 Collage / Cutout Animation
 **6 Collage** · tone: handmade, playful, retro-surreal, music-video · medium: photo cutouts and paper (DOM/Canvas)
-- **Used for**: music and streetwear short videos; retro-surreal reassembly of old photos, newsprint and torn paper, rooted in Monty Python and Soviet Constructivist posters, now merged with the magazine look.
+- **Used for**: music and streetwear short videos; retro-surreal reassembly of old photos, newsprint and torn paper, rooted in surreal cut-out comedy and Constructivist posters, now merged with the magazine look.
 - **Signatures**: photo cutouts with white edges, halftone dots, newsprint texture, surreal off-proportion assemblies, stepped stop-motion movement
 - **Techniques**:
   - Every cutout gets a 2–4 px white edge (scissor-cut look) + a halftone filter.
@@ -127,7 +127,7 @@ By medium, what the picture is made of (its route in the entry):
 - **Sound**: bubbly gloops, pour, splash, drip, deep bass swell under a glossy synth bed.
 
 ## 8. 形变动画 Morphing / Shape Morph
-**8 Morph** · ★ ranking · tone: precise, premium, beat-driven · medium: flat vector shapes (SVG)
+**8 Morph** · tone: precise, premium, beat-driven · medium: flat vector shapes (SVG)
 - **Used for**: the core grammar of visual storytelling, one shape turning into the next (phone → map pin, cup → sunset); the hardest-to-fake part of product keynotes and premium explainers.
 - **Signatures**: continuous outlines with no jumps, intermediate bridging shapes, morphs that travel and rotate, squash & stretch at the moment of change
 - **Techniques**:
@@ -146,7 +146,7 @@ By medium, what the picture is made of (its route in the entry):
 - **Signatures**: basic geometric shapes, limited red/yellow/blue/black palette, strict grid alignment, rotation about geometric pivots, beat-driven modular motion
 - **Techniques**:
   - Everything snaps to the grid: travel = an integer number of modules (e.g. 240 px modules), every landing on a grid line.
-  - Try easeInOutQuad or linear for a mechanical rhythm. Match any rebound to the weight on screen.
+  - Match any rebound to the weight on screen.
   - One action per beat (120 BPM = 0.5 s/beat), shapes appear or flip on the hit: quarter circles rotate 90° about a corner, semicircles slide one module, triangles flip, squares split.
   - Alternate the pivot for rhythm: the shape's own centre, an edge vertex, the frame centre.
   - Generative variants: Processing/p5.js arrays driven by trig phase offsets (phase-shifted cascade waves).
@@ -155,7 +155,7 @@ By medium, what the picture is made of (its route in the entry):
 - **Sound**: minimal techno/click; each flip a pitched click or blip; kick on the quarters.
 
 ## 10. 复古系（80s Synthwave / VHS / Y2K 千禧） Retro: 80s Synthwave / VHS / Y2K
-**10 Retro** · ★ ranking · tone: retro, neon, cyber, music-video · medium: an era's media: neon grid, chrome, VHS (WebGL + a VHS pass)
+**10 Retro** · tone: retro, neon, cyber, music-video · medium: an era's media: neon grid, chrome, VHS (WebGL + a VHS pass)
 - **Used for**: quoting an era's media look wholesale (synthwave neon, VHS tape, Y2K liquid chrome and acid colours); Y2K is back strongly in music videos and streetwear brand films.
 - **Signatures**: neon glow, perspective-grid horizon, scanlines and RGB shift, chrome lettering, acid palette, skeuomorphic window UI
 - **Techniques**:
@@ -169,7 +169,7 @@ By medium, what the picture is made of (its route in the entry):
 
 ## 11. 弥散渐变 / 玻璃拟态 Gradient Blur (Aurora) & Glassmorphism
 **11 Aurora Glass** · tone: luxury, minimal, slow · medium: shader light and frosted glass (WebGL + CSS)
-- **Used for**: the default look of 2024–26 tech brand films and AI product launches (pushed by iOS 26 Liquid Glass); slow, translucent, expensive.
+- **Used for**: the default look of 2024–26 tech brand films and AI product launches; slow, translucent, expensive.
 - **Signatures**: large blurred colour blobs drifting, frosted glass cards, 1 px highlight edges, low-contrast adjacent hues, a slow breathing rhythm
 - **Techniques**:
   - Aurora base: 3–5 solid circles blurred 80–150 px, each drifting on a Bezier path in a 20–40 s loop, blending into a mesh gradient.
@@ -183,7 +183,7 @@ By medium, what the picture is made of (its route in the entry):
 
 ## 12. 综艺花字 Variety Show Kinetic Captions (Hanazi)
 **12 Hanazi** · tone: playful, comic · medium: type over footage (DOM/SVG captions)
-- **Used for**: emotional decorative captions from TV variety post-production, now the stock packaging of vlogs, pet videos, interviews and comedy remixes (CapCut ships many templates).
+- **Used for**: emotional decorative captions from TV variety post-production, now the stock packaging of vlogs, pet videos, interviews and comedy remixes.
 - **Signatures**: multi-stroke rounded/heavy type, saturated clashing colours + white edge + drop shadow, elastic pop entrances, appearance tied to a sound hit, hand-drawn symbols (burst frames, sweat drops, sparkles)
 - **Techniques**:
   - Three-layer type: fill (gradient allowed) + thick white stroke + coloured outer stroke or drop shadow (stacked CSS `text-shadow` or SVG stroke).
@@ -197,7 +197,7 @@ By medium, what the picture is made of (its route in the entry):
 
 ## 13. 粗描边贴纸人科普 MG（回形针/林超风格） Bold-outline Sticker Explainer MG
 **13 Sticker Explainer** · tone: technical, serious, explainer · medium: photo stickers and charts on one big canvas (HTML + SVG)
-- **Used for**: hardcore science, finance-knowledge and corporate films; made famous by 回形针 PaperClip, extended by 林超-style creators with handwritten boards and formula cards.
+- **Used for**: hardcore science, finance-knowledge and corporate films; made famous by hardcore explainer channels, later extended with handwritten boards and formula cards.
 - **Signatures**: photos turned into stickers (thick white edge), calm blue-grey / off-white ground, flat icons + exact data charts, big-canvas camera pans and zooms, dense beat-by-beat narration
 - **Techniques**:
   - Cut out every photo and give it the same 8–12 px white outline (plus a soft shadow) so sources of different quality match.
@@ -209,8 +209,8 @@ By medium, what the picture is made of (its route in the entry):
 - **Sound**: clean tech-explainer bed, UI clicks, ticking under count-ups, soft whoosh on camera moves.
 
 ## 14. 像素风 Pixel Art / 8-bit
-**14 Pixel** · ★ ranking · tone: retro, playful, game · medium: pixels (low-res Canvas, nearest-neighbour)
-- **Used for**: game-channel videos (Minecraft, Terraria, indie games), 8-bit music videos, nostalgic brand marketing.
+**14 Pixel** · tone: retro, playful, game · medium: pixels (low-res Canvas, nearest-neighbour)
+- **Used for**: game-channel videos (voxel, side-scrolling and indie games), 8-bit music videos, nostalgic brand marketing.
 - **Signatures**: big hard-edged pixels, limited palette (8–32 colours), 8–12 fps sprite animation, dithered gradients, CRT scanline filter
 - **Techniques**:
   - Sprite sheets (Aseprite) as frame loops: walk/run 6–8 frames, breathing 2–4 frames; a 16×16–24×24 hero at ~10–12 fps.
@@ -222,7 +222,7 @@ By medium, what the picture is made of (its route in the entry):
 - **Sound**: chiptune (pulse lead, triangle bass, noise drums) + jump/coin/chest SFX.
 
 ## 15. 赛博朋克 HUD / FUI Cyberpunk HUD / FUI (Fictional UI)
-**15 HUD** · ★ ranking · tone: data/HUD, technical, sci-fi, game · medium: neon wireframe UI (SVG/Canvas + Three.js)
+**15 HUD** · tone: data/HUD, technical, sci-fi, game · medium: neon wireframe UI (SVG/Canvas + Three.js)
 - **Used for**: the default "tech" skin for gadget reviews, game edits, military/space science and AI product demos; imitates sci-fi film and game heads-up displays.
 - **Signatures**: cyan/orange neon wireframes, lock-on brackets and crosshairs, radar and ring scan loops, monospace data streams and typewriter text, hex grids with glow
 - **Techniques**:

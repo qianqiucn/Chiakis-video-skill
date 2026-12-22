@@ -21,6 +21,7 @@ kind, author, licence, page, local files. With --project, get also appends the a
 which the credits command reads.
 """
 import argparse, hashlib, json, os, re, sys, time, urllib.parse, urllib.request, uuid, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _paths
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 UA = "ChiakiVideo/1.0"

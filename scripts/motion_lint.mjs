@@ -339,7 +339,7 @@ function paths(opts = {}) {
   };
 }
 
-/** references/motion-library.md → { ok, path, ids: Map(id → entry), problems, mentions } (format: motion-library «Entry format») */
+/** references/motion-library.md → { ok, path, ids: Map(id → entry), problems, mentions } (format: see parseLibrary below) */
 export function loadLibrary(file) {
   return cached('lib', file, (text) => {
     const L = { ok: !!text, path: file, ids: new Map(), problems: [], dups: [], mentions: [], text: text || '' };
@@ -917,9 +917,9 @@ export function reportText(res, extra = []) {
 }
 /** the one line snap / render_fast print for every page they open (_cdp.mjs); rt = runtimeState(pg) or null */
 export function motionLine(res, rt = null) {
-  const cmd = `node ${SELF.replace(/\\/g, '/')}`;           // the full path: the line is read in a project folder
+  const cmd = `node "${SELF.replace(/\\/g, '/')}"`;           // the full path: the line is read in a project folder
   const g = rt ? (rt.gsap && rt.customEase && rt.ez && rt.seek ? 'GSAP ok' : `GSAP/T3.EZ missing (${missingParts(rt).join(', ')})`) : 'GSAP not checked';
-  const page = res.page || res.pageDir;
+  const page = `"${String(res.page || res.pageDir).replace(/\\/g, '/')}"`;
   if (res.mode === 'legacy' || res.mode === 'opt-out') return `motion: legacy page (${res.mode === 'opt-out' ? res.modeText : clip(res.legacy.reason, 60) + '; until ' + (res.legacy.until || res.legacy.date)}), lint ${res.fails} fail / ${res.notes} notes (${cmd} ${page})`;
 // a page with no strict segment of its own needs no
   // GSAP: say so instead of reporting it missing
@@ -1127,7 +1127,7 @@ export function checkLibrary(opts = {}) {
   const say = (lvl, msg) => { out.lines.push(`${lvl} ${msg}`); if (lvl === 'FAIL') out.fails++; else out.notes++; };
   if (!lib.ok) { say('FAIL', `index not found: ${P.library}`); return out; }
   const recipes = loadRecipes(P.recipes), styles = loadStyles(P.styles), libRoot = P.lib;
-  if (!lib.ids.size) say('FAIL', `no entries in the «Entry format» (- **\`group.slug\`** · name · grade · reuse · craft · code) in ${P.library}`);
+  if (!lib.ids.size) say('FAIL', `no entries in the entry format (- **\`group.slug\`** · name · grade · reuse · craft · code) in ${P.library}`);
   for (const d of lib.dups) say('FAIL', `duplicate id ${d.id} at :${d.line} (first at :${d.first})`);
   const codeOf = new Map();
   const jsCode = (file) => { if (!codeOf.has(file)) codeOf.set(file, exists(file) ? stripJsComments(readText(file)) : null); return codeOf.get(file); };
@@ -1258,7 +1258,7 @@ async function main(argv) {
   return res.fails ? 1 : 0;
 }
 
-const isMain = (() => { try { return !!process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === SELF.toLowerCase(); } catch { return false; } })();
+const isMain = (() => { try { return !!process.argv[1] && fs.realpathSync.native(process.argv[1]).toLowerCase() === fs.realpathSync.native(SELF).toLowerCase(); } catch { return false; } })();
 if (isMain) {
   main(process.argv).then((code) => { process.exitCode = code; }, (e) => {
     if (process.argv.includes('--hook')) { process.exitCode = 0; return; }

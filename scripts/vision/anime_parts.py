@@ -10,7 +10,7 @@ Usage (its own venv: AnimeSeg's checkpoint loads under transformers 4.46 only, t
   (setup once: python -m venv <folder>; pip install torch (cpu) "transformers==4.46.3" "huggingface_hub<0.30"
    "peft==0.13.2" safetensors scipy opencv-python pillow numpy; pip install --no-deps anime_seg)
 Writes <outdir>/<part>_mask.png (L, 0/255, full image size) for every part and preview.jpg (parts tinted).
---cut also writes her cut-out for compositing (image-prompts «Cutting her out»): cut.png (RGBA), cut_mask.png and
+--cut also writes her cut-out for compositing: cut.png (RGBA), cut_mask.png and
 cut_preview.jpg (over dark grey: look at it at full size). The five parts are merged. Holes in the merged mask are
 filled, because the parts leave her eyes, mouth and brows unlabelled, except a gap where the ground shows through
 (a hair loop: 50 px or more, at least 60 % ground-coloured, bordered by hair or clothes rather than face). Then the

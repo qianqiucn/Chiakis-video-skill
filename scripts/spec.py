@@ -12,7 +12,7 @@ SKILL = Path(__file__).resolve().parent.parent
 HOME = Path.home() / '.chiaki-video'
 LIB = SKILL / 'references/要求库.md'; MINE = HOME / '我的要求.md'; TASTE = HOME / '我的品味.md'
 CATS = ['质量线', '必有', '禁止', '关卡', '流程', '花费', '分工', '交付']
-ASK = ['用哪首歌、截哪一段（或由我挑几首给你选）；没有歌就先定时长', '这次你要看哪几关（默认：方向、带声粗样、整段、交付）', '在哪里发布，有没有大小、比例、时长的限制']
+ASK = ['用哪首歌、截哪一段（或由我挑几首给你选）；没有歌就先定时长', '这次你要看哪几关（默认：方向、带声粗样、整段、交付）', '有没有一支你想追上的片子（当尺子片，各关拿它并排比）；没有就由我挑一支同类的给你看', '在哪里发布，有没有大小、时长的限制（成片固定 16:9 横屏、24 fps，做不了竖屏）']
 RULE = re.compile(r'^- 〔([^〕]+)〕〔([^〕]+)〕\s*(.+)$')
 
 
@@ -27,16 +27,19 @@ def packs():
 
 def rules(path):
     if not path.exists(): return []
+    if path == MINE:                                                            # 用户自己的要求写错格式会被漏掉，说一声
+        for l in path.read_text('utf-8-sig').splitlines():
+            if re.match(r'[-*·〔]|\d+[.、)]', l.strip()) and not RULE.match(l.strip()): print(f'{MINE.as_posix()} 里这一行没照「- 〔范围〕〔类别〕 内容」写，没算进来：{l.strip()}', file=sys.stderr)
     return [([s.strip() for s in m[1].split('、')], m[2].strip(), m[3].strip()) for m in map(RULE.match, map(str.strip, path.read_text('utf-8-sig').splitlines())) if m]
 
 
 def build(kind, wish='', ask=()):
     folder, d = packs()[kind]; scopes = {'全部', '交付', kind, *d.get('with', [])}
-    link = lambda t: re.sub(r'\]\((?![A-Za-z]+:|#)([^)\s]+\.md)', lambda m: f']({(SKILL / "references").as_posix()}/{m[1]}', t).replace('`references/', f'`{(SKILL / "references").as_posix()}/').replace('`scripts/', f'`{(SKILL / "scripts").as_posix()}/')
+    link = lambda t: re.sub(r'\]\((?![A-Za-z]+:|#)([^)\s]+\.md)', lambda m: f']({(SKILL / "references").as_posix()}/{m[1]}', t)
     pick = lambda path: [r for r in rules(path) if set(r[0]) & scopes]
-    out = [f'# 本片要求（{kind}）', '', f'生成：{datetime.date.today().isoformat()}。这是本片的合同：做片、派活、审片都对着它。用户划掉或补的地方直接改本文件，改过的以本文件为准。', '']
+    out = [f'# 本片要求（{kind}）', '', f'生成：{datetime.date.today().isoformat()}。这是本片的合同：做片、派活、审片都对着它。用户划掉或补的地方直接改本文件，改过的以本文件为准。文中的 `references/`、`scripts/` 都在 `{SKILL.as_posix()}` 里。', '']
     if wish: out += ['## 用户原话', '', wish, '']
-    out += ['## 先问用户（只问这些，其余导演定）', ''] + [f'- [ ] {q}' for q in [*d.get('ask', []), *ask, *ASK] if not (('首歌' in q) and any('首歌' in x for x in d.get('ask', [])) and q in ASK)]
+    out += ['## 先问用户（只问这些，其余导演定）', ''] + [f'- [ ] {q}' for q in [*d.get('ask', []), *ask, *ASK] if not q in ASK and any(k in q and any(j in x for x in d.get('ask', [])) for k, j in (('首歌', '首歌'), ('尺子片', '参考片')))]
     out += ['', f'做法看 `{(folder / "做法.md").as_posix()}`' + (f'；用户的品味看 `{TASTE.as_posix()}`，提案、挑版、交稿前都读' if TASTE.exists() else '') + '。']
     out += ['', f'一个 Agent 做，还是两个分工，写在同一个文件夹的 `分工.md`；做法看 `{crew.PAGE.as_posix()}`。']
     for title, rows in ((f'{kind}专有的', pick(folder / '要求.md')), ('用户自己定的（和别处冲突时以这里为准）', pick(MINE)), ('每支片都守的', pick(LIB))):

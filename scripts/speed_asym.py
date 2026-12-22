@@ -1,5 +1,5 @@
 """速度曲线的不对称：每一次「加速—保持—减速」各用几帧。
-用法: python -X utf8 asym.py cam_speed.json [突出度=6]
+用法: python -X utf8 scripts/speed_asym.py cam_speed.json [突出度=6]
 - 曲线: cam_speed 的 V_smooth_02s（%W/s），按镜分开，不跨切点
 - 峰: scipy find_peaks(prominence>=突出度)；左右谷底取到相邻峰之间的最低点（相邻两次推不互相吞）
 - 起势 = 左谷底往上 10% → 90% 的帧数；保持 = 高于 90% 的帧数；
@@ -11,6 +11,7 @@
 import sys, json
 import numpy as np
 from scipy.signal import find_peaks
+if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'): sys.exit(__doc__)
 d = json.load(open(sys.argv[1], encoding="utf8")); prom = float(sys.argv[2]) if len(sys.argv) > 2 else 6
 by = {}
 for c in d["curves"]:

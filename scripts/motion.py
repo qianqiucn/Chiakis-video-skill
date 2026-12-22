@@ -1,6 +1,6 @@
 """Motion-curve check: how much the picture moves per frame, and its shape inside shots.
 
-Compares a build against the reference genre so motion follows the style (references/style-grammar.md §6b).
+Compares a build against the reference genre so motion follows the style.
 Usage:  python -I motion.py <video> <start> <dur> [<video2> <start2> <dur2> ...]
 Prints per range: mean in-shot motion, variation (CV), front/back ratio (>1 = snaps in then
 settles, <1 = starts still then builds), and an ASCII sparkline (cuts = tall spikes).
@@ -28,6 +28,7 @@ def series(ff, src, t0, dur):
 
 
 def report(name, v):
+    if not v: sys.exit(f'读不出 {name}：文件不在，或这一段没有画面')
     s = sorted(v); thr = s[int(len(s) * 0.94)]
     runs, cur = [], []
     for x in v:

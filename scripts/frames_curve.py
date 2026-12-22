@@ -1,5 +1,5 @@
 """逐帧基础曲线：亮度、相邻帧差（找切点）、低频音量。
-用法: python -X utf8 frames_curve.py 视频 输出.csv
+用法: python -X utf8 scripts/frames_curve.py 视频 输出.csv
 - 亮度: 缩到 320x180 灰度均值 (0-255)
 - 帧差: 与上一帧 320x180 灰度平均绝对差
 - 直方图差: 与上一帧 HSV(H,S) 直方图巴氏距离, 切点更稳
@@ -9,6 +9,7 @@ import sys, subprocess, csv
 import cv2, numpy as np
 import shutil
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _paths; FF = _paths.ffmpeg()
+if len(sys.argv) < 3: sys.exit(__doc__)
 src, out = sys.argv[1], sys.argv[2]
 cap = cv2.VideoCapture(src); prev = None; ph = None; rows = []
 while True:

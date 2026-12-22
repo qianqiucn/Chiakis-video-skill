@@ -144,6 +144,8 @@ def studio(folder, agent=None, name=None, browser=True):
 def new(folder, wish, agent=None, name=None, kind=None, split=None):
     import crew
     web = folder / 'web'
+    if web.exists():
+        sys.exit(f'{folder} 里已经有 web/：换个文件夹名，或直接接着做这个工程')
     work = folder / 'work'
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copytree(SKILL / 'assets/template', web, ignore=shutil.ignore_patterns('opening', 'example.js'))
@@ -168,7 +170,9 @@ def new(folder, wish, agent=None, name=None, kind=None, split=None):
     html = html[:html.index('<!-- fonts')] + '<script src="segments/film.js"></script>\n</body>\n</html>\n'
     page.write_text(html, 'utf-8')
     (web / 'timeline.js').write_text('window.T3_CONFIG = {fps:24, start:0, end:1};\n', 'utf-8')
-    (web / 'segments/film.js').write_text('// 先选定主动作，再按开片.md 写入 T3 段落。\n', 'utf-8')
+    (web / 'segments/film.js').write_text('// motion-sheet: work/动效表.md\n// motion: original.short-name\n'
+                                          f'// 怎么写：{refs}/stage.md 第 2–4 步；register、init、render、报探针的写法看 {(SKILL / "assets/template/segments/example.js").as_posix()}\n'
+                                          f'// 动法别照它：连着几版的平面动画用 T3.flow，见 {refs}/分镜与运镜.md「平面动画的速度」\n', 'utf-8')
     crew.write(folder, split)   # 一个 Agent 做，还是两个分工：写进 work/分工.md
     door = studio_files(folder, agent, name)
     print((work / '开片.md').read_text('utf-8'))
@@ -210,8 +214,10 @@ def run(folder, tool, *args):
     if _paths.get('queue'):
         env['CHIAKI_QUEUE_DIR'] = _paths.get('queue')
     env['CHIAKI_FFMPEG'] = _paths.ffmpeg()
-    subprocess.run([sys.executable, '-I', '-X', 'utf8', HERE / 'run_queue.py', 'web', '--lane', 'video',
-                    '--', 'node', HERE / tool, folder / 'web/index.html', *args], env=env, check=True)
+    done = subprocess.run([sys.executable, '-I', '-X', 'utf8', HERE / 'run_queue.py', 'web', '--lane', 'video',
+                    '--', 'node', HERE / tool, folder / 'web/index.html', *args], env=env)
+    if done.returncode:   # 工具自己已经说清楚哪里不对，不再叠一段 Python 堆栈
+        sys.exit(done.returncode)
 
 
 def play(folder, launch):
@@ -240,7 +246,12 @@ def render(a):
         return
     first = a.start if a.start is not None else round(cfg['start'] * fps)
     last = a.end if a.end is not None else round(cfg['end'] * fps)
-    audio = [] if a.silent else ['--audio', p / 'web' / cfg['audio'], '--audio-start',
+    song = '' if a.silent else cfg.get('audio')
+    if not a.silent and not song:
+        print('web/timeline.js 没写 audio，这次出无声的；有歌就写上 audio（相对 web/ 的路径）', flush=True)
+    if song and not (p / 'web' / song).is_file():
+        sys.exit(f'找不到声轨 {p / "web" / song}：改 web/timeline.js 的 audio')
+    audio = [] if not song else ['--audio', p / 'web' / song, '--audio-start',
                                   str(first / fps - cfg['start'] + cfg.get('audioOffset', 0))]
     options = ['--2k'] if a.action == 'master' else ['--scale', '0.6666666666666666']
     if a.action == 'master':
@@ -267,12 +278,12 @@ def main():
     kinds = list(spec.packs())
     parser = argparse.ArgumentParser(description='从一句话开始，按本片时间线试演和出片')
     commands = parser.add_subparsers(dest='action', required=True)
-    init = commands.add_parser('new')
+    init = commands.add_parser('new', help='开一支片：拷好舞台，写下原话和本片要求')
     init.add_argument('folder', type=Path)
     init.add_argument('wish')
     init.add_argument('--agent', help='导演这部片的应用，如 "Claude Code"：审片室「发送给 Agent」优先发给它')
     init.add_argument('--name', help='审片室里显示的片名（默认工程文件夹名）')
-    init.add_argument('--type', dest='kind', help='片种：' + ' / '.join(kinds))
+    init.add_argument('--type', dest='kind', choices=kinds, help='片种')
     crew.options(init)
     show = commands.add_parser('demo', help='放一支 12 秒的样片，看它能不能跑')
     show.add_argument('folder', type=Path)
@@ -281,14 +292,15 @@ def main():
     room.add_argument('--agent', help='导演这部片的应用，如 "Claude Code"')
     room.add_argument('--name', help='审片室里显示的片名')
     room.add_argument('--no-browser', action='store_true', help='只起服务，不开浏览器')
-    view = commands.add_parser('play')
+    view = commands.add_parser('play', help='在浏览器里放工程的网页')
     view.add_argument('folder', type=Path)
     view.add_argument('--no-open', action='store_true')
-    qa = commands.add_parser('review')
+    qa = commands.add_parser('review', help='把网页逐帧跑一遍，和成片对照找黑格、停死、报错；平时不用，用户要或查错时才跑')
     qa.add_argument('folder', type=Path)
-    qa.add_argument('video', type=Path)
-    for action in ('still', 'curves', 'preview', 'master'):
-        cmd = commands.add_parser(action)
+    qa.add_argument('video', type=Path, help='完整路径，或工程里的 out/名字_720p.mp4')
+    tips = {'still': '出指定的几格', 'curves': '出动作的曲线表', 'preview': '渲 720p 预览', 'master': '渲 2K'}
+    for action, tip in tips.items():
+        cmd = commands.add_parser(action, help=tip)
         cmd.add_argument('folder', type=Path)
         cmd.add_argument('name')
         if action == 'still':
@@ -300,6 +312,10 @@ def main():
             cmd.add_argument('--workers', type=int, default=1)
             cmd.add_argument('--silent', action='store_true', help='仅供无声试排')
     a = parser.parse_args()
+    if a.action not in ('new', 'demo') and not ((a.folder / 'web/index.html').is_file() or (a.action == 'studio' and a.folder.is_dir())):
+        sys.exit(f'{a.folder} 不是工程文件夹（里面没有 web/index.html）。新开一支用 cut.py new')
+    if a.action not in ('new', 'demo', 'play') and not shutil.which('node'):
+        sys.exit('没有 Node.js（要 22 以上）：https://nodejs.org')
     if a.action == 'new':
         new(a.folder, a.wish, a.agent, a.name, a.kind, crew.chosen(a))
     elif a.action == 'demo':
@@ -310,7 +326,10 @@ def main():
         play(a.folder.resolve(), not a.no_open)
     elif a.action == 'review':
         p = a.folder.resolve()
-        run(p, 'qa.mjs', '--out', p / 'work' / a.video.stem, '--draft', a.video.resolve())
+        video = a.video if a.video.is_file() else p / a.video
+        if not video.is_file():
+            sys.exit(f'找不到视频 {a.video}：写完整路径，或写工程里的 out/名字_720p.mp4')
+        run(p, 'qa.mjs', '--out', p / 'work' / video.stem, '--draft', video.resolve())
     else:
         render(a)
 

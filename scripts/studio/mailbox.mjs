@@ -280,7 +280,8 @@ function selfTest() {
   return bad ? 2 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const real = (p) => { try { return fs.realpathSync.native(p).toLowerCase(); } catch { return ''; } };   // also through a junction or a symlink
+if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   const argv = process.argv.slice(2), cmd = argv[0];
   const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
   const o = { project: opt('--project', ''), app: opt('--app', 'Agent'), title: opt('--title', ''), id: opt('--id', ''), hours: Math.max(0.001, +opt('--hours', 12) || 12), poll: Math.max(0.2, +opt('--poll', 1) || 1), json: argv.includes('--json'),

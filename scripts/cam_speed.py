@@ -1,7 +1,7 @@
 """cam_speed.py — Camera speed curve, smoothness/jitter, entry-impulse, and cut-momentum analyzer.
 
 Consolidates the camera-motion measurement pipeline referenced in
-`references/style-grammar.md` (§6b «Measuring») and `references/benchmark-quality.md` (§2b):
+`references/分镜与运镜.md`「怎么查」 (reference ranges: BENCHMARK_REF below):
   - Optical-flow frame-pair similarity estimation (DIS dense flow + Tukey IRLS primary,
     Shi-Tomasi + forward-backward LK + RANSAC secondary cross-check);
   - Per-shot speed curves in %W/s (raw + 0.2 s Savitzky-Golay smooth), jitter J and J/mean,
@@ -53,7 +53,7 @@ from scipy.signal import savgol_filter
 # RMS displacement factor on a uniform 16:9 grid under unit scale or rotation (mlib.py).
 RGRID = math.sqrt((1.0 + 0.5625 ** 2) / 12.0)  # ~0.33123
 
-# Reference ranges from references/benchmark-quality.md §2b (factual calibration, not hard gates).
+# Reference ranges (factual calibration, not hard gates).
 BENCHMARK_REF = {
     "calm_exemplar_3d": {
         "label": "Calm (exemplar 3D opening, 30 fps)",
@@ -70,8 +70,8 @@ BENCHMARK_REF = {
         "jitter_over_mean": "0.013-0.019 (rule: <= 0.03)",
         "step_ratio": "1.25 steady, 1.6 rushing",
     },
-    "emotional_yi": {
-        "label": "Emotional (Yi PV chorus/drop, 30 fps)",
+    "emotional_fast_pv": {
+        "label": "Emotional (a fast PV: chorus and drop, 30 fps)",
         "entry_speed": "40-100 %W/s (up to 140 accent)",
         "slow_part": "1-3 %W/s, never 0 (1.4-1.9)",
         "rush": "last 3-6 f, x1.4-2.0/f, to >= 20 (40-120 accent)",
@@ -332,7 +332,7 @@ def detect_cuts_mad(
 ) -> tuple[list[int], int]:
     """Fast 320-wide grayscale pass to auto-detect hard cuts (MAD > thresh, >= min_gap apart).
 
-    Matches benchmark-quality.md §3a ("frame difference > 24, at least 6 f apart") using
+    The house measure ("frame difference > 24, at least 6 f apart") using
     greedy peak suppression within min_gap frames so multi-frame transition spikes yield
     a single cut at the highest MAD peak.
     Returns (cuts_list, total_decoded_frames).
@@ -1403,7 +1403,7 @@ def analyze_probe(
         cut_rows.append(crow)
 
     # -----------------------------------------------------------------------
-    # Clip-level summary (exact summ.py + benchmark-quality.md §2b metrics)
+    # Clip-level summary (exact summ.py + reference-range metrics)
     # -----------------------------------------------------------------------
     measured_shots = [s for s in shot_rows if "mean" in s]
     moving_shots = [s for s in measured_shots if s["mean"] >= 3.0]
@@ -1572,8 +1572,8 @@ def print_report(res: dict, show_frames: bool = False) -> None:
         f"| cuts={len(meta['cuts'])} ({meta['cut_source']}) ==="
     )
 
-    # 1. Summary vs benchmark-quality.md §2b
-    print("\n--- Summary vs benchmark-quality.md §2b ---")
+    # 1. Summary vs the reference ranges
+    print("\n--- Summary vs reference ranges (BENCHMARK_REF) ---")
     jm_m = sm["jitter_over_mean_moving"] or sm["jitter_over_mean_all"]
     pm_m = sm["peak_over_mean"]
     er_imp = sm["entry_peak_over_rest_impulse"]
@@ -1592,19 +1592,19 @@ def print_report(res: dict, show_frames: bool = False) -> None:
     if sm["shape_counts"]:
         print("  Shapes: " + ", ".join(f"{k} {v}" for k, v in sorted(sm["shape_counts"].items(), key=lambda x: -x[1])))
     print(f"  Jitter (J/mean):        {_med_str(jm_m, '.3f')}   [ref: calm 0.013-0.019; continuous <= 0.03]")
-    print(f"  Peak / mean (moving):   {_med_str(pm_m, '.2f')}   [ref: calm >= 2.5; Yi chorus 4.6-9.9]")
+    print(f"  Peak / mean (moving):   {_med_str(pm_m, '.2f')}   [ref: calm >= 2.5; fast PV 4.6-9.9]")
     print(f"  t70 (moving):           {_med_str(sm['t70'], '.2f')}   [ref: expo.out ~0.17, power4 ~0.26, uniform 0.70]")
-    print(f"  Entry peak / rest:      impulse {_med_str(er_imp, '.1f')} | all-mov {_med_str(er_mov, '.1f')} | LK {_med_str(er_lk, '.1f')}   [ref: Yi >= 10, med 39 LK / 94 DIS]")
+    print(f"  Entry peak / rest:      impulse {_med_str(er_imp, '.1f')} | all-mov {_med_str(er_mov, '.1f')} | LK {_med_str(er_lk, '.1f')}   [ref: fast PV >= 10, med 39 LK / 94 DIS]")
     print(f"  Step ratio p95 / max:   p95 {_med_str(sm['step_ratio_p95'], '.2f')} | max {_med_str(sm['step_ratio_max'], '.2f')}   [ref: 1.25 steady, 1.6 rush, <= 2.0 near cut]")
 
     if sm["n_cuts_total"] > 0:
         ff_pct = f"{sm['fast_to_fast_pct']:.1f}%" if sm["fast_to_fast_pct"] is not None else "-"
         print(f"  Cuts measurable:        {sm['n_cuts_measurable']}/{sm['n_cuts_total']} (pre>=6: {sm['pre_cut_moving_ge6_count']}, pre>=20: {sm['pre_cut_fast_ge20_count']})")
-        print(f"  Cuts >=20 both sides:   {sm['fast_to_fast_count']}/{sm['n_cuts_measurable']} ({ff_pct}; same-dir {sm['fast_to_fast_same_dir_count']}/{sm['fast_to_fast_count']})   [ref: Yi >= 33% (34-39%)]")
-        print(f"  Cut speed ratio (B/A):  both-mov {_med_str(br, '.2f')} | fast->fast {_med_str(ffr, '.2f')}   [ref: calm 0.42-3.6 med 1.14; Yi 0.6-2.0 med 1.28]")
+        print(f"  Cuts >=20 both sides:   {sm['fast_to_fast_count']}/{sm['n_cuts_measurable']} ({ff_pct}; same-dir {sm['fast_to_fast_same_dir_count']}/{sm['fast_to_fast_count']})   [ref: fast PV >= 33% (34-39%)]")
+        print(f"  Cut speed ratio (B/A):  both-mov {_med_str(br, '.2f')} | fast->fast {_med_str(ffr, '.2f')}   [ref: calm 0.42-3.6 med 1.14; fast PV 0.6-2.0 med 1.28]")
         print(f"  Cut direction angle:    {_med_str(ang_s, '.1f')} deg (same-dir {sm['both_moving_same_dir_count']}/{sm['both_moving_count']} both-mov)   [ref: calm 15-30 deg]")
-        print(f"  Still-to-rush (<6->20): {sm['still_to_rush_count']}/{sm['n_cuts_measurable']}   [ref: planned accents only; Yi 12/64]")
-        print(f"  Braking cuts (20-><6):  {sm['braking_count']}/{sm['n_cuts_measurable']}   [ref: calm 0/12; Yi 1-2/64]")
+        print(f"  Still-to-rush (<6->20): {sm['still_to_rush_count']}/{sm['n_cuts_measurable']}   [ref: planned accents only; fast PV 12/64]")
+        print(f"  Braking cuts (20-><6):  {sm['braking_count']}/{sm['n_cuts_measurable']}   [ref: calm 0/12; fast PV 1-2/64]")
         print(f"  Weak restarts (<6->6-20): {sm['weak_restart_count']}/{sm['n_cuts_measurable']} | Mid->Mid: {sm['mid_to_mid_count']} | Still->Still: {sm['still_to_still_count']}")
         if sm["cut_class_counts"]:
             print("  Cut classes: " + ", ".join(f"{k} {v}" for k, v in sorted(sm["cut_class_counts"].items(), key=lambda x: -x[1])))
@@ -2353,7 +2353,7 @@ def load_probe_json_dict(data: dict) -> dict:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        description="Camera speed curve, jitter, entry-impulse, and cut-momentum analyzer (style-grammar §6b)."
+        description="Camera speed curve, jitter, entry-impulse, and cut-momentum analyzer (references/分镜与运镜.md)."
     )
     ap.add_argument("video", nargs="?", help="Input video file (omit with --from-probe, --self-test, or --noise-floor)")
     ap.add_argument("--from-probe", metavar="PROBE.json", help="Re-analyze a saved probe JSON without recomputing flow")

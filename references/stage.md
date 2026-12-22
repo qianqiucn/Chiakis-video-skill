@@ -1,18 +1,18 @@
 # T3 工作台
 
-命令在本 Skill 根目录运行。要 Node 22 或更新版本、Chrome 或 Edge、Python 3.10 以上、FFmpeg 与 ffprobe；放在哪由 `scripts/_paths.py` 找，找不到用 `_paths.py set` 指过去。随附的 Three r187、GSAP 都是本地文件，不联网。新工程放 Skill 之外。
+命令在本 Skill 根目录运行，下面写着「工程」的地方都换成工程的完整路径。要 Node 22 或更新版本、Chrome 或 Edge、Python 3.10 以上、FFmpeg；放在哪由 `scripts/_paths.py` 找，找不到用 `_paths.py set` 指过去。随附的 Three r187、GSAP 都是本地文件，不联网。新工程放 Skill 之外。
 
 ## 导演接一句话
 
 ```powershell
-python -X utf8 scripts/cut.py new "../新工程" "用户原话"
+python -X utf8 scripts/cut.py new "工程的完整路径" "用户原话" --type 片种
 ```
 
-这一步只落愿望、开片判断和独立 T3 舞台。继续选案、准备实际材料、写段落并出片。不能把空舞台、初排和提案当作委托成片。已有工程直接进入下面对应步骤。
+片种见 `spec.py --list`。这一步只落愿望、开片判断、本片要求和独立 T3 舞台，接着选案、准备实际材料、写段落并出片。已有工程直接进入下面对应步骤。
 
-1. 看片、听音乐、核材料。镜头按[镜头手册](shot-recipes.md)的可见变化选择，风格候选在[十五种媒介](mg-styles.md)。由导演给分工说明，写明原话中不可改变的条件、主动作、参考范围和交接。段落负责人有权发展提案，允许更多镜头、自制动作、加层、留白。方向变化先让导演决定。独立首看只给放映件。
-2. 在 web/timeline.js 设置 window.T3_CONFIG，fps 为实际帧率，start、end 和 audioOffset 按秒，end 不含，audio 相对 web。单段摄影函数可以读同一组输出帧和事件键。声轨和素材放 web/assets，混音和拍点留在工程。可选 holds 为主动停读的绝对帧区间，例如 [{start:538,end:579,reason:"共同停读"}]。不要把卡帧登记成静止。
-3. 在 web/segments/film.js 写 T3.register，段落按 z 叠放。init(layer) 建画布或 DOM，render(t,lt) 取时间，不累加状态。用 T3.frame(t) 接项目时钟，T3.hold 等图像、字体和场景准备。设计画幅 1920×1080，细节需 2K 时将画布内分辨率和 Three 缓冲设为 2560×1440，再按设计坐标绘制；或者加 `rs2k.js`，画布照写 1920×1080（见[加载顺序](#load)）。两种别在同一张画布上叠用。按需在 index.html 引入其他库。指定构图或媒介时按原要求。
+1. 看片、听音乐、核材料。镜头按[镜头手册](shot-recipes.md)的可见变化选择，风格候选在[十五种媒介](mg-styles.md)。由导演给分工说明，写明原话中不可改变的条件、主动作、参考范围和交接。段落负责人有权发展提案，允许更多镜头、自制动作、加层、留白。方向变化先让导演决定。
+2. 在 web/timeline.js 设置 window.T3_CONFIG，fps 写 24，start、end 和 audioOffset 按秒，end 不含，audio 相对 web。单段摄影函数可以读同一组输出帧和事件键。声轨和素材放 web/assets，混音和拍点留在工程。可选 holds 为主动停读的绝对帧区间，例如 [{start:538,end:579,reason:"共同停读"}]。不要把卡帧登记成静止。
+3. 在 web/segments/film.js 写 T3.register，段落按 z 叠放。约定写在 `engine.js` 开头，整段范例看 `assets/template/segments/example.js` 和[样片](../packs/平面动画/样片/web/segments/film.js)。init(layer) 建画布或 DOM，render(t,lt) 取时间，不累加状态。用 T3.frame(t) 接项目时钟，T3.hold 等图像、字体和场景准备。设计画幅 1920×1080，画布一律照这个写：模板默认带 `rs2k.js`，出 2K 时自动按 2560×1440 画（见[真 2K](#load)）。只有没加载它的旧工程，才把画布内分辨率设成 2560×1440、自己按设计坐标缩放；两种别在同一张画布上叠用。按需在 index.html 引入其他库。指定构图或媒介时按原要求。
 4. 动效表记到画面能解释为止。脚本开头写 `// motion-sheet: work/动效表.md` 及 `// motion: curve.house, original.tide` 等对应动作。original. 后用英文小写、数字与短横线。命名只是为了寻回动作。曲线有分歧时用 T3.motionProbe 取实际屏幕位置。未调用的预设不必硬塞。无字、静镜和同步运动同样可以成立。
 5. 须核实数值时用项目原表，图、数和单位从同一份输入产生。图例和刻度的顺序照原表，不拿占位符当实测。改标签或数值后，在真实画幅再验。
 
@@ -56,13 +56,13 @@ python -X utf8 scripts/cut.py new "../新工程" "用户原话"
 <script src="lib/gate.js"></script>       <!-- 换画幅 -->
 <script src="lib/sequence.js"></script>
 <script src="lib/mgcut.js"></script>      <!-- 换景图形 -->
-<script src="lib/look.js"></script>       <!-- 下面四个里 print、glow、tube 要它 -->
+<script src="lib/look.js"></script>       <!-- print、glow、tube、prism3d 要它 -->
 <script src="lib/motion/print.js"></script>
 <script src="lib/motion/glow.js"></script>
 <script src="lib/motion/tube.js"></script>
-<script src="lib/motion/light.js"></script>
+<script src="lib/motion/light.js"></script>   <!-- motes3d 要它 -->
 <!-- three：T3.hold + importmap + film3d_boot.mjs，照 lib/film3d.js 文件头抄 -->
-<script src="lib/blender_cam.js"></script>
+<script src="lib/blender_cam.js"></script>       <!-- 读 Blender 摄影机时加 -->
 <script src="lib/motion/prism3d.js"></script>
 <script src="lib/motion/motes3d.js"></script>
 <script src="lib/motion/three_post.js"></script>
@@ -77,24 +77,37 @@ python -X utf8 scripts/cut.py new "../新工程" "用户原话"
 ## 试演、带声复看与交付
 
 ```powershell
-python -X utf8 scripts/cut.py play "../02_新题"
-python -X utf8 scripts/cut.py still "../02_新题" 取景 "249,308,318,326,327,331"
-python -X utf8 scripts/cut.py curves "../02_新题" 曲线
-python -X utf8 scripts/cut.py preview "../02_新题" 抬腕 --start 285 --end 352
-python -X utf8 scripts/cut.py preview "../02_新题" 试映
-python -X utf8 scripts/cut.py master "../02_新题" 交片
-python -X utf8 scripts/cut.py review "../02_新题" "../02_新题/out/交片_2k.mp4"
+python -X utf8 scripts/cut.py play "工程"
+python -X utf8 scripts/cut.py still "工程" 取景 "249,308,318,326,327,331"
+python -X utf8 scripts/cut.py curves "工程" 曲线
+python -X utf8 scripts/cut.py preview "工程" 抬腕 --start 285 --end 352
+python -X utf8 scripts/cut.py preview "工程" 试映
+python -X utf8 scripts/cut.py master "工程" 交片
+python -X utf8 scripts/cut.py review "工程" "工程/out/交片_2k.mp4"
 ```
 
-每一行可单独用。双击工程的「打开工程.cmd」等于 play。空格键或按钮播放，方向键逐格。关窗口结束本地服务。实时舞台受显卡影响可能跳格，按导出影片判断节奏。still 给工程标号。preview 和 master 调逐帧渲染，Windows 本机单工作进程起步，前者输出 out 名下的 _720p.mp4，后者输出 _2k.mp4。--start 到 --end 是绝对帧，含起不含止，声音同位截取。改名保留首版。无声试排才用 --silent。
+交片前单跑的动效检查，输出写进工程：
 
-review 把网页逐帧执行与实际视频放在一起。对照时用同一剪辑、同一范围的文件。未预期静止要复看，技术错误仍报。计划停读、按停表演和实拍静镜可以保留。曲线能定位过点和急停，不能自动决定是否删掉镜头。最后亲自原速看听交付件，比较入口、主拍和最弱交接。
+```powershell
+node scripts/motion_lint.mjs "工程/web/index.html" --out "工程/work/动效检查"
+```
 
+每一行可单独用。Windows 上双击工程的「打开工程.cmd」等于 play。空格键或按钮播放，方向键逐格。关窗口结束本地服务。实时舞台受显卡影响可能跳格，按导出影片判断节奏。still 给工程标号。preview 和 master 调逐帧渲染，Windows 本机单工作进程起步，前者输出 out 名下的 _720p.mp4，后者输出 _2k.mp4。--start 到 --end 是绝对帧，含起不含止，声音同位截取。timeline.js 没写 audio 就出无声的；有歌想先无声试排，用 --silent。
+
+review 把网页逐帧执行与实际视频放在一起。对照时用同一剪辑、同一范围的文件。未预期静止要复看，技术错误仍报。计划停读、按停表演和实拍静镜可以保留。曲线能定位过点和急停，不能自动决定是否删掉镜头。最后把交付件从头到尾抽帧拼成一张看，比较入口、主拍和最弱交接；重拍用 `scripts/onsets.py` 核，听感写「待验」交给用户。
 
 ## 审片室
 
 ```powershell
-python -X utf8 scripts/cut.py studio "../02_新题"
+python -X utf8 scripts/cut.py studio "工程"
 ```
 
-打开审片室（scripts/studio）：时间线上的渲染条绿是渲好、黄是改过要重渲、红是没渲；渲过的帧从帧缓存流畅播放，没渲的由网页当场算；回车渲染，片子一改就自动重渲。暂停后用左边的工具在画面上标（定位点圈、画笔、箭头、矩形、椭圆，四种颜色，Ctrl+Z 撤销，H 隐藏），在右栏写一句保存；「发送给 Agent」把清单连同每条一张带标记的截图存进工程的 work/review/ 并交给做片的 Agent。`cut.py new` 已在工程里放好「打开审片室.cmd」、studio.json 和 work/review/README.md，之前建的工程第一次运行 studio 时补上；`--agent "Claude Code"` 记下导演这部片的应用。做片的 Agent 一开工就在后台运行 `node scripts/studio/mailbox.mjs wait --project <工程> --app "<应用>" --title "<对话>"`，用户一发送它就带着清单返回，先逐条复述再改。整片 preview 会在视频旁写一份说明（同名 .json），审片室据此把它拆进帧缓存，一打开就是绿的。它和 quickcut-rank-video 的审片室端口、身份各自独立，可以同时开。
+打开审片室（scripts/studio）：时间线上的渲染条绿是渲好、黄是改过要重渲、红是没渲；渲过的帧从帧缓存流畅播放，没渲的由网页当场算；回车渲染，片子一改就自动重渲。暂停后用左边的工具在画面上标（定位点圈、画笔、箭头、矩形、椭圆，四种颜色，Ctrl+Z 撤销，H 隐藏），在右栏写一句保存；「发送给 Agent」把清单连同每条一张带标记的截图存进工程的 work/review/ 并交给做片的 Agent。`cut.py new` 已在工程里放好审片室的入口（Windows 是「打开审片室.cmd」，macOS 是 open-studio.command，Linux 是 open-studio.sh）、studio.json 和 work/review/README.md，之前建的工程第一次运行 studio 时补上；`--agent "Claude Code"` 记下导演这部片的应用。做片的 Agent 一开工就在后台运行 `node scripts/studio/mailbox.mjs wait --project <工程> --app "<应用>" --title "<对话>"`，用户一发送它就带着清单返回，先逐条复述再改。整片 preview 会在视频旁写一份说明（同名 .json），审片室据此把它拆进帧缓存，一打开就是绿的。
+
+<a id="parts"></a>
+### 平面层怎么报给审片室
+
+「平面」页能按组撤层试看、看每条动作的起止和同时在动几条，靠的是段落里的登记，没报就看不到：页面加载 `lib/parts.js`（模板默认带），用 `T3.part(id,{group,name,el,seg})` 按版面作用报层（十组见 parts.js 开头），`T3.keys({hit,land,read,why})` 报三个关键帧，每个动作用 `T3.motionProbe` 登记并在 meta 里写 `part / name / does / role`。工程 timeline.js 写了 `bpm`（和 `beatOffset`）时，动作底下画拍和小节。
+
+- 动作的进度写成 `T3.at('动作id', f, 起帧, 帧数, '曲线名')`，用户就能在审片室里挪格、对齐到拍、换曲线，当场看到，再写进改动单发给你；渲染不受影响。
+- 连着几版的 `T3.flow` 没有这个入口，要能挪格，写 `g.x(f - T3.tune('动作id').shift)`。

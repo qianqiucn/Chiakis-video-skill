@@ -31,7 +31,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export { CHROME, findFfmpeg } from './_paths.mjs';
-import { CHROME, findFfmpeg } from './_paths.mjs';
+import { CHROME, findFfmpeg, needChrome, GPU_FLAGS } from './_paths.mjs';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 
@@ -376,7 +376,7 @@ async function motionStatus(pageFile, quietEval) {
     const L = await lintMod;
     res = L.staticScan(page);                           // synchronous, never throws
     rt = await L.runtimeState({ evaluate: quietEval });
-    line = res.error ? `motion: the lint could not finish (${firstLine(res.error)}); run node ${LINT} ${page}` : L.motionLine(res, rt);
+    line = res.error ? `motion: the lint could not finish (${firstLine(res.error)}); run node "${LINT}" "${page}"` : L.motionLine(res, rt);
   } catch (e) {
     line = `motion: not checked, scripts/motion_lint.mjs did not load (${firstLine(e)})`;
   }
@@ -385,13 +385,13 @@ async function motionStatus(pageFile, quietEval) {
 }
 
 export async function openPage(pageFile, { query = '', settle = 1200, width = 1920, height = 1080, onRenderError = null, motion = true, callTimeout = +(process.env.CHIAKI_CDP_TIMEOUT_MS || process.env.CHIAKI_CDP_TIMEOUT_MS || 25000), cpu = null } = {}) {
-  if (!/(^|,)web:/.test(process.env.CHIAKI_QUEUE_HELD || '')) console.error('[_cdp] headless Chrome started outside scripts/run_queue.py web: run the command through it (production.md Toolkit «Rules»)');
+  if (!/(^|,)web:/.test(process.env.CHIAKI_QUEUE_HELD || '')) console.error('[_cdp] headless Chrome started outside scripts/run_queue.py web: run the command through it (references/开工与下限.md「渲染」)');
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'qcrv-cdp-'));
   // GPU raster/compositing (D3D11 via ANGLE) by default: ≈ 1.8× faster on filter-heavy pages, PSNR 41–48 dB vs the CPU
 // path. CHIAKI_CPU=1 or { cpu: true } → software path (--disable-gpu).
   const useCpu = cpu !== null ? !!cpu : (process.env.CHIAKI_CPU === '1' || process.env.CHIAKI_CPU === '1');
-  const gpu = useCpu ? ['--disable-gpu'] : ['--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'];
-  const proc = spawn(CHROME, ['--headless=new', ...gpu, '--hide-scrollbars', '--mute-audio',
+  const gpu = useCpu ? ['--disable-gpu'] : GPU_FLAGS;
+  const proc = spawn(needChrome(), ['--headless=new', ...gpu, '--hide-scrollbars', '--mute-audio',
     `--user-data-dir=${prof}`, '--allow-file-access-from-files', '--remote-debugging-port=0', '--disable-lcd-text',
     `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
   let port = 0;
@@ -400,7 +400,7 @@ export async function openPage(pageFile, { query = '', settle = 1200, width = 19
     try { port = +fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
     if (!port) await sleep(100);
   }
-  if (!port) { try { proc.kill(); } catch {} try { fs.rmSync(prof, { recursive: true, force: true }); } catch {} throw new Error('Chrome did not start'); }
+  if (!port) { try { proc.kill(); } catch {} try { fs.rmSync(prof, { recursive: true, force: true }); } catch {} throw new Error(`Chrome 没起来：再跑一次；还不行就手动开一次 ${CHROME}，看它报什么`); }
   let wsUrl = null;
   for (let i = 0; i < 100 && !wsUrl; i++) {
     if (proc.exitCode !== null) break;

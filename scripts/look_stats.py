@@ -1,5 +1,5 @@
 """一段片的「看得见的毛病」读数：停格、变化面积、常驻件、颜色、空黑。
-用法: python -I -X utf8 look_stats.py 片.mp4 起帧 止帧 [每几格取样一次，默认 6]
+用法: python -I -X utf8 scripts/look_stats.py 片.mp4 起帧 止帧 [每几格取样一次，默认 6]
 帧号从 0 起，按这个文件自己的帧数（截出来的片不是整片帧号）。镜头和物体一起算，不分谁在动。
 定义（缩到 640x360）：
   变化   与上一格相差 24 级以上的像素占全幅多少
@@ -13,6 +13,8 @@ import sys
 import cv2
 import numpy as np
 
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
 src, a, b = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 step = int(sys.argv[4]) if len(sys.argv) > 4 else 6
 cap, i, fr, ed = cv2.VideoCapture(src), 0, [], []

@@ -156,6 +156,7 @@ def grams(s): s = re.sub(r"\s+", "", str(s).lower()); return {s[i:i + 2] for i i
 
 
 def cmd_find(a):
+    if not installed(): return print('还没装任何包，所以找不到。先 library.py list 看有哪些包、多大，挑一包报给用户，他点头后 get 包名 --yes，再来 find')
     q = grams(a.words); R = []
     for pack, (root, d) in installed().items():
         for i in d["items"]:

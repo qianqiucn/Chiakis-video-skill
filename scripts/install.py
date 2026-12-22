@@ -19,6 +19,7 @@ OLD_PLACES = {'claude': [f'skills/{OLD}', 'commands/chiaki.md', *[f'agents/chiak
 
 
 def put(host, dry):
+    if host not in HOSTS and not re.search(r'[\\/~.:]', host) and not Path(host).is_dir(): sys.exit(f'不认识「{host}」：可用 claude、codex、antigravity；要装到别的文件夹，写完整路径')
     title, base = HOSTS.get(host) or (host, Path(host).expanduser().resolve()); box = base / NAME; to = box / 'skills' / NAME if host == 'antigravity' else box
     if box.resolve() == ROOT or ROOT.is_relative_to(box.resolve()): sys.exit(f'你正在运行的就是 {box} 这一份，请从下载的文件夹里装')
     print(f'{title}：{"会装到" if dry else "装到"} {to}')
@@ -40,7 +41,7 @@ def check():
     node = shutil.which('node'); v = subprocess.run([node, '--version'], capture_output=True, text=True).stdout.strip() if node else ''
     rows.append(('Node.js 22+', bool(v) and int(re.sub(r'\D.*', '', v[1:]) or 0) >= 22, v or '没有', 'https://nodejs.org'))
     r = subprocess.run([node, '--input-type=module', '-e', f"const p = await import({json.dumps((ROOT / 'scripts/_paths.mjs').as_uri())}); console.log(p.CHROME)"], capture_output=True, text=True, encoding='utf-8').stdout.strip() if node else ''
-    rows.append(('Chrome 或 Edge', bool(r) and Path(r).exists(), r if r and Path(r).exists() else '没找到', 'https://www.google.com/chrome'))
+    rows.append(('Chrome 或 Edge', bool(r) and Path(r).exists(), r if r and Path(r).exists() else '没找到' if node else '装好 Node.js 才能查', 'https://www.google.com/chrome'))
     f = _paths.ffmpeg(need=False); rows.append(('FFmpeg', bool(f), f or '没找到', '装 requirements.txt 就有，或自己装好放进 PATH'))
     lack = [m for m, n in (('numpy', 'numpy'), ('scipy', 'scipy'), ('cv2', 'opencv-python'), ('PIL', 'Pillow'), ('fontTools', 'fonttools')) if not _has(m, _paths.pylibs())]
     rows.append(('Python 包', not lack, '齐了' if not lack else '缺 ' + '、'.join(lack), f'python -m pip install -r "{ROOT / "requirements.txt"}"'))

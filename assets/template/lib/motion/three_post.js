@@ -3,8 +3,8 @@
  * Portions adapted from Lemo-Opuscar (https://github.com/lemomo-ai/lemo-opuscar), Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab, MIT License.
  *
  * Library ids: fx.env-sweep, fx.dof3d, fx.ao3d, fx.color-wave3d, fx.lineart, fx.stage-bloom, fx.soft-knee
- *   Index: references/motion-library.md; classic script using `window.THREE` (`assets/template/lib/three/three.min.js`, zero `examples/jsm` imports).
- *   Loads cleanly without Three.js present; throws `T3MotionError` naming `lib/three/three.min.js` only when a 3D factory is invoked.
+ *   Index: references/motion-library.md; classic script using `window.THREE` (three r187 through lib/film3d_boot.mjs).
+ *   Loads cleanly without Three.js present; throws `T3MotionError` only when a 3D factory is invoked.
  *
  * API (defaults shown):
  *   T3.fx.envSweep.at(f, { at = 0, dur = 24, beats = null, sweepSec = 0.75, fps, azimuth = 0, arc = 2.7,
@@ -54,7 +54,7 @@
  * Resolution scale (T3.RS): dof3d, ao3d (colour RT only; half-res AO buffers stay at stage scale), and lineart read
  * `opts.rs ?? T3.RS ?? 1` so physical RTs and stage-unit radii (maxCoc, rSilhouette/rOcclusion/rCrease) stay invariant.
  * Units: f/at/dur in frames, width/height/maxCoc/rSilhouette in stage px, focus/radius/thickness in world units.
- * Load order: engine.js, ez.js, moves.js, cuts.js (optional shared colorWaveAt), then this module; load `lib/three/three.min.js` before calling 3D factories.
+ * Load order: engine.js, ez.js, moves.js, cuts.js (optional shared colorWaveAt), then this module; three.js must be loaded before calling 3D factories.
  * Cost per frame at 1920 x 1080 (GPU): envSweep ~0.9 ms; dof3d ~2.8 ms; ao3d ~2.1 ms; colorWave3d ~0.2 ms; lineart ~3.6 ms (4x jitter).
  * Tests: assets/examples/motion/test_three_post.mjs, assets/examples/tools/test_r6_b4_pixels.mjs.
  */
@@ -103,7 +103,7 @@
   function requireTHREE(api) {
     const THREE = window.THREE || (window.THREE3 && window.THREE3.THREE);
     if (!THREE || !THREE.WebGLRenderer) {
-      throw err(`${api}: Three.js (window.THREE) is not loaded; add <script src="lib/three/three.min.js"></script> before segment scripts`);
+      throw err(`${api}: Three.js (window.THREE) is not loaded: add the importmap and lib/film3d_boot.mjs as written at the top of lib/film3d.js`);
     }
     return THREE;
   }

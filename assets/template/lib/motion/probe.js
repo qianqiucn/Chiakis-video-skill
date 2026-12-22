@@ -1,7 +1,7 @@
 /* lib/motion/probe.js — curve probes: a segment names the moves it draws, so their curves can be plotted (motion library, R1)
  *
  * Library ids: curve.probe
- *   How many probes a passage needs and of which moves: motion-library «Curve sheet». scripts/motion_lint.mjs --curves
+ *   How many probes a passage needs and of which moves: references/stage.md「平面层怎么报给审片室」. scripts/motion_lint.mjs --curves
  *   samples every probe and draws tools/out/motion/curves.svg.
  *
  * API (frozen in the library plan; extras marked +):

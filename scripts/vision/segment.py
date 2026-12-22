@@ -2,7 +2,7 @@
 thing you name, SAM 2.1 masks it to the pixel. Use for parallax layers, occlusion (UI passing behind
 her head), and as the masks a clean plate is pasted back inside (assets.py parts).
 
-Usage (the vision venv on D:):
+Usage (a Python that has torch and transformers; the models are downloaded the first time):
   python -I segment.py <image> "girl. sleep mask. tail." <outdir>
         [--box 0.30] [--text 0.25] [--feather 1.2] [--all] [--pick whole|best]
 Tested on CPU: ~4.5 s detect + ~1 s mask per image. Clean on plain/soft backgrounds (a
@@ -16,7 +16,6 @@ Models live in the Hugging Face cache (HF_HOME); runs offline once downloaded.
 """
 import argparse, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import _paths; _paths.get("hf_home") and os.environ.setdefault("HF_HOME", _paths.get("hf_home"))
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
 sys.stdout.reconfigure(encoding="utf-8")
 import numpy as np
 import torch

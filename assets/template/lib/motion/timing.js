@@ -31,7 +31,7 @@
  *       r (degrees) = (T3.rand(F, rotSeed) − ½)·rot·size. amp (px) is required (e.g. 20–30 px for a heavy drop).
  *       F = Math.round(f) (the engine's frame rounding): the shake is one offset per frame, so sub-frame samples of
  *       one frame (T3.blur.shutter) share it instead of smearing both sides.
- *       Add x, y to the shot's offset, r to its rotation. How many shakes an intro has: house-style §6.
+ *       Add x, y to the shot's offset, r to its rotation.
  *   T3.tail(f, fCut, kind = 'afterimage') → opacity 0 … 1
  *       trans.tail: the outgoing picture (or its light) carried over the cut, per frame from fCut, the new shot's first
  *       frame: 'afterimage' 38 / 16 / 5 / 2 % (then 0), the previous picture drawn over the new shot (commonly drawn at

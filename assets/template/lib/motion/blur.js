@@ -2,7 +2,7 @@
  *
  * Library ids: fx.shutter, fx.radial
  *   Index: references/motion-library.md (the entries' «Timing (here)» numbers are this file's defaults).
- *   Where blur goes and where it does not: house-style §4.
+ *   Where blur goes and where it does not: references/compositing.md.
  *
  * The numbers are pure in the frame: times, weights, spreads and scales come from f and the options only. The canvas
  * functions draw on scratch canvases the size of ctx.canvas, kept between calls (a cache, never state: the picture of

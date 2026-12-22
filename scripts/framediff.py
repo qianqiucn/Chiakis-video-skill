@@ -3,10 +3,10 @@
   framediff.py <a.mp4> <b.mp4> [--from F --to T] [--box x0,y0,x1,y1] [--threshold 36]
         per-frame PSNR of B against A (frames 0-based, both at the same fps and size). Re-encoding alone scores about
         37–48 dB; a frame below the threshold (36 dB) really changed. Prints the changed frame ranges, the lowest
-        frames and a summary. Use it before every delivery on the locked ranges (quality-bar Gate B2).
+        frames and a summary. Use it before every delivery on the locked ranges.
   framediff.py img <a.png> <b.png> [--box ...] [--out heat.jpg]
         max / mean difference, the share of pixels that moved by more than 6 levels, the changed area's bbox, and
-        an optional heat map (look.py pair --diff draws the same side by side).
+        an optional heat map.
 """
 import argparse, glob, os, re, shutil, subprocess, sys, tempfile
 import numpy as np

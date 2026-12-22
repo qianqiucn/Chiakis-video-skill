@@ -11,6 +11,6 @@ Standalone demonstration and automated tests for `assets/template/lib/film3d.js`
 # Unit tests (no browser required)
 node assets/examples/film3d/test_film3d.mjs
 
-# Native 2K verification (via run_queue.py)
-python -I -B -X utf8 scripts/run_queue.py web --lane agy -- node scripts/native_check.mjs assets/examples/film3d/index.html 0,24,47 --scale 1.3333333
+# Three frames at native 2K (via run_queue.py); write them outside the skill
+python -I -X utf8 scripts/run_queue.py web --lane film3d -- node scripts/snap.mjs assets/examples/film3d/index.html <outDir> "0,24,47" --scale 1.3333333 --query "&rs=2k" --png
 ```

@@ -25,7 +25,7 @@
 (function () {
   const cfg = window.T3_CONFIG || {};
   const FPS = cfg.fps || 24, T0 = cfg.start || 0, T1 = cfg.end != null ? cfg.end : 10;
-  const segs = [], holds = [];
+  const segs = [], holds = [], reads = [];
   const HOLD_S = cfg.holdTimeout || 10;   // < the ~15 s _cdp.mjs (snap / render_fast) waits for T3_READY
   let stage, t = T0, playing = false, last = 0, pending = 0;
   // optional music: T3_CONFIG.audio = 'assets/music.m4a', audioOffset = second in the file at T0.
@@ -98,6 +98,9 @@
     },
     seek(x) { t = T3.clamp(x, T0, T1); draw(); },
     get time() { return t; },
+    /** canvas text of this frame for scripts/readcheck.mjs: T3.read(id, text, [x0, y0, x1, y1], { fontPx, role }); role 'main' | 'texture' */
+    read(id, text, box, o) { if (text != null && text !== '') reads.push(Object.assign({ role: 'normal' }, o, { id: String(id), text: String(text), box: (box || [0, 0, 0, 0]).map(Number) })); },
+    readNow: () => reads.slice(),
   });
 
   function q(x) { return Math.floor(x * FPS + 1e-6) / FPS; }
@@ -134,6 +137,7 @@
   }
 
   function draw() {
+    reads.length = 0;
     const tq = q(t), t0 = performance.now();
     for (const s of segs) {
       const on = tq >= s.start && tq < s.end;

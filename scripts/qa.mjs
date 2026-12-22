@@ -21,7 +21,7 @@
 // Usage: node qa.mjs <index.html> [--from 0] [--to <T3_CONFIG.end>] [--every 6] [--draft x_720p.mp4] [--cut .32] [--out qa_dir]
 //        [--query "&x=1"] [--workers 2] [--errors-only] [--segments a.js,segments/b.js | none]
 //   --errors-only  only the every-frame error scan (one Chrome, no screenshots, no draft) and the motion lint without
-//                  the curve sheet; when to run it: production.md Toolkit «Rules»
+//                  the curve sheet
 //   --segments     the caller's own segment files, the forms motion_lint.mjs --segments takes (web-relative with forward
 //                  slashes, or bare names); a file named that does not exist fails. none = a caller with no segment of its
 //                  own (the 3D engineer): the lint checks no segment, its page checks are notes
@@ -30,9 +30,10 @@
 // Exit code 1 flags technical failures (errors, bad text, a motion lint FAIL or a lint that could not
 // finish, or no frame range: T3_CONFIG has no end and no --to was given, so nothing would be scanned). Cuts off the grid
 // are listed, not failed: half-beat bursts are fine — read the list and ask "why does it cut here?".
-// Run it through scripts/run_queue.py web (production.md Toolkit «Rules»): one browser slot of the machine.
+// Run it through scripts/run_queue.py web (references/开工与下限.md「渲染」): one browser slot of the machine.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { openPage, findFfmpeg, errorReport, reportLines } from './_cdp.mjs';
@@ -42,12 +43,13 @@ const opt = (k, d) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };
 const page = a[0];
 const USAGE = 'usage: node qa.mjs <index.html> [--from s] [--to s] [--every 6] [--draft x_720p.mp4] [--cut .32] [--out dir] [--query q] [--workers 2] [--errors-only] [--segments a.js,segments/b.js | none]';
 if (!page) { console.log(USAGE); process.exit(1); }
-const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(opt('--out', path.join(path.dirname(path.resolve(page)), 'qa')));
 const ff = findFfmpeg(); const report = []; let bad = 0;
 const say = (s) => { console.log(s); report.push(s); };
 const query = opt('--query', ''), errorsOnly = a.includes('--errors-only');
 let draft = opt('--draft', '');
+if (draft && !fs.existsSync(draft)) { console.log('qa: 找不到视频 ' + draft); process.exit(1); }
 // the caller's own segments (header, item 3 «Scope»): null = not given
 const segArg = a.includes('--segments') ? String(opt('--segments') || '').trim() : null;
 const named = segArg == null ? null : /^none$/i.test(segArg) ? [] : segArg.split(',').map((s) => s.trim()).filter(Boolean);

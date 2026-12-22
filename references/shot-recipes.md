@@ -6,7 +6,7 @@ https://github.com/Vincentwei1021/video-shotcraft; changes: condensed, rephrased
 timeline.
 
 
-本册是可选镜头资料。Key 中的数字记录一种拍法，换成片中真正的速度、字数和动作。支持原例的复杂度，并按需要继续扩展。能否留下，看原速中目标、重音、阅读与接力是否成立。
+本册是可选镜头资料。Key 中的数字记录一种拍法，换成片中真正的速度、字数和动作；写着 linear、still、zero creep 的，照[默认速度形状](分镜与运镜.md#speed)和[平面动画的速度](分镜与运镜.md#plane-speed)换成有快慢、停读留慢漂的写法。支持原例的复杂度，并按需要继续扩展。能否留下，看原速中目标、重音、阅读与接力是否成立。
 
 ## Finder
 By the job in our films; a recipe may sit under several jobs, and every recipe sits under at least one.
@@ -57,12 +57,12 @@ By the job in our films; a recipe may sit under several jobs, and every recipe s
   (pull-back).
 
 By subject:
-- **Contenders side by side: dealt, compared, the champion picked**: deck-deal-flyin, card-stack,
+- **Several subjects side by side: dealt, compared, one picked**: deck-deal-flyin, card-stack,
   avatar-bracket-carousel, chip-grid-single-select-blackout, picker-carousel-feature-cycle, spotlight-hero-card,
   element-body-moves, overhead-camera-moves (tabletop), card-flip-reveal, mosaic-reframe, before-after-slider-scrub,
   quad-split-parallel-scenes, transition-hidden-cut (versus-slam), list-reveal, list-stack-press,
   value-stagger-gradient, ui-strip-away-outro.
-- **A model's anatomy, family or lineage, as images**: space-camera-moves, canvas-materialize-moves, cloner-depth-echo,
+- **A thing's anatomy, family or lineage, as images**: space-camera-moves, canvas-materialize-moves, cloner-depth-echo,
   timeline-travel, dataviz-landscape-open, bezier-source-converge-merge, integration-hub-map, voice-waveform-live,
   autolayout-gap-dial.
 - **Backdrops, loops and calm beats**: gradient-transition, flying-words, carousel-3d, page-waterfall-wall,
@@ -71,16 +71,16 @@ By subject:
 - **Her painted shots**: depth-layer-moves, sakuga-timing-shift, panel-grid-moves, scanline-annotate-focus,
   crash-zoom-punch, text-as-mask.
 - **Paper and print**: riso-print-hits, print-texture-transitions, paper-title-card.
+- **An interface or a data page built in front of the viewer**: scanline-assemble-flyin, assemble-then-type-flyin,
+  wall-reveal-moves, neon-frame-forerun, neon-frame-orbit-drop, row-embed, list-reveal,
+  product-card-progressive-assemble, draw-svg-trace, gauge-readout-moves, terminal-3d, cursor-flyover,
+  radial-ripple-phone-chips, segmented-thumb-hero, collab-cursor-moves, document-typewriter-reveal,
+  ui-strip-away-outro, doc-park-left-pill-deal.
 - **Data** (keep the referent, source values and scale intact):
   scroll-brake-moves, gauge-readout-moves, chart-live-moves, timeline-travel, before-after-slider-scrub.
-- **★ ranking** (15): crash-zoom-punch, beat-cut-moves, trailer-grammar-moves, sakuga-timing-shift, panel-grid-moves,
-  shot-transitions, transition-hidden-cut, white-flash-logo-simplify-cut, title-demote-to-label, text-as-mask,
-  type-rhythm-sync, glitch-cycle, fui-hud-moves, countdown-arc-scatter, impact-feedback.
-- **(UI-specific)**, product-UI cards: terminal-3d, cursor-flyover, radial-ripple-phone-chips, segmented-thumb-hero,
-  collab-cursor-moves, document-typewriter-reveal, ui-strip-away-outro, doc-park-left-pill-deal.
 
 ## Camera (运镜)
-- **crash-zoom-punch** ★ ranking — a one-beat crash push from wide to close-up.
+- **crash-zoom-punch** — a one-beat crash push from wide to close-up.
   Key: 5f pull-back 3–4%, 5f ease-in zoom (1→2.6); land springy (back 3–6% in 4f) or heavy (no bounce, shake
   14px·e^(−t/1.4f)). Try isolating the blur on the push. Let the following action decide the duration and target size.
   Use: 再次急推可以把前景的手势送进远处的读数。能认回目标、听出轻重才留。第一下已追丢也要改。
@@ -97,12 +97,12 @@ By subject:
   Key: (bullet-time) content on a remapped clock (6f brake, 42f freeze, 6f resume) while the camera orbits rotateY
   0→−52° and back, depth cues required; (pull-back) scale 2.2→0.62 over 88f out-cubic, siblings die by distance every
   6f, the survivor glows.
-  Use: #1 bar mid-growth; the last shot.
+  Use: one bar mid-growth; the last shot.
 - **space-camera-moves** — the page as a solid.
   Key: (exploded) axonometric rotateX 54° rotateZ −34°, 5 layers to translateZ 150–640 on spring(15, 120) 4f apart,
   merge with an 8px sink; (drone-dive) one progress for rotateX 72→0 + scale 0.42→1.35: 20f in-cubic for 82% of travel,
   16f cushion.
-  Use: a model's anatomy; board → contender.
+  Use: a thing's anatomy; a wall of cards → one card.
 - **overhead-camera-moves** — pitch tells the story.
   Key: (tilt-reveal) surface hinged at its bottom, rotateX 86°→−2.2° (f48)→0 (f56), perspective 700→1500 and scale
   2.5→0.84 on one progress; (tabletop) cards at rotateX 62°, pan x only, a 6f "chosen" beat, then angle, scale and x
@@ -155,26 +155,26 @@ By subject:
   Key: (kanada) x −1350→0 in 14f while perspective, rotate3d 62° and scale 1.8 settle later, +6° overshoot; (score-slam)
   hover 7f, slam 5f ease-in, one frame of ring 120→1500px, shards, 18px shake, 2f flash, digits 2f later; (burst)
   neighbours pushed 34px by the wave.
-  Use: score slams.
-- **impact-feedback** ★ ranking — a hit that bites time.
+  Use: a number slamming in.
+- **impact-feedback** — a hit that bites time.
   Key: (combo) hits every ~22f, each freezing every layer 2f on one remapped clock, damage numbers and counter growing
   each hit (88/104/124px); (anime frame) 2–3f invert + grayscale + contrast 1.45, speed lines, ±8px red/cyan negatives,
   then a 6px shake.
-  Use: wins in a row; the #1 hit.
-- **fui-hud-moves** ★ ranking — reticle lock-on without freezing.
+  Use: hits in a row; the heaviest one.
+- **fui-hud-moves** — reticle lock-on without freezing.
   Key: four mirrored L corners fly ~1000px in 8f out-cubic, size separate (2.2×→0.94×→1); lock frame: white overlay
   0.55→0.28 and label pop together, with a click. 再锁定时应能认出对象，观众仍知道这一声强调什么。
-  Use: lock onto a name, a radar peak, the winning bar.
+  Use: lock onto a name, a peak, one bar.
 - **light-play-moves** — light as a brush, using local contrast against its ground.
   Key: (spotlight) a 0.07 dark copy + a lit copy under a radial mask riding a 360px spot on a damped pendulum (40f
   period, position and speed hit zero together), then an iris to 1080px in 16f; (sheen) one 115° band (0.14 + 0.5 core)
   in 26f as the card turns.
-  Use: name reveal; champion card.
+  Use: name reveal; the key card.
 - **glow-flyline-moves** — dark-field orbs and glowing link arcs.
   Key: three 760–1200px screen gradients drifting on unequal periods, easing to a stop; glass cards at backdrop blur
   44px; arcs grow 18f out-cubic with a white head and comet tail, 3.5px core + 7/18px glow, butt caps; ~3 links → orbs
   surge on landing.
-  Use: radar → card links.
+  Use: chart → card links.
 - **assemble-then-type-flyin** — empty frames assemble in 2D, then the text flies in in 3D.
   Key: 10 blank pieces every 3–4f, 13f overshoot; 6f breath; glyphs seeded dx ±260 dy ±200 dz −200…−760 with ±120–190°
   spins, perspective(900px) each, 13f snappy, headline first, labels last.
@@ -195,10 +195,10 @@ By subject:
   Use: HUD tiles waking.
 - **brand-frame-snap** — a thick colour frame grows before the content and codes the chapter.
   Key: 60px bands in 15f; a switch flips colour, layout and label on one frame with a 3f flash.
-  Use: lab brand colours.
+  Use: brand colours.
 - **icon-performance-moves** — an icon bounces for attention.
   Key: 4 hops rising to 1.2× its height, airtime ∝ √height, 2f squash, neighbours blur, camera pushes 8% on the top hop.
-  Use: a lab mascot.
+  Use: a mascot.
 - **radial-ripple-phone-chips** (UI-specific) — slow life around a still object.
   Key: 4 discs breathing 1±0.06, 1.7 rad out of phase; chips pop on spring(13, 190) ~24f apart.
   Use: a calm hero still.
@@ -217,23 +217,23 @@ By subject:
 - **canvas-materialize-moves** — content leaves its container as something new.
   Key: rows lift, arc out 5f apart, swap content strictly after mid-flight; a tree's connectors draw 8f before each
   node, layers 18f apart.
-  Use: a model family tree.
+  Use: a family tree.
 - **type-and-filter** — type, the grid converges, click through.
   Key: ~2.4f/char (drafts run fast), ~9f breath, non-targets sink 8px 0.3f apart, target to a real slot, 13f push with a
   flash over the cut.
   Use: search a name.
 - **voice-waveform-live** — a waveform holds a shot on vitality.
   Key: bar i samples f−(N−1−i)·1.3f so history scrolls; envelope × syllable noise × centre weight; silence = 6px dots.
-  Use: an audio model.
+  Use: a voice, a sound.
 - **picker-carousel-feature-cycle** — a fixed focus pill; the list snaps through it.
   Key: outQuint then truly still for 5/14 of each step; opacity 1→0.55→0.18 by distance; odd rows.
   Use: cycling categories.
 - **chip-grid-single-select-blackout** — press, confirm, the rest stay put.
   Key: one grey press frame, then 4f linear to ink; others to 18%, held in place during comparison.
-  Use: the winner chosen from chips.
+  Use: one chosen from chips.
 - **autolayout-gap-dial** — one number drives the layout in lockstep.
   Key: all geometry and the readout from one value on one frame; spring(9, 80) home; exaggerate amplitudes 4–5×.
-  Use: radar and bars from one value.
+  Use: several shapes from one value.
 - **glass-pill-dictation-typing** — the quietest beat: glow yields to text.
   Key: fixed-width frosted pill 1.25→1 in 16f; ~1.6f/char; one value dims all glow over the typing.
   Use: a rest beat.
@@ -246,14 +246,14 @@ By subject:
   Key: ~16f at 3.0 with a 1.5% inhale; aim point and scale 3.0→1.0 on one bezier(0.2,0,0.25,1) over ~82f; other rows 38%
   → full; each row washes accent as the view's top edge crosses it; a KPI counts with the move.
   Use: a row of numbers → a full page.
-- **text-as-mask** ★ ranking — a huge word is a window onto imagery, then bursts open.
+- **text-as-mask** — a huge word is a window onto imagery, then bursts open.
   Key: 470px weight-900 letters; saturated imagery drifts inside ~4.8px/f; 6f inhale to 0.965; 19f plunge to 46× in log
   space (t^1.8), origin inside a solid stroke; content counter-scaled; full-frame copy only once covered.
   Use: her name opening onto her art.
 - **stroke-segment-build** — a known word lit as disjoint neon strokes, legible only at the end.
   Key: ~16 segments for 4 letters, starts 7f→2.4f apart, each a 6f flicker to 0.58; an 11f breath; the 3 key strokes
   last; reveal surges 1.25 and lights the wall.
-  Use: a model name or number as the hook.
+  Use: a name or number as the hook.
 - **magician-card-flourish** — a blue star-flash, then a card spins out and freezes dead.
   Key: ~7f X of needle beams rotating 90° (no white ball); card from scale 0.11 via F/(F+z), slow-in, kick, out-cubic
   arc; 13 whole turns decaying so it freezes face-on at 86% frame height; no bounce.
@@ -261,7 +261,7 @@ By subject:
 - **orbit-ring-title-open** — eight cards orbit a flat ellipse behind the title.
   Key: RX 720 / RY 380, e.g. 0.3 rad/s, faces held towards the viewer. Depth = sin θ drives scale ±12%, stacking and defocus.
   contents frozen until the ring opens; title glyphs blur-slide; a marker sweep inverts the key word.
-  Use: contenders circling the title.
+  Use: cards circling the title.
 - **fracture** — a 5×5 tile poster assembles from 3D chaos, holds, blows apart.
   Key: seeded starts ±450/±300px, ±180°; ripple delay 0.045 of the clip per ring, 0.34 each on bezier(0.42,0,0.3,1),
   slight wobble, opacity min(1, 2.5t), exit 620–880px outward with a ±150° spin in this example. Adjust for the cut.
@@ -269,17 +269,17 @@ By subject:
 - **icon-field-colorize** — a grey field of icons, then colour waves light it.
   Key: ~170 icons arriving centre-out in 10 batches ~3.5f apart; a 14f rest dimming 12% at its end; waves ~1.1f per row
   with tilt and jitter; each icon clip-floods in 3f with a 1.22× pop and a 4f flash; one hue family.
-  Use: every lab icon lighting up.
+  Use: every icon lighting up.
 - **spotlight-hero-card** — a dark theatre; a tungsten spot finds one card and lifts it.
   Key: page at 6–10%; the pool visits 3 stops, locks with +6%, then becomes a card-shaped soft hole lit edge to edge;
   camera 0.8→2.6 in 14f, then locked; rise 8f, hover 46f, reseat 14f; an outline beam laps twice.
-  Use: the champion under the spot.
+  Use: the chosen one under the spot.
 - **dataviz-landscape-open** — tributary lines flowing into one trunk, flown over.
   Key: pinhole projection on a ground plane, 8–14 tributaries, one trunk, near blur, far fog, ID tags on short posts.
-  Use: models flowing into one ranking.
+  Use: many sources flowing into one page.
 - **brand-ink-open** — letterpressed wordmark, then a full second still.
   Key: glyph i at 8+2.4i f, scale 1.6→1 + blur 6px→0 + fade; hold 24f; exit 6f, faster than entry.
-  Use: a lab name stamp.
+  Use: a name stamp.
 - **letterspace-materialize** — every stroke of a wide-tracked wordmark grows at once.
   Key: single-line glyphs on one shared ~40f progress, all start and end together, tracking ~0.6em.
   Use: a title over a dusk plate.
@@ -292,12 +292,12 @@ By subject:
 - **grain-dissolve** — a sentence boils into grain and condenses into one glowing word.
   Key: feTurbulence (0.9→1.3) + displacement 0→52 + blur ≈1.1px on one burst curve; reseed ~20×/s; swap the text at peak
   boil (60–71%); lock to 0 by 90%; bloom 0.3→0.7→0.45; ~48f.
-  Use: a sentence condensing into the #1's name.
+  Use: a sentence condensing into the key name.
 - **ui-to-brand-morph** — a UI element turns into the mark.
   Key: (flip) growing wobbles, ease-in scaleX 1→0.04 in 10f with ghosts, swap on the thinnest frame, spring(11, 130)
   open, glyphs 2.1f apart 1.9→1 + blur 14→0; (morph) colour floods by circular clip, x/y/w/h/r on one spring, pieces
   drop into dashed slots.
-  Use: emblem → rank number.
+  Use: emblem → a number.
 - **neon-triple-marquee** — three neon rows scroll opposite ways and light in turn.
   Key: ~11/14/11px/f, middle reversed; one row lit per 11f slot with 2f overlap; unlit glass at 0.3; glows 9/36/90px +
   wall spill.
@@ -307,14 +307,14 @@ By subject:
   Use: the channel sign-off.
 - **ui-strip-away-outro** (UI-specific) — layers evaporate edges-in, one survivor.
   Key: a layer every 3f, 11f ease-in with outward drift and blur; the survivor centres ×1.5.
-  Use: all but the champion evaporate.
+  Use: all but the chosen one evaporate.
 
 ## Rhythm (节奏)
-- **beat-cut-moves** ★ ranking — paparazzi flash: three flashes, each a hard cut to a tighter crop of one image.
+- **beat-cut-moves** — paparazzi flash: three flashes, each a hard cut to a tighter crop of one image.
   Key: crops 1.0→1.6→2.8 at f24/42/56 on the beats; flash 0.95→0 in 3f with ±2px jitter; each view settles 1.03→1 and
   −16px in 5f in this example. A focus box leads into the next crop. 回访时给不同的强调，按实际辨认时长停留。
-  Use: crowning #1.
-- **sakuga-timing-shift** ★ ranking — limited animation, then a fluid burst.
+  Use: landing on the one that matters.
+- **sakuga-timing-shift** — limited animation, then a fluid burst.
   Key: 原创和指定还原都可分格。按重心变化换姿。可用 T3.twos 单独处理演员，在触点重新对齐。
   机位、街景或唱片可继续平滑移动。需要爆发时，从上一张姿态的受力方向加速，按落点收住。
   例子有每两格或三格换姿、短反相后逐格加速。实际格数取决于指尖和物边何时贴合。
@@ -322,8 +322,8 @@ By subject:
 - **speed-ramp-freeze** — flow, stop dead, annotate, thaw.
   Key: time-remap slope 1 → 0 instantly → smootherstep thaw with mean slope >1; blur from remapped speed; the freeze
   Try a sharp corner marker on impact. Hold while the viewer reads. A later freeze can expose a different detail.
-  Use: freeze the scroll, circle a score (where data may appear: «Data (数据)» above).
-- **panel-grid-moves** ★ ranking — comic split: three angles of one subject cut in on the beat.
+  Use: freeze the scroll, circle a number.
+- **panel-grid-moves** — comic split: three angles of one subject cut in on the beat.
   Key: three 12° gutters (ink + cream core) every 3f, each panel hard-cut in 1.07→1 with a flash; full / detail / macro
   of the same subject kept alive by its own motion; the last panel sweeps the frame in 11f.
   Use: her figure, face, hand.
@@ -332,12 +332,12 @@ By subject:
   Use: adjectives on the beat.
 - **quad-split-parallel-scenes** — four micro-scenes at once.
   Key: Stagger accents if the actions compete. Let simultaneous events share a beat when they form one gesture.
-  Use: four contenders on a chorus.
+  Use: four subjects on a chorus.
 - **rhythm-interrupt-moves** — jump-cut punch-in.
   Key: same framing, 1.0→1.6→2.6 with zero tween, each ~28f, a 2f 0.92 brightness dip per jump; steps <1.5× read as a
   shake.
-  Use: three beats into a score (where data may appear: «Data (数据)» above).
-- **trailer-grammar-moves** ★ ranking — cold-open bumper.
+  Use: three beats into a number.
+- **trailer-grammar-moves** — cold-open bumper.
   Key: three equal 7f hard cuts, each pushing 1→1.04; 5f of pure black and silence; then the title.
   Use: a hook before the title.
 
@@ -346,24 +346,24 @@ By subject:
 - **circle-match-iris** — the iris opens from a real circle; the next scene's ring sits on it.
   Key: one centre constant for all; focus first (others to 32%), 6f pre-shrink; the ring starts with stroke = diameter,
   then r 36→300 in 22f; iris = ring edge + 0→2400px over 24f; old scene 1.03→1.22, darkening; >10px off reads.
-  Use: portrait → score ring.
-- **white-flash-logo-simplify-cut** ★ ranking — a glossy show version burns to white and comes back flat.
+  Use: portrait → a ring gauge.
+- **white-flash-logo-simplify-cut** — a glossy show version burns to white and comes back flat.
   Key: iridescent clipped text, one highlight pass; ~10f build (brightness ×1.7, flare); a white burst from the word's
   centre in ~5f, ~3f pure white, swap on full white; white recedes ~18f quint-out over the flat version.
   Use: painted name → HUD label.
-- **shot-transitions** ★ ranking — the three hand-off seams.
+- **shot-transitions** — the three hand-off seams.
   Key: (flash-cut) a push into a white flash ±4f over the cut; (whip) one continuous velocity curve, 70% of distance in
   30% of time, peak ~375px/f, ~38f tail, blur ≈0.085×v; (portal) a lifted card grows over 32f while the scene inside
   counter-scales 0.42→1, two layers.
   Use: card → its intro.
-- **transition-hidden-cut** ★ ranking — hide the cut inside 1–3 frames of something bigger.
+- **transition-hidden-cut** — hide the cut inside 1–3 frames of something bigger.
   Key: (foreground wipe) a defocused 2600px core crosses in 11f, cut where it covers all; (versus-slam) halves on a ~78°
   seam slam from ±1240px in 8f, flash + 16px shake + VS stamp on one frame; (light leak) t² up 22f, cut on the peak.
-  Use: model A vs model B.
+  Use: A vs B.
 - **card-flip-reveal** — flip a card to its result.
   Key: perspective 1600, back pre-rotated; 3f lean −10°, 13f bezier(0.55,0,0.3,1) to 194°, spring(15) to 180°, lifted
   60px, edge lighting peaking at 90°. 支持四张并读及更多卡片。重排或跨页时保住每张正反面的归属、总数和阅读节奏。
-  Use: contender cards → scores.
+  Use: cards → their numbers.
 - **line-carry-transition** — no cut: a line carries the eye on.
   Key: a finished bar extends out; the world pans 1920px in ~45f while the drawn length tracks the camera, the tip held
   at x≈1480. A right-angle corner traces the receiving frame. 每次延线都须指到清楚的新落点，速度跟文字和乐句一起调。
@@ -373,10 +373,10 @@ By subject:
   Use: number → name.
 - **mosaic-reframe** — the same tiles re-lay grid → mosaic → cascade.
   Key: centre, size and rotation lerped separately (size 2f, rotation 3f late), bezier(0.75,0,0.15,1), staggers 8–11f.
-  Use: grid → podium.
+  Use: grid → one big card.
 - **bottom-push-stack-wipe** — each chapter shoves the last one up and out.
   Key: both on cubic-bezier(0.12,0.9,0.2,1) over 21f, a 56px seam shadow, saturated grounds, one direction.
-  Use: #3 → #2 → #1.
+  Use: chapter after chapter.
 - **transition-travel** — fly through a giant title's letter hole.
   Key: origin in a central stem's hole, scale 30^u over ~42f after a 2% pull-back, light only in the hole until
   mid-push.
@@ -387,7 +387,7 @@ By subject:
   Use: next category.
 - **page-turn-transitions** — barn doors.
   Key: a glowing seam opens 16px, halves slide ∓1000px in 19f accelerating, the new page rises 1.08→1.
-  Use: an old champion making way.
+  Use: the old version making way.
 - **print-texture-transitions** — ink bleed.
   Key: a turbulence-displaced circle grows 0→1450px with ±8% wobble and ink-edge rings; drop the mask once full.
   Use: paper intros.
@@ -399,26 +399,26 @@ By subject:
   Use: title and HUD backdrops.
 
 ## Typography (文字)
-- **countdown-arc-scatter** ★ ranking — a dial of numbers sweeps; the hero number flies off to start the title.
+- **countdown-arc-scatter** — a dial of numbers sweeps; the hero number flies off to start the title.
   Key: 9 equal 112px digits tangent on an R 700 arc, a non-uniform sequence; 4f wind-up, spring(12, 60) 99°→0°; opacity
   by angle; the hero lifts 2f before settling, 16f into a fixed 0.6em slot; the rest blur out in place.
-  Use: rank dial → "#1 <name>".
+  Use: number dial → title.
 - **lead-word-zoom-assemble** — one word fills the frame, the sentence assembles round it.
   Key: lead word 2.3× pushing 6% over a 10f hold, then shrinking in 10f while the line slides 19f, both on
   cubic-bezier(.5,0,.05,1); origin = lead centre + baseline; next words pushed from +0.5em, 3f apart, 2f fade.
   Use: "Introducing <name>".
-- **title-demote-to-label** ★ ranking — the big title steps down into the section label.
+- **title-demote-to-label** — the big title steps down into the section label.
   Key: hold ~14f, then one 21f bezier(0.6,0,0.18,1) does scale 1→0.22 and the move to (216,196) together, origin
   left-centre. 标签能接住三词短语和更长的文案。按语义调整字面、换行或跨镜续读，保持内容完整。
   Use: a name → the next page's title slot.
 - **outline-word-fill** — a hollow word slams down, is aimed at, lights in one frame.
   Key: 220px weight-500 outline 3.2→1 in 9f; a dashed circle closes 2.8→1 over 35f (slow against fast); stroke pre-heats
   ~7f; fill = a one-frame switch with a 6f glow and one shock ring; a hit on that frame.
-  Use: "FASTEST" or a score.
-- **glitch-cycle** ★ ranking — one slot cycles status phrases through noise.
+  Use: "FASTEST" or a number.
+- **glitch-cycle** — one slot cycles status phrases through noise.
   Key: fixed mono slots; g per phrase from [1,0,0,0.1,0,0,1] (last ends at 0); swap a char if rand < g, reseeded every
   2f; the same g drives ±36g/±10g px jitter, a 10g px RGB split and tear bands; ~27f per phrase; dark.
-  Use: LOADING → RANKED.
+  Use: LOADING → READY.
 - **blur-slide** — the default word reveal from soft focus.
   Key: one quint-out p per word drives opacity, y (1−p)·dy and blur (1−p)·B; title 3f apart, 18f, 64px, 18px blur;
   subtitle 2f, 16f, 26px, 9px, starting before the title ends; by words.
@@ -427,20 +427,20 @@ By subject:
   Key: stem anchored left; a beat every 17–26f, the swap in its first 6–14f, then still; in y 120→0 + blur + rotateX
   −38°→0, out up, ease-in; or a width-adaptive chip, or a blurred reel coloured once settled.
   Use: "Best at [coding]".
-- **type-rhythm-sync** ★ ranking — letters stay put; properties ride the sound.
+- **type-rhythm-sync** — letters stay put; properties ride the sound.
   Key: (weight pump) 250+650·(1−t/D)^0.8 per kick, D 7–10f, glyphs in slots sized at weight 900, beat gap > decay;
   (karaoke) each word filled over its own [start,end] with a ±4% soft edge. 六词以上仍按演唱逐词定位，长句可以分行、延续，保留全句。
   Use: the title on the drop; lyrics.
 - **type-assembly-moves** — the title gathers from elsewhere.
   Key: (split rise) glyphs 115%→0 in 11f, 10% overshoot, 1.6f apart; (drift) seeded ±260–360px + blur 8px + ±24° on one
   out-cubic p, 36f each; (on-path) the string rides a curve's arc length, then lifts glyph by glyph.
-  Use: the name riding a score curve.
+  Use: the name riding a curve.
 - **typewriter-moves** — type a plain word, hesitate, delete, type the real one faster.
   Key: 1.6f/char, 13f pause with two blinks, delete and retype at 1.2f/char; cursor solid while typing.
   Use: "the best is… [delete]".
 - **text-column-converge** — two words pinned apart, one side cycling, then one closing slide.
   Key: equal margins, hard cuts with 6–13f holds, zero creep; one 29f ease-in-out slide.
-  Use: "#1 × [benchmarks] → #1".
+  Use: "<word> × [topics] → <word>".
 - **word-relay-geometry** — three benefit words, each with its own geometry.
   Key: ~48f each, out faster than in; outline then fill; chrome can punctuate the final word.
   Use: three adjectives, the third the verdict.
@@ -449,22 +449,22 @@ By subject:
   Use: "<name> codes / reasons".
 - **flying-words** — a looping keyword tunnel as background.
   Key: z −7000→+3200 at perspective 4400 so words pass the lens; opacity life [0,1,0.5,0.2,0]; integer cycles.
-  Use: model names behind the title.
+  Use: names behind the title.
 - **gradient-word-sweep** — one selling word charged by a fast sweep.
   Key: gradient copy revealed in 12–16f, a bright band ~34% wide on the front, steady glow ≈0.72, sparse arcs.
   Use: "OPEN" in a tagline.
 - **paper-title-card** — a one-line card pressed onto paper.
   Key: words 3.2f apart, scale 1.28→1 + blur 7px→0, one accent word, an underline closing it, 40–44f.
-  Use: breath cards between contenders.
+  Use: breath cards between sections.
 - **brace-expand** — brackets spring apart to reveal a title.
   Key: touching braces at 0.4 open on spring(14, 130), the text clip glued to the gap.
   Use: a HUD "[ name ]".
 - **marker-underline-title** — a hand-marker stroke under one word.
   Key: 8f, 3–6f after the title lands; variable width, rough edge, rising with the italic.
-  Use: the winning metric.
+  Use: the key number.
 - **type-entrance-moves** — letters fall, bounce, land crooked, then stand up together.
   Key: bounces 30% / 9%, ±6° tilt, one 5f joint straightening.
-  Use: a comic contender.
+  Use: a comic character.
 - **document-typewriter-reveal** (UI-specific) — a document writes itself.
   Key: keep the current insertion point clear through the changes. Budget the blocks against the available beats.
   Use: a spec sheet.
@@ -473,7 +473,7 @@ By subject:
 - **deck-deal-flyin** — a pile is dealt into a grid at a hard-accelerating rhythm.
   Key: one big anticipation (pile presses 48px, top card pulls 30px; small values are invisible); gaps 3.2f → ~0.2f;
   each card 6f bezier(0.3,0,0.2,1) on a 110px z arc, 3f overshoot settle, 2f press; camera chases.
-  Use: dealing contenders onto the board.
+  Use: dealing cards onto the table.
 - **wall-reveal-moves** — a wall appears in place, no travel.
   Key: (bento) dark cells at 0.18 wake one per 10f (even = solemn), a comet stroke tracing each outline in 6f, content
   popping from halfway; (blueprint) line groups draw 24f each, then a 4px accent scan reveals the real panel by clip in
@@ -486,7 +486,7 @@ By subject:
 - **row-embed** — rows drop into slots with a lit seam.
   Key: gaps 8→6f; 10f flights of translateY −120·air + rotateX 16°·air on bezier(.5,0,.8,.75), a 3f press; dashed slots
   until landing; a 2px accent seam opens centre-out in 4f and fades; the camera drifts down.
-  Use: leaderboard rows into the table.
+  Use: rows into the table.
 - **product-card-progressive-assemble** — a card fills field by field behind a fill cursor.
   Key: the cursor box jumps in 5f, each field lands 2f after; 2–3f within groups, 8–16f between; big items rise, small
   ones pop on spring(13); the old value shrinks, greys and is struck in 5f, the new one springs 1.18→1.
@@ -494,19 +494,19 @@ By subject:
 - **card-stack** — cards spring into a pile, then fan like a hand.
   Key: 9 cards (odd) from +820px on spring(13, 150), gaps shrinking, 5px press per landing; fan on spring(20, 95) at
   k·6.5° and k·138px, origin 50% 130%; the centre card slides out 72px.
-  Use: the champion drawn from the hand.
+  Use: the chosen card drawn from the hand.
 - **avatar-bracket-carousel** — portraits roll through a fixed bracket.
   Key: d = |k−pos| drives scale 1−0.38d, opacity 1−0.62d, blur 2.4d, y 76d; labels fade 2.2d; the bracket breathes 7%.
-  Use: "Today's #1: [portrait]".
+  Use: "Today: [portrait]".
 - **list-reveal** — rows find their place while the whole list drifts.
   Key: every 8f, 19f each, 0.82→1 + 44px + blur 8→0, ~1.5% soft back; a 96px linear drift underneath.
-  Use: ranking rows.
+  Use: list rows.
 - **value-stagger-gradient** — stagger the values, not only the times.
   Key: by index lerp hue, height, travel and blur; then a centre-out pulse, amplitude 0.06→0.42 toward the middle.
-  Use: bars with a #1 pulse.
+  Use: bars, one of them pulsing.
 - **cloner-depth-echo** — one card prints 7 receding clones, then they snap back.
   Key: vanishing point in a corner, z −250i, opacity → 28%; spawn 1.8f apart, return together in 8f.
-  Use: a model family's sizes.
+  Use: one family's sizes.
 - **bezier-source-converge-merge** — sources ride curves into one hub and are swallowed.
   Key: real paths; shrink 44→15px, then 15→0 in the last 25%; integer packet loops.
   Use: feeds → one board.

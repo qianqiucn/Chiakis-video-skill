@@ -1,22 +1,18 @@
 """run_queue.py — the machine-wide queue for heavy local jobs: at most 2 Blenders and 1 browser job at once across every
-project and session, and a job starts only when the machine has the RAM for it. One 16 GB GPU and 31 GB RAM: five
-fixers' previews (4 render workers each), three qa runs, screenshots and two Blenders, a dozen headless Chromes, once took
-~30 GB and froze the machine (2026-11-14); later that day two browser jobs beside a film render still overloaded it,
-so one. Every Blender and every headless-Chrome tool goes through here.
+project and session, and a job starts only when the machine has the RAM for it. A dozen
+headless Chromes and two Blenders at once can take 30 GB and freeze a desktop, and even two browser jobs beside a film
+render overload it, so one. Every Blender and every headless-Chrome tool goes through here.
 
   python -I run_queue.py blender --lane <who> -- <blender> -b [x.blend] --python y.py -- …
   python -I run_queue.py web --lane <who> -- node <skill>/scripts/snap.mjs <index.html> <outDir> "0-120:4" --sheet s
   python -I run_queue.py --status         each slot's holder (lane, PIDs, since, command), how many wait, free RAM
   options before the --: --lane <who> (shown to the others; default: the program's name) · --min-free-gb G (this call's
-  RAM floor) · --max-workers N (web: the worker cap, at least 1, 2 by default; production.md Toolkit «Rules» keeps
-  every render at 2, the 2K delivery included, so leave it unset)
+  RAM floor) · --max-workers N (web: the worker cap, at least 1, 2 by default, the 2K delivery included; leave it unset)
 
-  blender  2 slots, starts at >= 4 GB free RAM: every blender.exe (depth_relief.py, mannequin.py, projection/, shot
-           scripts, test renders, stills)
+  blender  2 slots, starts at >= 4 GB free RAM: every blender.exe (shot scripts, test renders, stills)
   web      1 slot (CHIAKI_WEB_SLOTS=n makes it n: set it for every caller or for none, as each caller counts the slots
            itself), starts at >= 6 GB free RAM: anything that starts headless Chrome (snap.mjs, snap_clean.mjs,
-           render_fast.mjs, qa.mjs, check_medals.mjs, compare.ps1, render.ps1); render_fast's --workers and
-           render.ps1's -Workers (--workers=N, -Workers:N too) are capped at 2, and set to 2 when missing, without a
+           render_fast.mjs, readcheck.mjs, qa.mjs); render_fast's --workers (--workers=N too) is capped at 2, and set to 2 when missing, without a
            value or not a number; the command's children get CHIAKI_MAX_WORKERS=2 (qa.mjs starts render_fast by itself)
 First come, first served: each waiter holds a ticket, prints where it stands at once and every 5 minutes, and starts the
 moment a slot frees and the RAM is there. The slot is held by this process; this process and everything the command
@@ -31,7 +27,7 @@ the holding queue PID) runs under its parent's slot, one such child at a time, i
 deadlock, no doubling. A CHIAKI_QUEUE_HELD whose holder no longer holds that slot (stale, or inherited by mistake) is
 ignored with a note, and the command queues as usual.
 
-In Python (assets.py and fonts.py do this, so they run without the prefix; python -I keeps the script's folder off
+In Python (fonts.py does this, so they run without the prefix; python -I keeps the script's folder off
 sys.path, so load the file by its path):
   spec = importlib.util.spec_from_file_location("run_queue", "<skill>/scripts/run_queue.py")
   RQ = importlib.util.module_from_spec(spec); spec.loader.exec_module(RQ)
@@ -41,11 +37,8 @@ sys.path, so load the file by its path):
 One slot per Blender or browser the code starts: never one slot around a script that then starts several.
 
 Lock files: %CHIAKI_QUEUE_DIR% if set, else "queue" in ~/.chiaki-video/config.json, else %PUBLIC%\\chiaki_queue (C:\\Users\\Public: every local account may write there,
-so projects, sessions and sandboxed helpers share one queue): <dir>\\<kind>\\slot0.lock, slot0.who, wait\\*.tk. The
-protocol (a 1-byte msvcrt lock at offset 0; tickets named by time_ns) is the MV project's gpu_run.py / web_run.py, but
-sharing a queue takes the same folder and the same slot names: gpu_run.py takes this blender folder's slot0/slot1 and
-its waiting line (2026-11-14), so the MV's Blenders count here; web_run.py keeps its own folder and slot (web0), so its
-browser jobs share this queue only by calling run_queue.py.
+so projects, sessions and sandboxed helpers share one queue): <dir>\\<kind>\\slot0.lock, slot0.who, wait\\*.tk. Tickets
+are named by time_ns.
 """
 import atexit, ctypes, datetime, itertools, json, os, re, signal, subprocess, sys, tempfile, threading, time
 

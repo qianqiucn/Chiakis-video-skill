@@ -5,18 +5,18 @@
  *
  *   <script src="lib/sequence.js"></script>                       (after engine.js)
  *   const ink = T3.sequence(layer, { dir: 'assets/fx/ink', count: 60, blend: 'screen', opacity: 0.9 });
- *   render(t, lt) { ink.render(Math.floor(lt * T3.FPS)); }          // local frame index from 0
+ *   render(t) { ink.render(T3.frame(t) - f0); }                     // f0 = the film frame it starts on
  *
  * Options: dir, count, ext ('jpg'), pad (3 → f001), blend (CSS mix-blend-mode: screen | lighten |
  * multiply | overlay | normal), opacity, loop ('none' | 'loop' | 'pingpong'), filter (CSS filter,
  * e.g. 'saturate(.7) hue-rotate(-10deg)' to keep it in the piece's grade), x/y/width/height.
  * render(k, opts) also accepts { opacity, transform } per frame (e.g. scale the plume as it grows).
  * frac: true → render(x) with a fractional x blends frames floor(x) and floor(x) + 1 (retimed Blender renders
- * that must never park or stutter: references/3d.md §6).
+ * that must never park or stutter: references/分镜与运镜.md).
  * mask: 'assets/rel/C10_mask' → keep only what the frame-aligned grey mask sequence shows white (same count and
  * names; maskExt defaults to ext): her, cut out of her own shot frame by frame. Type behind her = the shot, then the
  * type, then the same shot again with `mask` and blend 'normal', rendered with the same frame index and the same
- * transform as the shot underneath (references/graphic-design.md §2).
+ * transform as the shot underneath (references/素材库.md).
  */
 (function () {
   function lumToAlpha() {                                // one SVG filter per page: alpha = the mask's brightness over black, so a white mask with its own alpha keeps its soft edge

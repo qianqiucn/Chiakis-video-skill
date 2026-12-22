@@ -3,7 +3,7 @@
 Tracks corners from frame A to frame B (Shi-Tomasi + normalised cross-correlation, coarse to fine, forward-backward
 checked; numpy + PIL only), fits one global similarity (zoom + rotation + shift = all a flat 2D move can do) and
 reports what is left over = parallax, in px at 1080p, its share of the overall move, and PASS/FAIL against the
-target in references/3d.md (>= 20 px subject vs background AND >= 15 % of the overall move, first vs last frame
+target (>= 20 px subject vs background AND >= 15 % of the overall move, first vs last frame
 of a ~23-frame shot; a little more than a flat push, not a big swing).
   no --depth : the similarity follows the dominant layer (RANSAC); parallax = P90 of the residual
   --depth    : the similarity is fitted on the background only (depth <= --mask-far); parallax = median residual
@@ -281,9 +281,9 @@ def main():
            "  -> too little parallax" if low_px else "  -> parallax drowned by the overall 2D move")
     print(f"target: >= {a.target_px:.0f} px and >= {a.target_share * 100:.0f} % (first vs last frame of a ~23-frame shot)")
     print(f"RESULT {verdict}  parallax {par:.1f} px = {share * 100:.1f} % of {overall:.0f} px"
-          + why + ("" if ok else "; fixes: references/3d.md"))
+          + why + ("" if ok else "; fixes: slide the camera sideways instead of pushing, move the subject nearer, or push the background deeper"))
     if par > 3 * a.target_px:
-        print(f"note: {par:.0f} px is far more than needed; a smaller angle reads calmer (3d.md §1: subtle depth)")
+        print(f"note: {par:.0f} px is far more than needed; a smaller angle reads calmer")
 
     if a.out:
         im = Image.eval(imB.convert("RGB").resize((W // 2, H // 2)), lambda v: int(v * 0.6))

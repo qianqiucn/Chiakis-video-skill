@@ -1,6 +1,6 @@
 // motion-sheet: inline
 // motion: move.arrive, move.leave, move.settle, move.stagger, move.drift, trans.flash
-/*
+/* motion sheet · example (three shots of 40 f, cuts at 40 and 80)
 | moment | element | frames (start / length) | id | ease | stagger / settle | departure and reason |
 |---|---|---|---|---|---|---|
 | title in | word, rule, tag | 3 / 12 | move.arrive | T3.EZ.snap | parts at 3, 5, 6 (2 f, then 1 f apart); move.settle 3 px/s and 0.5 % | — |
@@ -12,11 +12,13 @@
 | air | sheen bands and light pool, one layer per shot | −20, 20, 60 / 80 | move.drift | T3.EZ.sine | never lands: 72 px across its bands, ≥ 1 px/f on screen | the one symmetric curve here, a background's: it runs 20 f past both ends of its shot, so it is never at rest on screen or on a cut |
 Probes: example.title.in, example.cards.in, example.end.in (arrivals), example.title.out (exit), example.flash (transition), example.air (ambient)
 */
-/* example.js: the house sample segment, 5 s in three shots of 40 f with hard cuts. Copy its habits, not its look.
+/* example.js: the house sample segment, 5 s in three shots of 40 f with hard cuts. Copy how it is built, not its
+ * look or its motion: for plane pages that follow one another use T3.flow (references/分镜与运镜.md «平面动画的速度»).
  *  - Every pose is a pure function of the frame built from lib/motion: T3.mv moves on named T3.EZ curves. No
- *    hand-written ease, no T3.tab keys, no per-frame value table (motion-library «How to use»).
+ *    hand-written ease, no T3.tab keys, no per-frame value table.
  *  - Arrivals are front-loaded and their parts land a frame or two apart; nothing stops dead after landing (it
  *    settles); a batch staggers on a shrinking interval; exits speed up into the cut; the next shot opens already
+ *    moving.
  *  - Every shot keeps one layer that never stops: here each background drifts on T3.EZ.sine (move.drift) over its
  *    shot and 20 f either side. A settle alone (1–3 px/s) is too small for qa's frozen-frame check (half a second with
  *    almost no change on the half-size draft), and a held end card with nothing else moving reads as parked art.
@@ -99,7 +101,7 @@ Probes: example.title.in, example.cards.in, example.end.in (arrivals), example.t
         el('div', { position: 'absolute', left: 0, top: '580px', width: '1920px', textAlign: 'center', font: '600 36px Bahnschrift, "Segoe UI", sans-serif', letterSpacing: '8px', color: '#8fa3c0' }, shots[2], 'LIB/MOTION · T3.EZ · T3.MV'),
       ];
       fl = el('div', { position: 'absolute', inset: 0, background: '#f2f4f4', opacity: 0 }, layer);
-      // the curve sheet (motion-library «Curve sheet»): three arrivals, an exit, the transition and the air
+      // the curve sheet: three arrivals, an exit, the transition and the air
       T3.motionProbe('example.title.in', 0, CUT1 - 8, title(0), { kind: 'arrive', seg: 'example' });
       T3.motionProbe('example.cards.in', CUT1 - 4, CUT2 - 6, card(0), { kind: 'arrive', seg: 'example' });
       T3.motionProbe('example.end.in', CUT2 - 2, END - 1, end(0), { kind: 'arrive', seg: 'example' });
