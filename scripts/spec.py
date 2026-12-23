@@ -13,6 +13,7 @@ HOME = Path.home() / '.chiaki-video'
 LIB = SKILL / 'references/要求库.md'; MINE = HOME / '我的要求.md'; TASTE = HOME / '我的品味.md'
 CATS = ['质量线', '必有', '禁止', '关卡', '流程', '花费', '分工', '交付']
 ASK = ['用哪首歌、截哪一段（或由我挑几首给你选）；没有歌就先定时长', '这次你要看哪几关（默认：方向、带声粗样、整段、交付）', '有没有一支你想追上的片子（当尺子片，各关拿它并排比）；没有就由我挑一支同类的给你看', '在哪里发布，有没有大小、时长的限制（成片固定 16:9 横屏、24 fps，做不了竖屏）']
+SAME = [('首歌', '首歌'), ('尺子片', '参考片')]   # （通用问题里的字，片种包问题里的字）：两边都有就是同一件事，通用那条不再问
 RULE = re.compile(r'^- 〔([^〕]+)〕〔([^〕]+)〕\s*(.+)$')
 
 
@@ -39,7 +40,8 @@ def build(kind, wish='', ask=()):
     pick = lambda path: [r for r in rules(path) if set(r[0]) & scopes]
     out = [f'# 本片要求（{kind}）', '', f'生成：{datetime.date.today().isoformat()}。这是本片的合同：做片、派活、审片都对着它。用户划掉或补的地方直接改本文件，改过的以本文件为准。文中的 `references/`、`scripts/` 都在 `{SKILL.as_posix()}` 里。', '']
     if wish: out += ['## 用户原话', '', wish, '']
-    out += ['## 先问用户（只问这些，其余导演定）', ''] + [f'- [ ] {q}' for q in [*d.get('ask', []), *ask, *ASK] if not q in ASK and any(k in q and any(j in x for x in d.get('ask', [])) for k, j in (('首歌', '首歌'), ('尺子片', '参考片')))]
+    own = d.get('ask', []); twice = lambda q: any(k in q and any(j in x for x in own) for k, j in SAME)
+    out += ['## 先问用户（只问这些，其余导演定）', ''] + [f'- [ ] {q}' for q in [*own, *ask, *(q for q in ASK if not twice(q))]]   # 只有通用问题会被去掉，片种包的和分工的一条不少
     out += ['', f'做法看 `{(folder / "做法.md").as_posix()}`' + (f'；用户的品味看 `{TASTE.as_posix()}`，提案、挑版、交稿前都读' if TASTE.exists() else '') + '。']
     out += ['', f'一个 Agent 做，还是两个分工，写在同一个文件夹的 `分工.md`；做法看 `{crew.PAGE.as_posix()}`。']
     for title, rows in ((f'{kind}专有的', pick(folder / '要求.md')), ('用户自己定的（和别处冲突时以这里为准）', pick(MINE)), ('每支片都守的', pick(LIB))):
